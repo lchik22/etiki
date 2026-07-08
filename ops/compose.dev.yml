@@ -15,11 +15,11 @@ x-logging: &default-logging
 services:
   postgres:
     image: postgres:16
-    container_name: geotrip-postgres
+    container_name: etiki-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-geotrip}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geotrip_dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-geotrip}
+      POSTGRES_USER: ${POSTGRES_USER:-etiki}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-etiki_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-etiki}
       # Consumed by the first-start init script that provisions the umami database.
       UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:-umami_dev_password}
     ports:
@@ -29,7 +29,7 @@ services:
       # Creates the separate umami database on first start.
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-geotrip}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-etiki}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -37,11 +37,11 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: geotrip-minio
+    container_name: etiki-minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-geotrip}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-geotrip_dev_password}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-etiki}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-etiki_dev_password}
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -56,7 +56,7 @@ services:
 
   umami:
     image: ghcr.io/umami-software/umami:postgresql-latest
-    container_name: geotrip-umami
+    container_name: etiki-umami
     environment:
       DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:-umami_dev_password}@postgres:5432/umami
       DATABASE_TYPE: postgresql

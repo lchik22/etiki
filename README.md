@@ -1,4 +1,4 @@
-# geotrip — Georgia Tourist–Driver Platform
+# ETIKI — Georgia Tourist–Driver Platform
 
 A website connecting tourists to vetted local drivers in Georgia: fixed prices, curated
 bookable routes departing Tbilisi, request-to-book with fast driver confirmation via
@@ -33,7 +33,8 @@ Prereqs: Docker, .NET SDK 10 (respects `global.json`), Node 24 (`nvm use`).
 cp .env.example .env                          # fill in as needed; dev defaults work
 docker compose -f ops/compose.dev.yml up -d   # local infra (postgres, minio, umami)
 dotnet build && dotnet test                    # backend build + tests
-dotnet run --project src/Api                   # API on http://localhost:5000
+dotnet run --project src/Api                   # API on http://localhost:5080
+                                               # (5000 is taken by macOS AirPlay Receiver)
 ```
 
 Health checks: `GET /health/live` (process up) · `GET /health/ready` (DB reachable).
