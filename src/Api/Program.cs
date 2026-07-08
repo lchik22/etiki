@@ -19,11 +19,15 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
-        .ReadFrom.Configuration(builder.Configuration)
-        .ReadFrom.Services(services)
-        .Enrich.FromLogContext()
-        .WriteTo.Console());
+    // preserveStaticLogger keeps the bootstrap logger intact so multiple hosts
+    // can start in one process (integration tests boot the app repeatedly).
+    builder.Services.AddSerilog(
+        (services, loggerConfiguration) => loggerConfiguration
+            .ReadFrom.Configuration(builder.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext()
+            .WriteTo.Console(),
+        preserveStaticLogger: true);
 
     // Error monitoring is enabled only when a DSN is configured, so local
     // development works without an account. CI/CD sets SENTRY_RELEASE to the
@@ -76,7 +80,7 @@ try
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
-        Log.Information("Database migrations applied");
+        app.Logger.LogInformation("Database migrations applied");
     }
 
     await app.RunAsync();
