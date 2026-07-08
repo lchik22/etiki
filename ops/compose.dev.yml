@@ -1,0 +1,73 @@
+# Local development infrastructure. Application processes (API, Angular apps)
+# run on the host; only backing services run in containers.
+#
+#   docker compose -f ops/compose.dev.yml up -d
+#
+# Defaults below match .env.example / appsettings.Development.json so a fresh
+# clone works without any configuration.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: geotrip-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-geotrip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geotrip_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-geotrip}
+      # Consumed by the first-start init script that provisions the umami database.
+      UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:-umami_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Creates the separate umami database on first start.
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-geotrip}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  minio:
+    image: minio/minio:latest
+    container_name: geotrip-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-geotrip}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-geotrip_dev_password}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    container_name: geotrip-umami
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:-umami_dev_password}@postgres:5432/umami
+      DATABASE_TYPE: postgresql
+      APP_SECRET: ${UMAMI_APP_SECRET:-dev_umami_secret_change_me}
+    ports:
+      - "3001:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  minio-data:
