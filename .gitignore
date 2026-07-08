@@ -1,28 +1,42 @@
-# Angular specific
-/dist/
-/out-tsc/
-/tmp/
-/coverage/
-/e2e/test-output/
-/.angular/
-.angular/
+# OS
+.DS_Store
+Thumbs.db
 
-# Node modules and dependency files
-/node_modules/
-/package-lock.json
-/yarn.lock
-
-# Environment files
-/.env
-
-# Angular CLI and build artefacts
-/.angular-cli.json
-/.ng/
-
-# TypeScript cache
-*.tsbuildinfo
+# Environment files (secrets live in env, never in the repo)
+.env
+.env.*
+!.env.example
 
 # Logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# --- .NET ---
+[Bb]in/
+[Oo]bj/
+artifacts/
+*.binlog
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+[Tt]est[Rr]esult*/
+CodeCoverage/
+*.user
+
+# IDE
+.vs/
+.idea/
+*.suo
+*.swp
+
+# --- Node / Angular ---
+node_modules/
+dist/
+out-tsc/
+.angular/
+*.tsbuildinfo
+
+# Lockfiles are committed to keep builds reproducible — do not ignore package-lock.json.
