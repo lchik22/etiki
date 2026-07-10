@@ -1,0 +1,151 @@
+# Staging stack for the VM. Cloudflare (proxied DNS, Full strict) → caddy →
+# app containers; only caddy publishes ports. Values are interpolated from the
+# .env next to this file plus .deploy.env written by the deploy pipeline
+# (IMAGE_TAG, SENTRY_RELEASE):
+#
+#   docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml up -d
+#
+# The front proxy expects the Cloudflare Origin CA certificate pair at
+# ./certs/origin.crt and ./certs/origin.key (mounted read-only).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+networks:
+  default:
+    ipam:
+      config:
+        # Pinned so the API can trust exactly this network for forwarded
+        # client-IP headers (ForwardedHeaders__TrustedNetworks below) and the
+        # host firewall can address published-port traffic by destination.
+        - subnet: 172.28.0.0/24
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WEB_HOST: ${WEB_HOST:?public site hostname}
+      CONSOLE_HOST: ${CONSOLE_HOST:?console hostname}
+      UMAMI_HOST: ${UMAMI_HOST:?analytics hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+      console:
+        condition: service_started
+    logging: *default-logging
+
+  api:
+    image: ${IMAGE_PREFIX:?e.g. ghcr.io/<owner>}/etiki-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-etiki};Username=${POSTGRES_USER:-etiki};Password=${POSTGRES_PASSWORD:?}
+      MIGRATE_ON_START: "true"
+      App__PublicBaseUrl: https://${WEB_HOST:?}
+      # Must match the pinned subnet above: forwarded client-IP headers are
+      # honored only when they arrive from the front proxy's network.
+      ForwardedHeaders__TrustedNetworks: 172.28.0.0/24
+      Sentry__Dsn: ${API_SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  web:
+    image: ${IMAGE_PREFIX:?}/etiki-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      # SSR-internal calls (sitemap proxy) go straight to the API container.
+      API_BASE_URL: http://api:8080
+      # localhost admits in-container debugging; the public host is what counts.
+      NG_ALLOWED_HOSTS: ${WEB_HOST:?},localhost
+    healthcheck:
+      # Any HTTP response proves the server is up; status is not asserted.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/en').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  console:
+    image: ${IMAGE_PREFIX:?}/etiki-console:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-etiki}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-etiki}
+      # Consumed by the first-start init script that provisions the umami database.
+      UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-etiki}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?}@postgres:5432/umami
+      DATABASE_TYPE: postgresql
+      APP_SECRET: ${UMAMI_APP_SECRET:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  minio-data:
+  caddy-data:
+  caddy-config:

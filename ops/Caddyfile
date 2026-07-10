@@ -1,0 +1,55 @@
+# Front proxy. Cloudflare (proxied DNS, Full strict) terminates public TLS and
+# connects here presenting-verified against the Cloudflare Origin CA
+# certificate pair mounted at /certs. Hostnames come from the environment so
+# the same file serves any deployment.
+#
+# The real client IP arrives in CF-Connecting-IP (set by Cloudflare) and is
+# passed through to the API, which trusts it only from this proxy's network.
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# Report-only while the violation reports are evaluated; switched to
+		# enforcing once the app's actual needs are confirmed.
+		Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'"
+		-Server
+	}
+}
+
+{$WEB_HOST} {
+	tls /certs/origin.crt /certs/origin.key
+	import security_headers
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle /health/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:4000
+	}
+}
+
+{$CONSOLE_HOST} {
+	tls /certs/origin.crt /certs/origin.key
+	import security_headers
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy console:8080
+	}
+}
+
+{$UMAMI_HOST} {
+	tls /certs/origin.crt /certs/origin.key
+	encode zstd gzip
+	reverse_proxy umami:3000
+}
