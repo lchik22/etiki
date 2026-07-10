@@ -7,6 +7,7 @@ using Api.Modules.Notifications;
 using Api.Modules.Ops;
 using Api.Modules.Payments;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -44,6 +45,28 @@ try
         });
     }
 
+    // Behind Cloudflare + the reverse proxy, the TCP peer is the proxy, not the
+    // caller. Cloudflare puts the real client IP in CF-Connecting-IP and the
+    // proxy passes it through; it is honored only when the direct peer is inside
+    // an explicitly trusted network (the proxy's), so the same header arriving
+    // from anywhere else is ignored. Unset = no proxy (local dev, tests).
+    var trustedNetworks = builder.Configuration["ForwardedHeaders:TrustedNetworks"];
+    if (!string.IsNullOrWhiteSpace(trustedNetworks))
+    {
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardedForHeaderName = "CF-Connecting-IP";
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+            foreach (var cidr in trustedNetworks.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+            }
+        });
+    }
+
     builder.Services.AddProblemDetails();
 
     builder.Services.AddDbContext<AppDbContext>(options =>
@@ -54,11 +77,23 @@ try
 
     var app = builder.Build();
 
+    // Must run first so everything downstream (logging, rate-limit partitions)
+    // sees the resolved client address, not the proxy's.
+    app.UseForwardedHeaders();
+
     app.UseExceptionHandler();
     app.UseStatusCodePages();
 
     app.UseMiddleware<CorrelationIdMiddleware>();
-    app.UseSerilogRequestLogging();
+    app.UseSerilogRequestLogging(options =>
+    {
+        // Request logs carry the resolved client IP so abuse and rate-limit
+        // questions can be answered from logs alone. No other PII is logged.
+        options.MessageTemplate =
+            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms from {ClientIp}";
+        options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+            diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress);
+    });
 
     // Liveness proves the process serves requests; readiness additionally requires
     // a reachable database, so orchestrators can distinguish "starting" from "up".

@@ -6,8 +6,9 @@ namespace Api.Tests;
 /// <summary>
 /// Boots the API in a "Testing" environment: no database is required and startup
 /// migration is disabled, so pipeline-level tests run without external services.
+/// Subclass and override <see cref="ConfigureWebHost"/> to layer extra settings.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
