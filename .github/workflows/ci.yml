@@ -83,3 +83,80 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ops/check-env-example.sh
+
+  deploy-staging:
+    name: Deploy to staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, env-template]
+    # One deploy at a time; queued pushes wait instead of racing the VM.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # Browser bundles receive deployment values at build time, so these
+      # images are staging-specific; releases are tagged with the git SHA.
+      - name: Build images
+        env:
+          WEB_HOST: ${{ vars.STAGING_WEB_HOST }}
+          WEB_SENTRY_DSN: ${{ secrets.WEB_SENTRY_DSN }}
+          CONSOLE_SENTRY_DSN: ${{ secrets.CONSOLE_SENTRY_DSN }}
+        run: |
+          docker build -f src/Api/Dockerfile \
+            -t "$IMAGE_PREFIX/etiki-api:$GITHUB_SHA" .
+          docker build -f src/Web/docker/web.Dockerfile \
+            --build-arg PUBLIC_BASE_URL="https://$WEB_HOST" \
+            --build-arg SENTRY_DSN="$WEB_SENTRY_DSN" \
+            --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
+            -t "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA" src/Web
+          docker build -f src/Web/docker/console.Dockerfile \
+            --build-arg SENTRY_DSN="$CONSOLE_SENTRY_DSN" \
+            --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
+            -t "$IMAGE_PREFIX/etiki-console:$GITHUB_SHA" src/Web
+
+      - name: Push images
+        run: |
+          docker push "$IMAGE_PREFIX/etiki-api:$GITHUB_SHA"
+          docker push "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA"
+          docker push "$IMAGE_PREFIX/etiki-console:$GITHUB_SHA"
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # The VM is bootstrapped once by hand (/srv/etiki with .env and certs —
+      # see README); every deploy refreshes the ops files and pins the image
+      # tag to this commit via .deploy.env.
+      - name: Deploy
+        env:
+          SSH_TARGET: ${{ secrets.STAGING_SSH_USER }}@${{ secrets.STAGING_SSH_HOST }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          scp ops/compose.staging.yml ops/Caddyfile "$SSH_TARGET:/srv/etiki/"
+          scp -r ops/postgres-init ops/firewall "$SSH_TARGET:/srv/etiki/"
+          ssh "$SSH_TARGET" bash -s <<EOF
+            set -euo pipefail
+            cd /srv/etiki
+            printf 'IMAGE_TAG=%s\nSENTRY_RELEASE=%s\n' "$GITHUB_SHA" "$GITHUB_SHA" > .deploy.env
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml pull --quiet
+            docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml up -d --remove-orphans
+            docker image prune -f
+          EOF
