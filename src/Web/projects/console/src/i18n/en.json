@@ -1,0 +1,14 @@
+{
+  "login": {
+    "title": "ETIKI console",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "hint": "Temporary gate — authentication is not enabled yet."
+  },
+  "shell": {
+    "heading": "Management console",
+    "placeholder": "The driver and admin workspace will appear here.",
+    "logout": "Sign out"
+  }
+}
