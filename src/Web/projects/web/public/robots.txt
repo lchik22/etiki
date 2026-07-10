@@ -1,0 +1,4 @@
+# TODO(lasha): once the production domain is live, add:
+# Sitemap: https://<domain>/sitemap.xml
+User-agent: *
+Allow: /

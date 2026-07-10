@@ -1,0 +1,14 @@
+{
+  "home": {
+    "title": "ETIKI",
+    "tagline": "Private drivers and day trips across Georgia",
+    "intro": "Fixed prices, vetted local drivers, and curated routes departing Tbilisi. Booking opens soon.",
+    "metaTitle": "ETIKI — Private drivers and day trips in Georgia",
+    "metaDescription": "Book vetted local drivers in Georgia at fixed prices: airport transfers and day trips departing Tbilisi."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you are looking for does not exist or has moved.",
+    "backHome": "Back to the home page"
+  }
+}

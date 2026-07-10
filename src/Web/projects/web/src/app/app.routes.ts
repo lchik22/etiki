@@ -1,0 +1,36 @@
+import { inject } from '@angular/core';
+import { CanMatchFn, Route, Routes, UrlSegment } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
+
+import { DEFAULT_LOCALE, isSupportedLocale } from './locales';
+
+/**
+ * Matches only supported locale prefixes and activates the matched language,
+ * so unsupported prefixes fall through to the not-found route.
+ */
+const localeMatcher: CanMatchFn = (_route: Route, segments: UrlSegment[]) => {
+  const locale = segments[0]?.path ?? '';
+  if (!isSupportedLocale(locale)) {
+    return false;
+  }
+  inject(TranslocoService).setActiveLang(locale);
+  return true;
+};
+
+export const routes: Routes = [
+  { path: '', redirectTo: DEFAULT_LOCALE, pathMatch: 'full' },
+  {
+    path: ':locale',
+    canMatch: [localeMatcher],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/home/home').then((m) => m.HomePage),
+      },
+    ],
+  },
+  {
+    path: '**',
+    loadComponent: () => import('./pages/not-found/not-found').then((m) => m.NotFoundPage),
+  },
+];
