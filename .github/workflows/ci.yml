@@ -86,7 +86,9 @@ jobs:
 
   deploy-staging:
     name: Deploy to staging
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Runs only once the STAGING_WEB_HOST repository variable is set — the
+    # signal that the staging VM and its secrets are configured.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STAGING_WEB_HOST != ''
     needs: [backend, frontend, env-template]
     # One deploy at a time; queued pushes wait instead of racing the VM.
     concurrency:
