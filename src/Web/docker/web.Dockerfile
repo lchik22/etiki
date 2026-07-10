@@ -1,0 +1,29 @@
+# Public site: Angular SSR build served by its Node server.
+# Build context: src/Web
+#   docker build -f docker/web.Dockerfile .
+# The Node tag matches .nvmrc — bump both together.
+FROM node:24.18.0-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+
+# Browser bundles can only receive configuration at build time, so deployment
+# values are baked into the production environment file here. Empty strings
+# leave the corresponding integration disabled.
+ARG PUBLIC_BASE_URL=http://localhost:4000
+ARG SENTRY_DSN=
+ARG SENTRY_RELEASE=
+RUN printf "export const environment = {\n  production: true,\n  publicBaseUrl: '%s',\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n};\n" \
+      "$PUBLIC_BASE_URL" "$SENTRY_DSN" "$SENTRY_RELEASE" \
+      > projects/web/src/environments/environment.ts
+RUN npx ng build web
+
+FROM node:24.18.0-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /app/dist/web ./dist/web
+USER node
+# The server reads PORT (default 4000), API_BASE_URL, and NG_ALLOWED_HOSTS.
+EXPOSE 4000
+CMD ["node", "dist/web/server/server.mjs"]

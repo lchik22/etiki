@@ -1,0 +1,13 @@
+# Static file server for the console single-page app. TLS and security headers
+# are handled by the front proxy; unknown paths fall back to index.html so the
+# Angular router owns routing.
+{
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode gzip zstd
+	try_files {path} /index.html
+	file_server
+}
