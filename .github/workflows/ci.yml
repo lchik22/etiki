@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend — build, tests, migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: etiki
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: etiki
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U etiki"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK is pinned via global.json; the build fails if it cannot be honored.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build (warnings are errors)
+        run: dotnet build --configuration Release
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build
+
+      - name: Apply the full migration chain to a fresh database
+        env:
+          ConnectionStrings__Default: Host=localhost;Port=5432;Database=etiki;Username=etiki;Password=ci_password
+        run: |
+          dotnet tool restore
+          dotnet ef database update --project src/Api
+
+      - name: Check for known-vulnerable packages
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  frontend:
+    name: Frontend — build, tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/Web
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node is pinned via .nvmrc; npm ci enforces the committed lockfile.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/Web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+  env-template:
+    name: Env template completeness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ops/check-env-example.sh
