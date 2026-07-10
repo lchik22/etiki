@@ -39,12 +39,24 @@ dotnet run --project src/Api                   # API on http://localhost:5080
 
 Health checks: `GET /health/live` (process up) · `GET /health/ready` (DB reachable).
 
-Frontend:
+Frontend (Angular workspace in `src/Web`: `web` = public site with SSR, `console` = admin/driver app):
 
 ```bash
-cd src/Web && npm run dev:web      # public app (SSR dev)
-cd src/Web && npm run dev:console  # console app
+cd src/Web && npm install
+npm run dev:web      # public app (SSR dev) on http://localhost:4200
+npm run dev:console  # console app on http://localhost:4200
+npm test             # unit tests for both apps (vitest, single run)
 ```
+
+To exercise the real SSR server (server-rendered HTML, /sitemap.xml proxied from the API):
+
+```bash
+cd src/Web && npm run build && npm run serve:ssr:web   # http://localhost:4000
+curl -s http://localhost:4000/en | grep "Private drivers"  # proves server rendering
+```
+
+The SSR server reads `API_BASE_URL` (sitemap proxy target) and `NG_ALLOWED_HOSTS`
+(Host-header allowlist; defaults to `localhost`, deployment sets the site host).
 
 ## Database migrations
 
@@ -62,6 +74,7 @@ CI fails if a referenced variable is missing from it). No secrets in the repo, e
 
 ## Monitoring
 
-- Sentry: backend + both Angular apps, releases tagged with the git SHA.
+- Sentry: backend + both Angular apps, DSN-gated (disabled when unset, so local
+  dev needs no account); releases tagged with the git SHA once CI sets them.
 - Uptime: staging `/health/live` — TODO(lasha): create the UptimeRobot check and
   document it here.
