@@ -18,10 +18,11 @@ CI builds only with the pinned versions; version bumps are deliberate, reviewed 
 ## Repository layout
 
 ```
-src/Api/          ASP.NET Core backend (modular monolith)
+src/Api/          ASP.NET Core backend (modular monolith) + Dockerfile
 src/Web/          Angular workspace: web (SSR public) + console (CSR admin/driver)
+src/Web/docker/   container builds for the two frontend apps
 tests/Api.Tests/  xUnit + FluentAssertions
-ops/              docker compose files, Caddyfile, deploy scripts
+ops/              compose files (dev + staging), Caddyfile, firewall, env checks
 data/seeds/       CSV seed data (catalog) — loaded by the importer
 ```
 
@@ -72,9 +73,73 @@ dotnet ef migrations add <Name> --project src/Api
 All configuration comes from environment variables — see `.env.example` (kept current;
 CI fails if a referenced variable is missing from it). No secrets in the repo, ever.
 
+## CI
+
+Every PR and push to `main` runs `.github/workflows/ci.yml`: backend build
+(warnings are errors) + tests, the **full migration chain applied to a fresh
+Postgres**, known-vulnerability audits (`dotnet list package --vulnerable`,
+`npm audit`), frontend tests + builds with the pinned Node/npm toolchain, and
+a check that every env variable referenced by the ops files is documented in
+`.env.example`. A red pipeline blocks deploy.
+
+## Staging deployment
+
+A merge to `main` deploys automatically once CI is green: the workflow builds
+the three images (`etiki-api`, `etiki-web`, `etiki-console`), pushes them to
+GHCR tagged with the git SHA (also used as the Sentry release), then over SSH
+refreshes the ops files on the VM and runs `docker compose pull && up -d`.
+The deploy job is skipped until the `STAGING_WEB_HOST` repository variable is
+set, so CI stays green before the VM exists.
+
+Topology: **Cloudflare** (proxied DNS, Full strict) → **Caddy** (Cloudflare
+Origin CA certificate, security-header baseline) → containers. The API is
+served same-origin under `/api/*` and `/health/*` on each app host — no CORS
+anywhere. Public hostnames are env-driven (`WEB_HOST`, `CONSOLE_HOST`,
+`UMAMI_HOST`) and must be single-level subdomains of the apex: Cloudflare
+Universal SSL and a `*.apex` Origin CA certificate each cover exactly one
+label. The real client IP travels as `CF-Connecting-IP` and is honored by the
+API only from the front proxy's network (`ForwardedHeaders__TrustedNetworks`);
+the origin firewall accepts web traffic from Cloudflare's ranges only — see
+`ops/firewall/README.md`.
+
+### One-time VM bootstrap
+
+1. Install Docker (with the compose plugin) and create `/srv/etiki`.
+2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
+   section (hosts, `IMAGE_PREFIX`, Sentry DSN) plus real credentials for
+   postgres, MinIO, and umami.
+3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
+   `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
+4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare
+   ranges only, SSH from admin IPs; prefer the provider's firewall.
+5. Create a dedicated deploy SSH keypair; the public key goes to
+   `~/.ssh/authorized_keys` on the VM, the private key to GitHub secrets.
+
+Operate the stack on the VM with:
+
+```bash
+cd /srv/etiki
+docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml <command>
+```
+
+`.deploy.env` is written by each deploy and pins `IMAGE_TAG`/`SENTRY_RELEASE`
+to the last deployed commit.
+
+### GitHub configuration
+
+| Kind | Name | Value |
+|---|---|---|
+| variable | `STAGING_WEB_HOST` | public site host, e.g. `staging.example.ge` — also enables the deploy job |
+| secret | `STAGING_SSH_HOST` / `STAGING_SSH_USER` | VM address and deploy user |
+| secret | `STAGING_SSH_KEY` | private key of the deploy keypair |
+| secret | `STAGING_KNOWN_HOSTS` | output of `ssh-keyscan <vm-host>` |
+| secret | `WEB_SENTRY_DSN` / `CONSOLE_SENTRY_DSN` | frontend Sentry DSNs (optional; empty disables) |
+
 ## Monitoring
 
 - Sentry: backend + both Angular apps, DSN-gated (disabled when unset, so local
-  dev needs no account); releases tagged with the git SHA once CI sets them.
-- Uptime: staging `/health/live` — TODO(lasha): create the UptimeRobot check and
-  document it here.
+  dev needs no account); releases tagged with the git SHA by the deploy pipeline.
+- Uptime: an UptimeRobot HTTPS monitor on `https://<staging web host>/health/live`,
+  5-minute interval, alerting by email — this exercises the whole chain
+  (Cloudflare → Caddy → API). TODO(lasha): create the UptimeRobot account and
+  monitor once the staging host is live, then record the monitor name here.
