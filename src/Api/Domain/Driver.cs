@@ -1,0 +1,49 @@
+namespace Api.Domain;
+
+public enum DriverStatus
+{
+    Applied = 1,
+    Vetting = 2,
+    Active = 3,
+    Suspended = 4,
+}
+
+/// <summary>
+/// A driver on the platform. Only <see cref="DriverStatus.Active"/> drivers are
+/// publicly listed and eligible for dispatch.
+/// </summary>
+public class Driver
+{
+    public long Id { get; set; }
+
+    /// <summary>
+    /// Linked console account. Null while the record is being vetted before
+    /// credentials are provisioned, or after the account is erased.
+    /// </summary>
+    public long? UserId { get; set; }
+
+    public AppUser? User { get; set; }
+
+    public string DisplayName { get; set; } = null!;
+
+    public string? BioEn { get; set; }
+
+    public string[] Languages { get; set; } = [];
+
+    /// <summary>Object key in the public media bucket, never a full URL.</summary>
+    public string? Photo { get; set; }
+
+    /// <summary>Commission percentage overriding the platform default; null = default applies.</summary>
+    public decimal? CommissionPctOverride { get; set; }
+
+    public DriverStatus Status { get; set; } = DriverStatus.Applied;
+
+    /// <summary>Telegram chat linked via one-time deep-link code; null until linked.</summary>
+    public long? TelegramChatId { get; set; }
+
+    public List<Vehicle> Vehicles { get; set; } = [];
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}

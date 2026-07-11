@@ -1,10 +1,218 @@
+using System.Globalization;
+using Api.Domain;
+using Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
 namespace Api.Modules.Catalog;
+
+public record RoutePriceResponse(
+    string VehicleClassCode,
+    string VehicleClassNameEn,
+    int MinPax,
+    int MaxPax,
+    int PriceTetri,
+    string PriceGel);
+
+public record RouteSummaryResponse(
+    string Slug,
+    string TitleEn,
+    string SummaryEn,
+    string Type,
+    decimal DurationHours,
+    int? ActiveMonthFrom,
+    int? ActiveMonthTo,
+    string DeparturePlaceNameEn,
+    int? PriceFromTetri,
+    string? PriceFromGel);
+
+public record PlaceResponse(
+    string Slug,
+    string NameEn,
+    string Region,
+    double? Lat,
+    double? Lng,
+    string[] Tags,
+    int? OpenMonthFrom,
+    int? OpenMonthTo,
+    string? HoursNote,
+    bool FourWdRequired,
+    string? DescriptionEn,
+    string[] Photos);
+
+public record RouteStopResponse(int Order, int StayMinutes, string? NoteEn, PlaceResponse Place);
+
+public record RouteDetailResponse(
+    string Slug,
+    string TitleEn,
+    string SummaryEn,
+    string Type,
+    decimal DurationHours,
+    int? ActiveMonthFrom,
+    int? ActiveMonthTo,
+    PlaceResponse DeparturePlace,
+    IReadOnlyList<RouteStopResponse> Stops,
+    IReadOnlyList<RoutePriceResponse> Prices);
+
+public record PublicVehicleResponse(
+    string VehicleClassCode,
+    string VehicleClassNameEn,
+    string Make,
+    string Model,
+    int Year,
+    int Seats,
+    string[] Photos);
+
+public record PublicDriverResponse(
+    long Id,
+    string DisplayName,
+    string? BioEn,
+    string[] Languages,
+    string? Photo,
+    IReadOnlyList<PublicVehicleResponse> Vehicles);
 
 public static class CatalogEndpoints
 {
     public static IEndpointRouteBuilder MapCatalogEndpoints(this IEndpointRouteBuilder app)
     {
-        // Places, routes, vehicle classes, add-ons, and price-matrix endpoints are added with the catalog feature.
+        var group = app.MapGroup("/api/v1");
+
+        group.MapGet("/routes", ListRoutes);
+        group.MapGet("/routes/{slug}", GetRoute);
+        group.MapGet("/drivers", ListDrivers);
+
         return app;
     }
+
+    private static async Task<IResult> ListRoutes(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var routes = await db.RouteProducts
+            .AsNoTracking()
+            .Where(r => r.Published)
+            .OrderBy(r => r.TitleEn)
+            .Select(r => new
+            {
+                r.Slug,
+                r.TitleEn,
+                r.SummaryEn,
+                r.Type,
+                r.DurationHours,
+                r.ActiveMonthFrom,
+                r.ActiveMonthTo,
+                DeparturePlaceNameEn = r.DeparturePlace.NameEn,
+                PriceFromTetri = r.Prices.Min(p => (int?)p.PriceTetri),
+            })
+            .ToListAsync(cancellationToken);
+
+        var response = routes
+            .Select(r => new RouteSummaryResponse(
+                r.Slug,
+                r.TitleEn,
+                r.SummaryEn,
+                TypeName(r.Type),
+                r.DurationHours,
+                r.ActiveMonthFrom,
+                r.ActiveMonthTo,
+                r.DeparturePlaceNameEn,
+                r.PriceFromTetri,
+                r.PriceFromTetri is { } tetri ? FormatGel(tetri) : null))
+            .ToList();
+
+        return TypedResults.Ok(response);
+    }
+
+    private static async Task<IResult> GetRoute(
+        string slug, AppDbContext db, CancellationToken cancellationToken)
+    {
+        var route = await db.RouteProducts
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(r => r.DeparturePlace)
+            .Include(r => r.Stops.OrderBy(s => s.Order)).ThenInclude(s => s.Place)
+            .Include(r => r.Prices.OrderBy(p => p.VehicleClassId)).ThenInclude(p => p.VehicleClass)
+            .SingleOrDefaultAsync(r => r.Slug == slug && r.Published, cancellationToken);
+        if (route is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var response = new RouteDetailResponse(
+            route.Slug,
+            route.TitleEn,
+            route.SummaryEn,
+            TypeName(route.Type),
+            route.DurationHours,
+            route.ActiveMonthFrom,
+            route.ActiveMonthTo,
+            ToPlaceResponse(route.DeparturePlace),
+            route.Stops
+                .Select(s => new RouteStopResponse(s.Order, s.StayMinutes, s.NoteEn, ToPlaceResponse(s.Place)))
+                .ToList(),
+            route.Prices
+                .Select(p => new RoutePriceResponse(
+                    p.VehicleClass.Code,
+                    p.VehicleClass.NameEn,
+                    p.VehicleClass.MinPax,
+                    p.VehicleClass.MaxPax,
+                    p.PriceTetri,
+                    FormatGel(p.PriceTetri)))
+                .ToList());
+
+        return TypedResults.Ok(response);
+    }
+
+    private static async Task<IResult> ListDrivers(AppDbContext db, CancellationToken cancellationToken)
+    {
+        // Public projection: display fields only. Plate, contact and dispatch data,
+        // commission, and vetting state must never appear here.
+        var drivers = await db.Drivers
+            .AsNoTracking()
+            .Where(d => d.Status == DriverStatus.Active)
+            .OrderBy(d => d.DisplayName)
+            .Select(d => new PublicDriverResponse(
+                d.Id,
+                d.DisplayName,
+                d.BioEn,
+                d.Languages,
+                d.Photo,
+                d.Vehicles
+                    .OrderBy(v => v.Id)
+                    .Select(v => new PublicVehicleResponse(
+                        v.VehicleClass.Code,
+                        v.VehicleClass.NameEn,
+                        v.Make,
+                        v.Model,
+                        v.Year,
+                        v.Seats,
+                        v.Photos))
+                    .ToList()))
+            .ToListAsync(cancellationToken);
+
+        return TypedResults.Ok(drivers);
+    }
+
+    private static PlaceResponse ToPlaceResponse(Place place) => new(
+        place.Slug,
+        place.NameEn,
+        place.Region,
+        place.Lat,
+        place.Lng,
+        place.Tags,
+        place.OpenMonthFrom,
+        place.OpenMonthTo,
+        place.HoursNote,
+        place.FourWdRequired,
+        place.DescriptionEn,
+        place.Photos);
+
+    /// <summary>Public API vocabulary for route types.</summary>
+    private static string TypeName(RouteType type) => type switch
+    {
+        RouteType.Transfer => "transfer",
+        RouteType.DayTrip => "day_trip",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
+    };
+
+    /// <summary>Formats integer tetri as a GEL amount with two decimals (e.g. 12550 → "125.50").</summary>
+    private static string FormatGel(int tetri) =>
+        (tetri / 100m).ToString("0.00", CultureInfo.InvariantCulture);
 }
