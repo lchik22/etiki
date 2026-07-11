@@ -6,6 +6,8 @@ using Api.Modules.Identity;
 using Api.Modules.Notifications;
 using Api.Modules.Ops;
 using Api.Modules.Payments;
+using FluentValidation;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -72,8 +74,16 @@ try
     builder.Services.AddDbContext<AppDbContext>(options =>
         options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
+    // Keys live in the database so tokens minted before a container restart or
+    // redeploy (email verification links, future signed artifacts) stay valid.
+    builder.Services.AddDataProtection().PersistKeysToDbContext<AppDbContext>();
+
     builder.Services.AddHealthChecks()
         .AddDbContextCheck<AppDbContext>("database");
+
+    builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+    builder.Services.AddIdentityModule();
+    builder.Services.AddNotificationsModule(builder.Configuration);
 
     var app = builder.Build();
 
@@ -95,6 +105,9 @@ try
             diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress);
     });
 
+    app.UseAuthentication();
+    app.UseAuthorization();
+
     // Liveness proves the process serves requests; readiness additionally requires
     // a reachable database, so orchestrators can distinguish "starting" from "up".
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
@@ -109,13 +122,15 @@ try
     app.MapOpsEndpoints();
 
     // Deployment applies the full migration chain at startup when enabled
-    // (dev/staging); environments that migrate out of band leave this off.
+    // (dev/staging); environments that migrate out of band leave this off and
+    // run the same seeding as part of their release process.
     if (app.Configuration.GetValue<bool>("MIGRATE_ON_START"))
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
         app.Logger.LogInformation("Database migrations applied");
+        await IdentitySeeder.SeedAsync(scope.ServiceProvider);
     }
 
     await app.RunAsync();

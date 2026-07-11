@@ -61,6 +61,13 @@ services:
       ForwardedHeaders__TrustedNetworks: 172.28.0.0/24
       Sentry__Dsn: ${API_SENTRY_DSN:-}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?at least 32 random bytes}
+      # Optional: skip to run without a seeded admin account.
+      Admin__Email: ${ADMIN_EMAIL:-}
+      Admin__Password: ${ADMIN_PASSWORD:-}
+      # Optional: without an API key, emails are logged instead of sent.
+      Email__BrevoApiKey: ${BREVO_API_KEY:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
     depends_on:
       postgres:
         condition: service_healthy

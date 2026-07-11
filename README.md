@@ -38,7 +38,31 @@ dotnet run --project src/Api                   # API on http://localhost:5080
                                                # (5000 is taken by macOS AirPlay Receiver)
 ```
 
+Integration tests start a disposable Postgres via Testcontainers, so Docker must be
+running. If Docker Desktop does not expose the default `/var/run/docker.sock`,
+point Testcontainers at it once:
+
+```bash
+cat > ~/.testcontainers.properties <<EOF
+docker.host=unix://$HOME/.docker/run/docker.sock
+docker.socket.override=/var/run/docker.sock
+EOF
+```
+
 Health checks: `GET /health/live` (process up) · `GET /health/ready` (DB reachable).
+
+## Authentication
+
+ASP.NET Identity with roles `Traveler`, `Driver`, `Admin` (seeded at startup; the
+admin account comes from `Admin__Email`/`Admin__Password`). Endpoints under
+`/api/v1/auth`: `register`, `verify-email`, `resend-verification`, `login`,
+`refresh`, `logout`, `me`. Login requires a verified email address and returns a
+15-minute access JWT (kept in client memory); session continuity comes from a
+30-day rotating refresh token in an httpOnly `Secure` cookie scoped to
+`/api/v1/auth`. Reusing an already-rotated refresh token revokes the whole token
+family. Transactional email goes through Brevo (`Email__BrevoApiKey`); without an
+API key, emails are written to the application log so verification links remain
+usable in dev. Every send is recorded in `EmailLogs`.
 
 Frontend (Angular workspace in `src/Web`: `web` = public site with SSR, `console` = admin/driver app):
 
@@ -106,8 +130,8 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
 
 1. Install Docker (with the compose plugin) and create `/srv/etiki`.
 2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
-   section (hosts, `IMAGE_PREFIX`, Sentry DSN) plus real credentials for
-   postgres, MinIO, and umami.
+   section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
+   account, Brevo key) plus real credentials for postgres, MinIO, and umami.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare

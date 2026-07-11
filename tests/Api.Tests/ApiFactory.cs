@@ -14,5 +14,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("MIGRATE_ON_START", "false");
+        // Host start validates that a signing key of at least 32 bytes exists.
+        builder.UseSetting("Jwt:SigningKey", "unit-test-signing-key-0123456789abcdef");
     }
 }
