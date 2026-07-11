@@ -139,7 +139,6 @@ to the last deployed commit.
 
 - Sentry: backend + both Angular apps, DSN-gated (disabled when unset, so local
   dev needs no account); releases tagged with the git SHA by the deploy pipeline.
-- Uptime: an UptimeRobot HTTPS monitor on `https://<staging web host>/health/live`,
-  5-minute interval, alerting by email — this exercises the whole chain
-  (Cloudflare → Caddy → API). TODO(lasha): create the UptimeRobot account and
-  monitor once the staging host is live, then record the monitor name here.
+- Uptime: UptimeRobot monitor `ETIKI staging /health/live` checks
+  `https://staging.etiki.ge/health/live` every 5 minutes, alerting by email —
+  this exercises the whole chain (Cloudflare → Caddy → API).
