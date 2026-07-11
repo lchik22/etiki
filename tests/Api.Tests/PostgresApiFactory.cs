@@ -30,9 +30,10 @@ public sealed class RecordingEmailSender : IEmailSender
 /// <summary>
 /// Boots the API against a disposable Postgres container with the full migration
 /// chain and startup seeding applied — the same path a fresh deployment takes.
-/// Shared across identity test classes via a collection fixture.
+/// Shared across test classes via a collection fixture; subclasses add further
+/// backing containers by overriding the container lifecycle methods.
 /// </summary>
-public sealed class PostgresApiFactory : ApiFactory, IAsyncLifetime
+public class PostgresApiFactory : ApiFactory, IAsyncLifetime
 {
     public const string AdminEmail = "admin@example.test";
     public const string AdminPassword = "Adm1n#Integration1";
@@ -56,13 +57,17 @@ public sealed class PostgresApiFactory : ApiFactory, IAsyncLifetime
         });
     }
 
-    Task IAsyncLifetime.InitializeAsync() => _postgres.StartAsync();
+    Task IAsyncLifetime.InitializeAsync() => StartContainersAsync();
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await DisposeContainersAsync();
     }
+
+    protected virtual Task StartContainersAsync() => _postgres.StartAsync();
+
+    protected virtual Task DisposeContainersAsync() => _postgres.DisposeAsync().AsTask();
 }
 
 [CollectionDefinition(Name)]

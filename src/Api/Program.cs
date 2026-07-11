@@ -1,4 +1,5 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Storage;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
 using Api.Modules.Content;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Serilog;
 
 // Bootstrap logger so failures before host configuration is read still produce output.
@@ -82,8 +84,10 @@ try
         .AddDbContextCheck<AppDbContext>("database");
 
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+    builder.Services.AddObjectStorage();
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
+    builder.Services.AddOpsModule();
 
     var app = builder.Build();
 
@@ -120,6 +124,7 @@ try
     app.MapNotificationsEndpoints();
     app.MapContentEndpoints();
     app.MapOpsEndpoints();
+    app.MapMediaEndpoints();
 
     // Deployment applies the full migration chain at startup when enabled
     // (dev/staging); environments that migrate out of band leave this off and
@@ -131,6 +136,15 @@ try
         await db.Database.MigrateAsync();
         app.Logger.LogInformation("Database migrations applied");
         await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+
+        // Bucket provisioning is idempotent, like migrations. Skipped when object
+        // storage is not configured so environments without MinIO still start.
+        var s3Options = scope.ServiceProvider.GetRequiredService<IOptions<S3Options>>().Value;
+        if (s3Options.IsConfigured)
+        {
+            await scope.ServiceProvider.GetRequiredService<IObjectStorage>().EnsureBucketsAsync();
+            app.Logger.LogInformation("Object storage buckets provisioned");
+        }
     }
 
     await app.RunAsync();
