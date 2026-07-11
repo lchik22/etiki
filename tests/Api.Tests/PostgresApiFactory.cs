@@ -38,9 +38,7 @@ public sealed class PostgresApiFactory : ApiFactory, IAsyncLifetime
     public const string AdminPassword = "Adm1n#Integration1";
 
     // Same major as production (plain image, no extensions).
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16")
-        .Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
 
     public RecordingEmailSender Emails { get; } = new();
 
