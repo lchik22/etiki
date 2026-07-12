@@ -87,7 +87,7 @@ public class OutboxProcessorTests(OutboxProcessorApiFactory factory) : IClassFix
         afterFirst.ProcessedAtUtc.Should().BeNull();
         afterFirst.Attempts.Should().Be(1);
         afterFirst.NextAttemptAtUtc.Should().NotBeNull();
-        afterFirst.LastError.Should().Contain("Scripted transient failure");
+        afterFirst.LastError.Should().Contain("Scripted failure after the business effect");
 
         await MakeDueAsync(id);
         await ProcessDueAsync();
@@ -101,7 +101,9 @@ public class OutboxProcessorTests(OutboxProcessorApiFactory factory) : IClassFix
         delivered.ProcessedAtUtc.Should().NotBeNull();
         delivered.Attempts.Should().Be(3);
         delivered.NextAttemptAtUtc.Should().BeNull();
-        factory.Handler.Deliveries.Should().Be(1, "the message takes effect exactly once despite two retries");
+        delivered.LastError.Should().BeNull("a delivered message no longer has an active delivery error");
+        factory.Handler.Deliveries.Should().Be(1,
+            "redelivery after a completed business effect is absorbed by the handler's idempotency key");
 
         (await ProcessDueAsync()).Should().Be(0);
         factory.Handler.Deliveries.Should().Be(1);

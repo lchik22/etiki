@@ -46,6 +46,7 @@ public sealed class OutboxProcessor(
                 await HandleAsync(message, cancellationToken);
                 message.ProcessedAtUtc = DateTime.UtcNow;
                 message.NextAttemptAtUtc = null;
+                message.LastError = null;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

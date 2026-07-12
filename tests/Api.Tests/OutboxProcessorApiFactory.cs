@@ -22,6 +22,7 @@ public sealed class ScriptedOutboxHandler : IOutboxMessageHandler
     private int _failuresRemaining;
     private int _deliveries;
     private int _attempts;
+    private readonly ConcurrentDictionary<long, byte> _deliveredMessageIds = new();
     private TaskCompletionSource _delivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public string Type => MessageType;
@@ -40,19 +41,27 @@ public sealed class ScriptedOutboxHandler : IOutboxMessageHandler
         Interlocked.Exchange(ref _failuresRemaining, failNext);
         Interlocked.Exchange(ref _deliveries, 0);
         Interlocked.Exchange(ref _attempts, 0);
+        _deliveredMessageIds.Clear();
         _delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     public Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _attempts);
-        if (Interlocked.Decrement(ref _failuresRemaining) >= 0)
+
+        // The message id is the business idempotency key. Recording the effect
+        // before the scripted failure exercises the real crash window: the
+        // external effect succeeded, but the outbox attempt is redelivered.
+        if (_deliveredMessageIds.TryAdd(message.Id, 0))
         {
-            throw new InvalidOperationException("Scripted transient failure.");
+            Interlocked.Increment(ref _deliveries);
+            _delivered.TrySetResult();
         }
 
-        Interlocked.Increment(ref _deliveries);
-        _delivered.TrySetResult();
+        if (Interlocked.Decrement(ref _failuresRemaining) >= 0)
+        {
+            throw new InvalidOperationException("Scripted failure after the business effect.");
+        }
         return Task.CompletedTask;
     }
 }
