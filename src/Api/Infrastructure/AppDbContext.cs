@@ -40,6 +40,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<DriverAvailabilityBlock> DriverAvailabilityBlocks => Set<DriverAvailabilityBlock>();
 
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -74,6 +76,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         ConfigureCatalog(modelBuilder);
+
+        modelBuilder.Entity<AuditLogEntry>(entity =>
+        {
+            entity.Property(x => x.Action).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.Entity).HasMaxLength(64);
+            entity.Property(x => x.DiffJson).HasColumnType("jsonb");
+            // The trail is queried per record ("who touched this route") and per
+            // period (the audit list page); both need an index to stay cheap.
+            entity.HasIndex(x => new { x.Entity, x.EntityId });
+            entity.HasIndex(x => x.AtUtc);
+            // Audit history outlives the admin account that produced it.
+            entity.HasOne(x => x.AdminUser)
+                .WithMany()
+                .HasForeignKey(x => x.AdminUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
     }
 
     private static void ConfigureCatalog(ModelBuilder modelBuilder)

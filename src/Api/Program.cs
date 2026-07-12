@@ -1,4 +1,5 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Auditing;
 using Api.Infrastructure.Storage;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
@@ -73,8 +74,15 @@ try
 
     builder.Services.AddProblemDetails();
 
-    builder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+    // Admin mutations of catalog and driver data are recorded by an interceptor
+    // on every save; the actor comes from the authenticated request.
+    builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+    builder.Services.AddScoped<AuditSaveChangesInterceptor>();
+
+    builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+        options
+            .UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+            .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
 
     // Keys live in the database so tokens minted before a container restart or
     // redeploy (email verification links, future signed artifacts) stay valid.
@@ -125,6 +133,7 @@ try
     app.MapContentEndpoints();
     app.MapOpsEndpoints();
     app.MapMediaEndpoints();
+    app.MapAuditEndpoints();
 
     // Deployment applies the full migration chain at startup when enabled
     // (dev/staging); environments that migrate out of band leave this off and

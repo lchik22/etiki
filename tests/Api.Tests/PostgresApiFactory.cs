@@ -43,6 +43,9 @@ public class PostgresApiFactory : ApiFactory, IAsyncLifetime
 
     public RecordingEmailSender Emails { get; } = new();
 
+    /// <summary>Direct database access for tests that exercise infrastructure below the HTTP surface.</summary>
+    public string ConnectionString => _postgres.GetConnectionString();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
