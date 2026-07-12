@@ -1,12 +1,26 @@
 import { Routes } from '@angular/router';
 
-import { adminGuard, loginPageGuard } from './core/guards';
+import { adminGuard, driverGuard, loginPageGuard } from './core/guards';
 
 export const routes: Routes = [
   {
     path: 'login',
     canActivate: [loginPageGuard],
     loadComponent: () => import('./pages/login/login').then((m) => m.LoginPage),
+  },
+  {
+    path: 'driver',
+    canActivate: [driverGuard],
+    loadComponent: () =>
+      import('./pages/driver-shell/driver-shell').then((m) => m.DriverShellPage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'telegram' },
+      {
+        path: 'telegram',
+        loadComponent: () =>
+          import('./pages/telegram-link/telegram-link').then((m) => m.TelegramLinkPage),
+      },
+    ],
   },
   {
     path: '',

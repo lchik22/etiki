@@ -14,6 +14,22 @@
     "heading": "Management console",
     "logout": "Sign out"
   },
+  "driverShell": {
+    "heading": "Driver console"
+  },
+  "driverNav": {
+    "telegram": "Telegram"
+  },
+  "telegramLink": {
+    "title": "Connect Telegram",
+    "description": "Connect your private Telegram account to receive and answer new trip requests.",
+    "generate": "Create one-time link",
+    "generating": "Creating link…",
+    "ready": "Your link is ready. Open it with the Telegram account you will use for trip requests.",
+    "open": "Open in Telegram",
+    "expires": "Link expires:",
+    "error": "The link could not be created. Try again."
+  },
   "nav": {
     "places": "Places",
     "routes": "Routes",

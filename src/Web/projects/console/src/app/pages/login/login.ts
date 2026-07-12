@@ -37,7 +37,7 @@ export class LoginPage {
     try {
       await this.auth.logIn(email, password);
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-      await this.router.navigateByUrl(returnUrl ?? '/');
+      await this.router.navigateByUrl(returnUrl ?? this.auth.homeUrl());
     } catch (error) {
       this.error.set(
         error instanceof HttpErrorResponse && error.status === 401 ? 'invalid' : 'failed',

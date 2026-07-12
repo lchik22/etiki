@@ -26,6 +26,12 @@ export class AuthService {
   private readonly userState = signal<AuthUser | null>(null);
   readonly user = this.userState.asReadonly();
   readonly isAdmin = computed(() => this.userState()?.roles.includes('Admin') ?? false);
+  readonly isDriver = computed(() => this.userState()?.roles.includes('Driver') ?? false);
+  readonly homeUrl = computed(() => {
+    if (this.isAdmin()) return '/';
+    if (this.isDriver()) return '/driver/telegram';
+    return '/login';
+  });
 
   private accessToken: string | null = null;
   private refreshInFlight: Promise<boolean> | null = null;

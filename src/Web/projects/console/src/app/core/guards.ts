@@ -13,6 +13,27 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
     return true;
   }
 
+  if (auth.isDriver()) {
+    return router.createUrlTree(['/driver/telegram']);
+  }
+
+  return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+};
+
+/** Driver workspace gate: keeps admin and unauthenticated sessions in their own surfaces. */
+export const driverGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  await auth.ensureSession();
+  if (auth.isDriver()) {
+    return true;
+  }
+
+  if (auth.isAdmin()) {
+    return router.createUrlTree(['/']);
+  }
+
   return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };
 
@@ -22,5 +43,5 @@ export const loginPageGuard: CanActivateFn = async () => {
   const router = inject(Router);
 
   await auth.ensureSession();
-  return auth.user() === null ? true : router.createUrlTree(['/']);
+  return auth.user() === null ? true : router.createUrlTree([auth.homeUrl()]);
 };

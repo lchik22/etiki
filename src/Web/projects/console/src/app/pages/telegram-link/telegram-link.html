@@ -1,0 +1,29 @@
+<section class="mx-auto flex max-w-xl flex-col gap-5 rounded-lg bg-white p-6 shadow-sm">
+  <div>
+    <h2 class="text-xl font-bold">{{ 'telegramLink.title' | transloco }}</h2>
+    <p class="mt-2 text-sm text-gray-600">{{ 'telegramLink.description' | transloco }}</p>
+  </div>
+
+  <button type="button" (click)="issueLink()" [disabled]="loading()"
+          class="w-fit rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50">
+    {{ (loading() ? 'telegramLink.generating' : 'telegramLink.generate') | transloco }}
+  </button>
+
+  @if (error()) {
+    <p class="text-sm text-red-600" role="alert">{{ 'telegramLink.error' | transloco }}</p>
+  }
+
+  @if (link(); as currentLink) {
+    <div class="rounded border border-green-200 bg-green-50 p-4">
+      <p class="text-sm text-green-900">{{ 'telegramLink.ready' | transloco }}</p>
+      <a [href]="currentLink.url" target="_blank" rel="noopener noreferrer"
+         class="mt-3 inline-flex rounded bg-green-700 px-4 py-2 font-medium text-white">
+        {{ 'telegramLink.open' | transloco }}
+      </a>
+      <p class="mt-2 text-xs text-green-800">
+        {{ 'telegramLink.expires' | transloco }}
+        {{ currentLink.expiresAtUtc | date:'short' }}
+      </p>
+    </div>
+  }
+</section>
