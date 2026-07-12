@@ -8,6 +8,9 @@ namespace Api.Domain;
 /// </summary>
 public static class OutboxMessageTypes
 {
+    /// <summary>Send a booking request card to one driver. Payload: offerId.</summary>
+    public const string TelegramDispatchOffer = "telegram.dispatch-offer";
+
     /// <summary>Traveler email: request received. Payload: bookingId.</summary>
     public const string EmailBookingReceived = "email.booking-received";
 

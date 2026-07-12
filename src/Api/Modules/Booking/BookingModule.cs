@@ -6,6 +6,7 @@ public static class BookingModule
     {
         services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
         services.AddScoped<IBookingStateMachine, BookingStateMachine>();
+        services.AddScoped<IBookingDispatchService, BookingDispatchService>();
         return services;
     }
 }
