@@ -41,6 +41,18 @@ public class Driver
     /// <summary>Telegram chat linked via one-time deep-link code; null until linked.</summary>
     public long? TelegramChatId { get; set; }
 
+    /// <summary>
+    /// Vetting check with no document trail: the onboarding interview happened.
+    /// Required before activation.
+    /// </summary>
+    public DateTime? InterviewDoneAtUtc { get; set; }
+
+    /// <summary>
+    /// Vetting check with no document trail: the driver accepted the platform
+    /// price matrix. Required before activation.
+    /// </summary>
+    public DateTime? PriceMatrixSignedOffAtUtc { get; set; }
+
     public List<Vehicle> Vehicles { get; set; } = [];
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
