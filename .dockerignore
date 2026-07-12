@@ -11,3 +11,5 @@
 **/.angular/
 phases/
 tests/
+# License keys reach the build as BuildKit secrets, never as context files.
+**/sixlabors.lic

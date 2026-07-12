@@ -28,7 +28,11 @@ data/seeds/       CSV seed data (catalog) — loaded by the importer
 
 ## Getting started (local dev)
 
-Prereqs: Docker, .NET SDK 10 (respects `global.json`), Node 24 (`nvm use`).
+Prereqs: Docker, .NET SDK 10 (respects `global.json`), Node 24 (`nvm use`), and a
+Six Labors license key: ImageSharp (image processing) validates one at compile
+time. Free for orgs under 1M USD annual gross revenue — request it at
+<https://sixlabors.com/pricing/>, then save it as `src/Api/sixlabors.lic`
+(git-ignored; never commit it).
 
 ```bash
 cp .env.example .env                          # fill in as needed; dev defaults work
@@ -158,6 +162,7 @@ to the last deployed commit.
 | secret | `STAGING_SSH_KEY` | private key of the deploy keypair |
 | secret | `STAGING_KNOWN_HOSTS` | output of `ssh-keyscan <vm-host>` |
 | secret | `WEB_SENTRY_DSN` / `CONSOLE_SENTRY_DSN` | frontend Sentry DSNs (optional; empty disables) |
+| secret | `SIXLABORS_LICENSE_KEY` | Six Labors license key — required by the backend build/test job and the API image build |
 
 ## Monitoring
 

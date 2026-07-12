@@ -9,6 +9,10 @@ jobs:
   backend:
     name: Backend — build, tests, migrations
     runs-on: ubuntu-latest
+    env:
+      # ImageSharp validates a Six Labors license at compile time; MSBuild reads
+      # this environment variable as the $(SixLaborsLicenseKey) property.
+      SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
     services:
       postgres:
         image: postgres:16
@@ -113,8 +117,12 @@ jobs:
           WEB_HOST: ${{ vars.STAGING_WEB_HOST }}
           WEB_SENTRY_DSN: ${{ secrets.WEB_SENTRY_DSN }}
           CONSOLE_SENTRY_DSN: ${{ secrets.CONSOLE_SENTRY_DSN }}
+          # Compile-time license check inside the API image build; passed as a
+          # BuildKit secret so it never lands in an image layer.
+          SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
         run: |
           docker build -f src/Api/Dockerfile \
+            --secret id=sixlabors,env=SixLaborsLicenseKey \
             -t "$IMAGE_PREFIX/etiki-api:$GITHUB_SHA" .
           docker build -f src/Web/docker/web.Dockerfile \
             --build-arg PUBLIC_BASE_URL="https://$WEB_HOST" \

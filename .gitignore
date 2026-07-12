@@ -40,3 +40,5 @@ out-tsc/
 *.tsbuildinfo
 
 # Lockfiles are committed to keep builds reproducible — do not ignore package-lock.json.
+
+sixlabors.lic
