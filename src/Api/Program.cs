@@ -127,6 +127,7 @@ try
 
     app.MapIdentityEndpoints();
     app.MapCatalogEndpoints();
+    app.MapAdminCatalogEndpoints();
     app.MapBookingEndpoints();
     app.MapPaymentsEndpoints();
     app.MapNotificationsEndpoints();
