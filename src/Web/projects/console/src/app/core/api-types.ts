@@ -1,0 +1,213 @@
+// Response and request shapes of the admin API, mirrored field-for-field.
+
+export interface AdminPlace {
+  id: number;
+  slug: string;
+  nameEn: string;
+  region: string;
+  lat: number | null;
+  lng: number | null;
+  tags: string[];
+  openMonthFrom: number | null;
+  openMonthTo: number | null;
+  hoursNote: string | null;
+  fourWdRequired: boolean;
+  descriptionEn: string | null;
+  photos: string[];
+  updatedAtUtc: string;
+}
+
+export type SavePlace = Omit<AdminPlace, 'id' | 'updatedAtUtc'>;
+
+export interface AdminRouteSummary {
+  id: number;
+  slug: string;
+  titleEn: string;
+  type: string;
+  durationHours: number;
+  published: boolean;
+  departurePlaceId: number;
+  departurePlaceNameEn: string;
+  stopCount: number;
+  priceCount: number;
+}
+
+export interface AdminRouteStop {
+  order: number;
+  placeId: number;
+  placeNameEn: string;
+  stayMinutes: number;
+  noteEn: string | null;
+}
+
+export interface AdminRoutePrice {
+  vehicleClassId: number;
+  vehicleClassCode: string;
+  priceTetri: number;
+}
+
+export interface AdminRouteDetail {
+  id: number;
+  slug: string;
+  titleEn: string;
+  summaryEn: string;
+  type: string;
+  durationHours: number;
+  activeMonthFrom: number | null;
+  activeMonthTo: number | null;
+  departurePlaceId: number;
+  published: boolean;
+  stops: AdminRouteStop[];
+  prices: AdminRoutePrice[];
+  updatedAtUtc: string;
+}
+
+export interface SaveRoute {
+  slug: string;
+  titleEn: string;
+  summaryEn: string;
+  type: string;
+  durationHours: number;
+  activeMonthFrom: number | null;
+  activeMonthTo: number | null;
+  departurePlaceId: number;
+  published: boolean;
+}
+
+export interface VehicleClass {
+  id: number;
+  code: string;
+  nameEn: string;
+  minPax: number;
+  maxPax: number;
+}
+
+export interface AdminAddOn {
+  id: number;
+  code: string;
+  nameEn: string;
+  priceTetri: number;
+  active: boolean;
+  updatedAtUtc: string;
+}
+
+export type SaveAddOn = Omit<AdminAddOn, 'id' | 'updatedAtUtc'>;
+
+export interface PriceMatrixRow {
+  routeId: number;
+  routeSlug: string;
+  titleEn: string;
+  published: boolean;
+  prices: { vehicleClassId: number; priceTetri: number }[];
+}
+
+export interface PriceMatrix {
+  vehicleClasses: VehicleClass[];
+  rows: PriceMatrixRow[];
+}
+
+export type DriverStatus = 'applied' | 'vetting' | 'active' | 'suspended';
+
+export interface DriverSummary {
+  id: number;
+  displayName: string;
+  status: DriverStatus;
+  languages: string[];
+  photo: string | null;
+  vehicleCount: number;
+  checklistComplete: boolean;
+  updatedAtUtc: string;
+}
+
+export interface DriverChecklist {
+  identityDocument: boolean;
+  drivingLicence: boolean;
+  vehicleRegistration: boolean;
+  vehicleInsurance: boolean;
+  vehiclePhotos: boolean;
+  interviewDone: boolean;
+  agreementSigned: boolean;
+  priceMatrixSignedOff: boolean;
+  allPassed: boolean;
+}
+
+export interface DriverVehicle {
+  id: number;
+  vehicleClassId: number;
+  vehicleClassCode: string;
+  make: string;
+  model: string;
+  year: number;
+  plate: string;
+  seats: number;
+  photos: string[];
+}
+
+export interface SaveVehicle {
+  vehicleClassId: number;
+  make: string;
+  model: string;
+  year: number;
+  plate: string;
+  seats: number;
+  photos: string[];
+}
+
+export type DriverDocumentType =
+  | 'identity_document'
+  | 'driving_licence'
+  | 'vehicle_registration'
+  | 'vehicle_insurance'
+  | 'vehicle_photo'
+  | 'agreement';
+
+export interface DriverDocument {
+  id: number;
+  type: DriverDocumentType;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewedByEmail: string | null;
+  reviewedAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface DriverDetail {
+  id: number;
+  displayName: string;
+  bioEn: string | null;
+  languages: string[];
+  photo: string | null;
+  commissionPctOverride: number | null;
+  status: DriverStatus;
+  userId: number | null;
+  userEmail: string | null;
+  vehicles: DriverVehicle[];
+  documents: DriverDocument[];
+  checklist: DriverChecklist;
+  updatedAtUtc: string;
+}
+
+export interface SaveDriver {
+  displayName: string;
+  bioEn: string | null;
+  languages: string[];
+  photo: string | null;
+  commissionPctOverride: number | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  adminUserId: number | null;
+  adminEmail: string | null;
+  action: 'Created' | 'Updated' | 'Deleted';
+  entity: string;
+  entityId: number;
+  diffJson: string;
+  atUtc: string;
+}
+
+export interface AuditList {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: AuditEntry[];
+}

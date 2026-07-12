@@ -1,14 +1,28 @@
-<div class="flex min-h-screen flex-col">
-  <header class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-    <h1 class="text-lg font-bold">{{ 'shell.heading' | transloco }}</h1>
+<div class="flex min-h-screen flex-col bg-gray-50">
+  <header class="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-3">
+    <div class="flex items-center gap-8">
+      <h1 class="text-lg font-bold">{{ 'shell.heading' | transloco }}</h1>
+      <nav class="flex gap-1">
+        @for (section of sections; track section) {
+          <a [routerLink]="['/', section]" routerLinkActive="bg-gray-900 text-white"
+             class="rounded px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+            {{ 'nav.' + section | transloco }}
+          </a>
+        }
+      </nav>
+    </div>
     <div class="flex items-center gap-4">
+      <button type="button" (click)="switchLanguage()"
+              class="rounded border border-gray-300 px-2 py-1 text-xs font-medium uppercase text-gray-600">
+        {{ transloco.getActiveLang() === 'ka' ? 'EN' : 'ᲥᲐ' }}
+      </button>
       <span class="text-sm text-gray-500">{{ auth.user()?.email }}</span>
       <button type="button" (click)="logOut()" class="text-sm text-gray-600 underline">
         {{ 'shell.logout' | transloco }}
       </button>
     </div>
   </header>
-  <main class="flex flex-1 items-center justify-center px-6 text-gray-500">
-    {{ 'shell.placeholder' | transloco }}
+  <main class="flex-1 p-6">
+    <router-outlet />
   </main>
 </div>

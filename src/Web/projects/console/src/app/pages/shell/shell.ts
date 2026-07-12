@@ -1,17 +1,24 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { AuthService } from '../../core/auth';
 
 @Component({
   selector: 'app-shell',
-  imports: [TranslocoPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslocoPipe],
   templateUrl: './shell.html',
 })
 export class ShellPage {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly transloco = inject(TranslocoService);
+
+  protected readonly sections = ['places', 'routes', 'addons', 'prices', 'drivers', 'audit'];
+
+  protected switchLanguage(): void {
+    this.transloco.setActiveLang(this.transloco.getActiveLang() === 'ka' ? 'en' : 'ka');
+  }
 
   protected async logOut(): Promise<void> {
     await this.auth.logOut();

@@ -1,0 +1,59 @@
+<h2 class="mb-1 text-xl font-bold">{{ 'prices.title' | transloco }}</h2>
+<p class="mb-4 text-sm text-gray-500">{{ 'prices.hint' | transloco }}</p>
+
+@if (error(); as message) {
+  <p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+}
+@if (notice(); as message) {
+  <p class="mb-4 rounded bg-green-50 px-3 py-2 text-sm text-green-700">{{ message }}</p>
+}
+
+@if (loading()) {
+  <p class="text-gray-500">{{ 'common.loading' | transloco }}</p>
+} @else if (rows().length === 0) {
+  <p class="text-gray-500">{{ 'prices.empty' | transloco }}</p>
+} @else {
+  <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+    <table class="w-full text-left text-sm">
+      <thead class="border-b border-gray-200 text-xs uppercase text-gray-500">
+        <tr>
+          <th class="px-4 py-3">{{ 'prices.route' | transloco }}</th>
+          @for (vehicleClass of vehicleClasses(); track vehicleClass.id) {
+            <th class="px-4 py-3 text-right">
+              {{ vehicleClass.nameEn }}
+              <span class="font-normal normal-case text-gray-400">(GEL)</span>
+            </th>
+          }
+          <th class="px-4 py-3 text-right">{{ 'common.actions' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.routeId) {
+          <tr class="border-b border-gray-100 last:border-0">
+            <td class="px-4 py-2">
+              <a [routerLink]="['/routes', row.routeId]" class="font-medium underline">{{ row.titleEn }}</a>
+              @if (!row.published) {
+                <span class="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+                  {{ 'prices.draft' | transloco }}
+                </span>
+              }
+            </td>
+            @for (vehicleClass of vehicleClasses(); track vehicleClass.id) {
+              <td class="px-4 py-2 text-right">
+                <input [(ngModel)]="row.cells[vehicleClass.id]" [ngModelOptions]="{ standalone: true }"
+                       [attr.aria-label]="row.titleEn + ' ' + vehicleClass.nameEn" placeholder="—"
+                       class="w-24 rounded border border-gray-300 px-2 py-1 text-right" />
+              </td>
+            }
+            <td class="px-4 py-2 text-right">
+              <button type="button" (click)="saveRow(row)" [disabled]="savingRouteId() === row.routeId"
+                      class="rounded bg-gray-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50">
+                {{ 'common.save' | transloco }}
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

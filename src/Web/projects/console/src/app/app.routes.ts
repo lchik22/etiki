@@ -12,6 +12,44 @@ export const routes: Routes = [
     path: '',
     canActivate: [adminGuard],
     loadComponent: () => import('./pages/shell/shell').then((m) => m.ShellPage),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'places' },
+      {
+        path: 'places',
+        loadComponent: () => import('./pages/places/places').then((m) => m.PlacesPage),
+      },
+      {
+        path: 'routes',
+        loadComponent: () => import('./pages/routes/routes').then((m) => m.RoutesPage),
+      },
+      {
+        path: 'routes/:id',
+        loadComponent: () =>
+          import('./pages/route-detail/route-detail').then((m) => m.RouteDetailPage),
+      },
+      {
+        path: 'addons',
+        loadComponent: () => import('./pages/addons/addons').then((m) => m.AddOnsPage),
+      },
+      {
+        path: 'prices',
+        loadComponent: () =>
+          import('./pages/price-matrix/price-matrix').then((m) => m.PriceMatrixPage),
+      },
+      {
+        path: 'drivers',
+        loadComponent: () => import('./pages/drivers/drivers').then((m) => m.DriversPage),
+      },
+      {
+        path: 'drivers/:id',
+        loadComponent: () =>
+          import('./pages/driver-detail/driver-detail').then((m) => m.DriverDetailPage),
+      },
+      {
+        path: 'audit',
+        loadComponent: () => import('./pages/audit/audit').then((m) => m.AuditPage),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

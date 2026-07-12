@@ -1,0 +1,99 @@
+<div class="flex items-start gap-6">
+  <section class="min-w-0 flex-1">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 class="text-xl font-bold">{{ 'drivers.title' | transloco }}</h2>
+      <div class="flex items-center gap-3">
+        <select [(ngModel)]="statusFilter" (ngModelChange)="filterChanged()"
+                class="rounded border border-gray-300 px-2 py-1.5 text-sm">
+          <option value="">{{ 'drivers.allStatuses' | transloco }}</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ 'drivers.status.' + status | transloco }}</option>
+          }
+        </select>
+        <button type="button" (click)="creating.set(true)"
+                class="rounded bg-gray-900 px-3 py-1.5 text-sm font-medium text-white">
+          {{ 'drivers.create' | transloco }}
+        </button>
+      </div>
+    </div>
+
+    @if (error(); as message) {
+      <p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+    }
+
+    @if (loading()) {
+      <p class="text-gray-500">{{ 'common.loading' | transloco }}</p>
+    } @else if (drivers().length === 0) {
+      <p class="text-gray-500">{{ 'drivers.empty' | transloco }}</p>
+    } @else {
+      <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-gray-200 text-xs uppercase text-gray-500">
+            <tr>
+              <th class="px-4 py-3">{{ 'drivers.name' | transloco }}</th>
+              <th class="px-4 py-3">{{ 'drivers.statusColumn' | transloco }}</th>
+              <th class="px-4 py-3">{{ 'drivers.languages' | transloco }}</th>
+              <th class="px-4 py-3">{{ 'drivers.vehicles' | transloco }}</th>
+              <th class="px-4 py-3">{{ 'drivers.checklist' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (driver of drivers(); track driver.id) {
+              <tr class="border-b border-gray-100 last:border-0">
+                <td class="px-4 py-2">
+                  <a [routerLink]="['/drivers', driver.id]" class="font-medium underline">
+                    {{ driver.displayName }}
+                  </a>
+                </td>
+                <td class="px-4 py-2">
+                  <span class="rounded px-1.5 py-0.5 text-xs font-medium"
+                        [class]="{
+                          applied: 'bg-gray-100 text-gray-600',
+                          vetting: 'bg-yellow-50 text-yellow-700',
+                          active: 'bg-green-50 text-green-700',
+                          suspended: 'bg-red-50 text-red-700',
+                        }[driver.status]">
+                    {{ 'drivers.status.' + driver.status | transloco }}
+                  </span>
+                </td>
+                <td class="px-4 py-2 text-xs uppercase text-gray-500">{{ driver.languages.join(', ') }}</td>
+                <td class="px-4 py-2">{{ driver.vehicleCount }}</td>
+                <td class="px-4 py-2">
+                  <span [class]="driver.checklistComplete ? 'text-green-700' : 'text-gray-400'">
+                    {{ (driver.checklistComplete ? 'drivers.checklistDone' : 'drivers.checklistOpen') | transloco }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (creating()) {
+    <form (submit)="save($event)"
+          class="flex w-80 shrink-0 flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="font-semibold">{{ 'drivers.create' | transloco }}</h3>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'drivers.name' | transloco }}
+        <input [formControl]="form.controls.displayName" class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'drivers.languages' | transloco }}
+        <input [formControl]="form.controls.languages" placeholder="ka, en"
+               class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <p class="text-xs text-gray-500">{{ 'drivers.createHint' | transloco }}</p>
+      <div class="mt-2 flex justify-end gap-3">
+        <button type="button" (click)="creating.set(false)" class="text-sm text-gray-600 underline">
+          {{ 'common.cancel' | transloco }}
+        </button>
+        <button type="submit" [disabled]="saving()"
+                class="rounded bg-gray-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          {{ 'common.save' | transloco }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

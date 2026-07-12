@@ -1,0 +1,93 @@
+<div class="flex items-start gap-6">
+  <section class="min-w-0 flex-1">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 class="text-xl font-bold">{{ 'addons.title' | transloco }}</h2>
+      <button type="button" (click)="startCreate()"
+              class="rounded bg-gray-900 px-3 py-1.5 text-sm font-medium text-white">
+        {{ 'addons.create' | transloco }}
+      </button>
+    </div>
+
+    @if (error(); as message) {
+      <p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+    }
+
+    @if (loading()) {
+      <p class="text-gray-500">{{ 'common.loading' | transloco }}</p>
+    } @else if (addOns().length === 0) {
+      <p class="text-gray-500">{{ 'addons.empty' | transloco }}</p>
+    } @else {
+      <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-gray-200 text-xs uppercase text-gray-500">
+            <tr>
+              <th class="px-4 py-3">{{ 'addons.code' | transloco }}</th>
+              <th class="px-4 py-3">{{ 'addons.name' | transloco }}</th>
+              <th class="px-4 py-3 text-right">{{ 'addons.price' | transloco }}</th>
+              <th class="px-4 py-3">{{ 'addons.active' | transloco }}</th>
+              <th class="px-4 py-3 text-right">{{ 'common.actions' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (addOn of addOns(); track addOn.id) {
+              <tr class="border-b border-gray-100 last:border-0">
+                <td class="px-4 py-2 font-mono text-xs">{{ addOn.code }}</td>
+                <td class="px-4 py-2 font-medium">{{ addOn.nameEn }}</td>
+                <td class="px-4 py-2 text-right">{{ formatGel(addOn.priceTetri) }} GEL</td>
+                <td class="px-4 py-2">
+                  <span [class]="addOn.active ? 'text-green-700' : 'text-gray-400'">
+                    {{ (addOn.active ? 'common.yes' : 'common.no') | transloco }}
+                  </span>
+                </td>
+                <td class="px-4 py-2 text-right">
+                  <button type="button" (click)="startEdit(addOn)" class="text-gray-600 underline">
+                    {{ 'common.edit' | transloco }}
+                  </button>
+                  <button type="button" (click)="remove(addOn)" class="ml-3 text-red-600 underline">
+                    {{ 'common.delete' | transloco }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (editingId() !== null) {
+    <form (submit)="save($event)"
+          class="flex w-80 shrink-0 flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="font-semibold">
+        {{ (editingId() === 0 ? 'addons.create' : 'addons.edit') | transloco }}
+      </h3>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'addons.code' | transloco }}
+        <input [formControl]="form.controls.code" placeholder="child_seat"
+               class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'addons.name' | transloco }}
+        <input [formControl]="form.controls.nameEn" class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'addons.priceGel' | transloco }}
+        <input [formControl]="form.controls.priceGel" placeholder="15.00"
+               class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" [formControl]="form.controls.active" />
+        {{ 'addons.active' | transloco }}
+      </label>
+      <div class="mt-2 flex justify-end gap-3">
+        <button type="button" (click)="editingId.set(null)" class="text-sm text-gray-600 underline">
+          {{ 'common.cancel' | transloco }}
+        </button>
+        <button type="submit" [disabled]="saving()"
+                class="rounded bg-gray-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          {{ 'common.save' | transloco }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

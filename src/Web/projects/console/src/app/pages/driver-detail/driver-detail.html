@@ -1,0 +1,245 @@
+<a routerLink="/drivers" class="text-sm text-gray-500 underline">← {{ 'drivers.title' | transloco }}</a>
+
+@if (error(); as message) {
+  <p class="my-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+}
+@if (notice(); as message) {
+  <p class="my-4 rounded bg-green-50 px-3 py-2 text-sm text-green-700">{{ message }}</p>
+}
+
+@if (driver(); as detail) {
+  <div class="mt-4 flex flex-wrap items-center gap-3">
+    <h2 class="text-xl font-bold">{{ detail.displayName }}</h2>
+    <span class="rounded px-2 py-0.5 text-xs font-medium"
+          [class]="{
+            applied: 'bg-gray-100 text-gray-600',
+            vetting: 'bg-yellow-50 text-yellow-700',
+            active: 'bg-green-50 text-green-700',
+            suspended: 'bg-red-50 text-red-700',
+          }[detail.status]">
+      {{ 'drivers.status.' + detail.status | transloco }}
+    </span>
+    @for (next of nextStatuses(detail.status); track next) {
+      <button type="button" (click)="changeStatus(next)" [disabled]="busy()"
+              class="rounded border border-gray-300 px-3 py-1 text-xs font-medium disabled:opacity-50">
+        {{ 'driverDetail.moveTo' | transloco: { status: ('drivers.status.' + next | transloco) } }}
+      </button>
+    }
+    @if (detail.userEmail) {
+      <span class="text-sm text-gray-500">{{ detail.userEmail }}</span>
+    }
+  </div>
+
+  <div class="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-3">
+    <form (submit)="saveProfile($event)"
+          class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="font-semibold">{{ 'driverDetail.profile' | transloco }}</h3>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'drivers.name' | transloco }}
+        <input [formControl]="profileForm.controls.displayName"
+               class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'driverDetail.bio' | transloco }}
+        <textarea [formControl]="profileForm.controls.bioEn" rows="4"
+                  class="rounded border border-gray-300 px-2 py-1.5"></textarea>
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'drivers.languages' | transloco }}
+        <input [formControl]="profileForm.controls.languages" placeholder="ka, en"
+               class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'driverDetail.photo' | transloco }}
+        <input [formControl]="profileForm.controls.photo" class="rounded border border-gray-300 px-2 py-1.5" />
+        <input type="file" accept="image/*" (change)="uploadProfilePhoto($event)" class="text-xs" />
+      </label>
+      <label class="flex flex-col gap-1 text-sm">
+        {{ 'driverDetail.commission' | transloco }}
+        <input [formControl]="profileForm.controls.commissionPctOverride"
+               [placeholder]="'driverDetail.commissionDefault' | transloco"
+               class="rounded border border-gray-300 px-2 py-1.5" />
+      </label>
+      <button type="submit" [disabled]="busy()"
+              class="mt-2 self-end rounded bg-gray-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+        {{ 'common.save' | transloco }}
+      </button>
+    </form>
+
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="mb-3 font-semibold">{{ 'driverDetail.checklist' | transloco }}</h3>
+      <ul class="flex flex-col gap-2 text-sm">
+        @for (item of checklistItems; track item) {
+          <li class="flex items-center justify-between gap-2">
+            <span>{{ 'driverDetail.checks.' + item | transloco }}</span>
+            @if (item === 'interviewDone' || item === 'priceMatrixSignedOff') {
+              <button type="button" (click)="toggleCheck(item)" [disabled]="busy()"
+                      class="rounded border px-2 py-0.5 text-xs font-medium disabled:opacity-50"
+                      [class]="checklistValue(item)
+                        ? 'border-green-200 bg-green-50 text-green-700'
+                        : 'border-gray-300 text-gray-500'">
+                {{ (checklistValue(item) ? 'driverDetail.done' : 'driverDetail.markDone') | transloco }}
+              </button>
+            } @else {
+              <span class="text-xs font-medium"
+                    [class]="checklistValue(item) ? 'text-green-700' : 'text-gray-400'">
+                {{ (checklistValue(item) ? 'driverDetail.done' : 'driverDetail.pending') | transloco }}
+              </span>
+            }
+          </li>
+        }
+      </ul>
+
+      <h3 class="mb-3 mt-6 font-semibold">{{ 'driverDetail.documents' | transloco }}</h3>
+      <div class="mb-3 flex items-center gap-2 text-sm">
+        <select [(ngModel)]="uploadType" [ngModelOptions]="{ standalone: true }"
+                class="rounded border border-gray-300 px-2 py-1">
+          @for (type of documentTypes; track type) {
+            <option [value]="type">{{ 'driverDetail.docTypes.' + type | transloco }}</option>
+          }
+        </select>
+        <label class="cursor-pointer rounded border border-gray-300 px-2 py-1 text-xs font-medium">
+          {{ 'driverDetail.upload' | transloco }}
+          <input type="file" (change)="uploadDocument($event)" class="hidden" [disabled]="busy()" />
+        </label>
+      </div>
+      @if (detail.documents.length === 0) {
+        <p class="text-sm text-gray-500">{{ 'driverDetail.noDocuments' | transloco }}</p>
+      }
+      <ul class="flex flex-col gap-2">
+        @for (document of detail.documents; track document.id) {
+          <li class="rounded border border-gray-100 bg-gray-50 p-2 text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium">{{ 'driverDetail.docTypes.' + document.type | transloco }}</span>
+              <span class="rounded px-1.5 py-0.5 text-xs font-medium"
+                    [class]="{
+                      pending: 'bg-gray-100 text-gray-600',
+                      approved: 'bg-green-50 text-green-700',
+                      rejected: 'bg-red-50 text-red-700',
+                    }[document.status]">
+                {{ 'driverDetail.docStatus.' + document.status | transloco }}
+              </span>
+            </div>
+            @if (document.reviewedByEmail) {
+              <p class="mt-1 text-xs text-gray-500">{{ document.reviewedByEmail }}</p>
+            }
+            <div class="mt-1 flex gap-3 text-xs">
+              <button type="button" (click)="viewDocument(document.id)" class="text-gray-600 underline">
+                {{ 'driverDetail.view' | transloco }}
+              </button>
+              <button type="button" (click)="reviewDocument(document.id, 'approved')" [disabled]="busy()"
+                      class="text-green-700 underline disabled:opacity-50">
+                {{ 'driverDetail.approve' | transloco }}
+              </button>
+              <button type="button" (click)="reviewDocument(document.id, 'rejected')" [disabled]="busy()"
+                      class="text-red-600 underline disabled:opacity-50">
+                {{ 'driverDetail.reject' | transloco }}
+              </button>
+              <button type="button" (click)="removeDocument(document.id)" [disabled]="busy()"
+                      class="text-red-600 underline disabled:opacity-50">
+                {{ 'common.delete' | transloco }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="font-semibold">{{ 'driverDetail.vehicles' | transloco }}</h3>
+        <button type="button" (click)="startCreateVehicle()" class="text-sm text-gray-600 underline">
+          {{ 'driverDetail.addVehicle' | transloco }}
+        </button>
+      </div>
+      @if (detail.vehicles.length === 0) {
+        <p class="text-sm text-gray-500">{{ 'driverDetail.noVehicles' | transloco }}</p>
+      }
+      <ul class="flex flex-col gap-2">
+        @for (vehicle of detail.vehicles; track vehicle.id) {
+          <li class="flex items-center justify-between rounded border border-gray-100 bg-gray-50 p-2 text-sm">
+            <span>
+              <span class="font-medium">{{ vehicle.make }} {{ vehicle.model }}</span>
+              {{ vehicle.year }} · {{ vehicle.vehicleClassCode }} ·
+              <span class="font-mono text-xs">{{ vehicle.plate }}</span>
+            </span>
+            <span class="flex gap-3 text-xs">
+              <button type="button" (click)="startEditVehicle(vehicle)" class="text-gray-600 underline">
+                {{ 'common.edit' | transloco }}
+              </button>
+              <button type="button" (click)="removeVehicle(vehicle)" class="text-red-600 underline">
+                {{ 'common.delete' | transloco }}
+              </button>
+            </span>
+          </li>
+        }
+      </ul>
+
+      @if (editingVehicleId() !== null) {
+        <form (submit)="saveVehicle($event)"
+              class="mt-4 flex flex-col gap-3 border-t border-gray-100 pt-4">
+          <h4 class="text-sm font-semibold">
+            {{ (editingVehicleId() === 0 ? 'driverDetail.addVehicle' : 'driverDetail.editVehicle') | transloco }}
+          </h4>
+          <div class="flex gap-3">
+            <label class="flex flex-1 flex-col gap-1 text-sm">
+              {{ 'driverDetail.vehicleClass' | transloco }}
+              <select [formControl]="vehicleForm.controls.vehicleClassId"
+                      class="rounded border border-gray-300 px-2 py-1.5">
+                <option value="1">sedan</option>
+                <option value="2">minivan</option>
+                <option value="3">suv4x4</option>
+              </select>
+            </label>
+            <label class="flex flex-1 flex-col gap-1 text-sm">
+              {{ 'driverDetail.seats' | transloco }}
+              <input [formControl]="vehicleForm.controls.seats"
+                     class="rounded border border-gray-300 px-2 py-1.5" />
+            </label>
+          </div>
+          <div class="flex gap-3">
+            <label class="flex flex-1 flex-col gap-1 text-sm">
+              {{ 'driverDetail.make' | transloco }}
+              <input [formControl]="vehicleForm.controls.make"
+                     class="rounded border border-gray-300 px-2 py-1.5" />
+            </label>
+            <label class="flex flex-1 flex-col gap-1 text-sm">
+              {{ 'driverDetail.model' | transloco }}
+              <input [formControl]="vehicleForm.controls.model"
+                     class="rounded border border-gray-300 px-2 py-1.5" />
+            </label>
+          </div>
+          <div class="flex gap-3">
+            <label class="flex flex-1 flex-col gap-1 text-sm">
+              {{ 'driverDetail.year' | transloco }}
+              <input [formControl]="vehicleForm.controls.year"
+                     class="rounded border border-gray-300 px-2 py-1.5" />
+            </label>
+            <label class="flex flex-1 flex-col gap-1 text-sm">
+              {{ 'driverDetail.plate' | transloco }}
+              <input [formControl]="vehicleForm.controls.plate"
+                     class="rounded border border-gray-300 px-2 py-1.5" />
+            </label>
+          </div>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'driverDetail.vehiclePhotos' | transloco }}
+            <input [formControl]="vehicleForm.controls.photos"
+                   class="rounded border border-gray-300 px-2 py-1.5" />
+          </label>
+          <div class="flex justify-end gap-3">
+            <button type="button" (click)="editingVehicleId.set(null)"
+                    class="text-sm text-gray-600 underline">
+              {{ 'common.cancel' | transloco }}
+            </button>
+            <button type="submit" [disabled]="busy()"
+                    class="rounded bg-gray-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+              {{ 'common.save' | transloco }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  </div>
+} @else if (!error()) {
+  <p class="mt-4 text-gray-500">{{ 'common.loading' | transloco }}</p>
+}
