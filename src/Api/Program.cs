@@ -3,6 +3,7 @@ using Api.Infrastructure.Auditing;
 using Api.Infrastructure.Storage;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
+using Api.Modules.Catalog.Import;
 using Api.Modules.Content;
 using Api.Modules.Identity;
 using Api.Modules.Notifications;
@@ -23,7 +24,10 @@ Log.Logger = new LoggerConfiguration()
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    // Command invocations reuse the host wiring for configuration and services;
+    // their own arguments are not host configuration, so they are not passed on.
+    var runningImport = ImportCommand.Matches(args);
+    var builder = WebApplication.CreateBuilder(runningImport ? [] : args);
 
     // preserveStaticLogger keeps the bootstrap logger intact so multiple hosts
     // can start in one process (integration tests boot the app repeatedly).
@@ -93,11 +97,17 @@ try
 
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
     builder.Services.AddObjectStorage();
+    builder.Services.AddCatalogModule();
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddOpsModule();
 
     var app = builder.Build();
+
+    if (runningImport)
+    {
+        return await ImportCommand.RunAsync(app.Services, args);
+    }
 
     // Must run first so everything downstream (logging, rate-limit partitions)
     // sees the resolved client address, not the proxy's.
@@ -129,6 +139,7 @@ try
     app.MapCatalogEndpoints();
     app.MapAdminCatalogEndpoints();
     app.MapAdminDriverEndpoints();
+    app.MapCatalogImportEndpoints();
     app.MapBookingEndpoints();
     app.MapPaymentsEndpoints();
     app.MapNotificationsEndpoints();
@@ -159,6 +170,7 @@ try
     }
 
     await app.RunAsync();
+    return 0;
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
