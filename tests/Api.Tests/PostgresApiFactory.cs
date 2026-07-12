@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using Api.Infrastructure.Outbox;
 using Api.Modules.Notifications;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Testcontainers.PostgreSql;
 
 namespace Api.Tests;
@@ -46,6 +48,12 @@ public class PostgresApiFactory : ApiFactory, IAsyncLifetime
     /// <summary>Direct database access for tests that exercise infrastructure below the HTTP surface.</summary>
     public string ConnectionString => _postgres.GetConnectionString();
 
+    /// <summary>
+    /// Whether the hosted outbox loop runs. Off by default so outbox row
+    /// assertions stay deterministic; a subclass opts in to test the live loop.
+    /// </summary>
+    protected virtual bool RunOutboxProcessor => false;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
@@ -57,6 +65,15 @@ public class PostgresApiFactory : ApiFactory, IAsyncLifetime
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+
+            // The background outbox loop would race deterministic assertions on
+            // outbox rows. Tests that exercise delivery drive the processor
+            // directly; here the loop stays out of the way.
+            if (!RunOutboxProcessor)
+            {
+                var hosted = services.Single(d => d.ImplementationType == typeof(OutboxProcessorService));
+                services.Remove(hosted);
+            }
         });
     }
 

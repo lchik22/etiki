@@ -1,5 +1,6 @@
 using Api.Domain;
 using Api.Infrastructure;
+using Api.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -7,7 +8,8 @@ using BookingEntity = Api.Domain.Booking;
 
 namespace Api.Modules.Booking;
 
-public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions> options) : IBookingStateMachine
+public sealed class BookingStateMachine(
+    AppDbContext db, IOptions<BookingOptions> options, IOutboxNudge outboxNudge) : IBookingStateMachine
 {
     public async Task<BookingEntity> CreateAsync(
         BookingEntity booking, BookingActor actor, string? note = null, CancellationToken ct = default)
@@ -55,6 +57,9 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
             if (ownTransaction is not null)
             {
                 await ownTransaction.CommitAsync(ct);
+                // The row is committed; a caller joining an outer transaction
+                // owns the nudge instead, once its own commit lands.
+                outboxNudge.Nudge();
             }
         }
         finally
@@ -142,6 +147,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return OfferActionResult.Confirmed;
     }
 
@@ -173,6 +179,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return OfferActionResult.DateConflict;
     }
 
@@ -197,6 +204,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return OfferActionResult.Declined;
     }
 
@@ -236,6 +244,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return BookingCancelOutcome.Cancelled;
     }
 
@@ -270,6 +279,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return BookingCancelOutcome.Cancelled;
     }
 
@@ -294,6 +304,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return true;
     }
 
@@ -437,6 +448,7 @@ public sealed class BookingStateMachine(AppDbContext db, IOptions<BookingOptions
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        outboxNudge.Nudge();
         return ReassignOutcome.Reassigned;
     }
 

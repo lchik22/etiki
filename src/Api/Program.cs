@@ -1,5 +1,6 @@
 using Api.Infrastructure;
 using Api.Infrastructure.Auditing;
+using Api.Infrastructure.Outbox;
 using Api.Infrastructure.Storage;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
@@ -99,6 +100,7 @@ try
     builder.Services.AddObjectStorage();
     builder.Services.AddCatalogModule();
     builder.Services.AddBookingModule(builder.Configuration);
+    builder.Services.AddOutbox(builder.Configuration);
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddOpsModule();
