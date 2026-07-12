@@ -10,6 +10,17 @@ public sealed record TelegramMessage(
 public interface ITelegramBotClient
 {
     Task<long> SendMessageAsync(TelegramMessage message, CancellationToken cancellationToken = default);
+
+    Task AnswerCallbackAsync(
+        string callbackQueryId,
+        string text,
+        CancellationToken cancellationToken = default);
+
+    Task EditMessageAsync(
+        long chatId,
+        long messageId,
+        string text,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class TelegramDeliveryException(string message) : Exception(message);

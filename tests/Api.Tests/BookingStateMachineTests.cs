@@ -222,7 +222,7 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
 
         (await GetOutboxAsync(OutboxMessageTypes.EmailBookingConfirmed, "bookingId", bookingId))
             .Should().ContainSingle();
-        (await GetOutboxAsync(OutboxMessageTypes.TelegramOfferSuperseded, "offerId", loserOffer))
+        (await GetOutboxAsync(OutboxMessageTypes.TelegramOfferStatusChanged, "offerId", loserOffer))
             .Should().ContainSingle();
     }
 

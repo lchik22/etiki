@@ -128,6 +128,7 @@ public sealed class BookingStateMachine(
         var now = DateTime.UtcNow;
         offer.Status = DispatchOfferStatus.Confirmed;
         offer.RespondedAtUtc = now;
+        QueueOfferCardUpdate(offer.Id);
 
         // First confirmation wins: the other open offers on this booking lose.
         var losers = await db.BookingDispatchOffers
@@ -136,8 +137,7 @@ public sealed class BookingStateMachine(
         foreach (var loser in losers)
         {
             loser.Status = DispatchOfferStatus.Superseded;
-            db.OutboxMessages.Add(OutboxMessage.Create(
-                OutboxMessageTypes.TelegramOfferSuperseded, new { offerId = loser.Id }));
+            QueueOfferCardUpdate(loser.Id);
         }
 
         db.OutboxMessages.Add(OutboxMessage.Create(
@@ -175,6 +175,7 @@ public sealed class BookingStateMachine(
         offer.Status = DispatchOfferStatus.Declined;
         offer.DeclineReason = OfferDeclineReasons.DateConflict;
         offer.RespondedAtUtc = DateTime.UtcNow;
+        QueueOfferCardUpdate(offer.Id);
         await CloseBookingAfterDeclineAsync(booking, offer, ct);
 
         await db.SaveChangesAsync(ct);
@@ -200,6 +201,7 @@ public sealed class BookingStateMachine(
         offer.Status = DispatchOfferStatus.Declined;
         offer.DeclineReason = reason;
         offer.RespondedAtUtc = DateTime.UtcNow;
+        QueueOfferCardUpdate(offer.Id);
         await CloseBookingAfterDeclineAsync(booking, offer, ct);
 
         await db.SaveChangesAsync(ct);
@@ -416,6 +418,7 @@ public sealed class BookingStateMachine(
         if (outgoingOffer is not null)
         {
             outgoingOffer.Status = DispatchOfferStatus.Superseded;
+            QueueOfferCardUpdate(outgoingOffer.Id);
         }
 
         // The incoming driver may already have an offer row from an earlier
@@ -439,6 +442,7 @@ public sealed class BookingStateMachine(
             incomingOffer.Status = DispatchOfferStatus.Confirmed;
             incomingOffer.Note = OfferNotes.AdminReassign;
             incomingOffer.RespondedAtUtc = now;
+            QueueOfferCardUpdate(incomingOffer.Id);
         }
 
         await SupersedeCrossDateOffersAsync(booking, newDriverId, ct);
@@ -533,6 +537,7 @@ public sealed class BookingStateMachine(
         foreach (var other in crossDateOffers)
         {
             other.Status = DispatchOfferStatus.Superseded;
+            QueueOfferCardUpdate(other.Id);
             db.OutboxMessages.Add(OutboxMessage.Create(
                 OutboxMessageTypes.OpsAlert,
                 new
@@ -553,8 +558,12 @@ public sealed class BookingStateMachine(
         foreach (var offer in openOffers)
         {
             offer.Status = DispatchOfferStatus.Expired;
+            QueueOfferCardUpdate(offer.Id);
         }
     }
+
+    private void QueueOfferCardUpdate(long offerId) => db.OutboxMessages.Add(
+        OutboxMessage.Create(OutboxMessageTypes.TelegramOfferStatusChanged, new { offerId }));
 
     /// <summary>
     /// Answers a response that can no longer act from the state it finds, so

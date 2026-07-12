@@ -522,6 +522,10 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TelegramChatId")
+                        .IsUnique()
+                        .HasFilter("\"TelegramChatId\" IS NOT NULL");
+
                     b.HasIndex("UserId")
                         .IsUnique();
 
@@ -1022,6 +1026,39 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("SystemInfo");
                 });
 
+            modelBuilder.Entity("Api.Domain.TelegramLinkCode", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DriverId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("DriverId")
+                        .IsUnique();
+
+                    b.ToTable("TelegramLinkCodes");
+                });
+
             modelBuilder.Entity("Api.Domain.Vehicle", b =>
                 {
                     b.Property<long>("Id")
@@ -1457,6 +1494,17 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("Place");
 
                     b.Navigation("RouteProduct");
+                });
+
+            modelBuilder.Entity("Api.Domain.TelegramLinkCode", b =>
+                {
+                    b.HasOne("Api.Domain.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
                 });
 
             modelBuilder.Entity("Api.Domain.Vehicle", b =>

@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
@@ -26,39 +27,57 @@ public sealed class TelegramBotClient(
             message.ChatId,
             message.Text,
             "HTML",
-            new InlineKeyboardMarkup([
-                message.Buttons.Select(button => new InlineKeyboardButton(button.Text, button.CallbackData)).ToArray(),
-            ]));
+            message.Buttons.Count == 0 ? null : ToMarkup(message.Buttons));
+        var body = await PostAsync("sendMessage", payload, cancellationToken);
+        if (!body.TryGetProperty("message_id", out var messageId))
+        {
+            throw new TelegramDeliveryException("Telegram sendMessage returned no message id.");
+        }
 
-        try
-        {
-            using var response = await httpClient.PostAsJsonAsync(
-                $"bot{Uri.EscapeDataString(token)}/sendMessage", payload, cancellationToken);
-            var body = await response.Content.ReadFromJsonAsync<TelegramResponse>(cancellationToken);
-            if (!response.IsSuccessStatusCode || body is null || !body.Ok || body.Result is null)
-            {
-                var errorCode = body?.ErrorCode ?? (int)response.StatusCode;
-                throw new TelegramDeliveryException($"Telegram rejected sendMessage with error code {errorCode}.");
-            }
+        return messageId.GetInt64();
+    }
 
-            return body.Result.MessageId;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new TelegramDeliveryException("Telegram sendMessage timed out.");
-        }
-        catch (HttpRequestException)
-        {
-            // Do not retain the original exception: its request URI contains
-            // the bot token and outbox errors are persisted and logged.
-            throw new TelegramDeliveryException("Telegram sendMessage transport failed.");
-        }
+    public async Task AnswerCallbackAsync(
+        string callbackQueryId,
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        await PostAsync(
+            "answerCallbackQuery",
+            new AnswerCallbackRequest(callbackQueryId, text),
+            cancellationToken);
+    }
+
+    public async Task EditMessageAsync(
+        long chatId,
+        long messageId,
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        await PostAsync(
+            "editMessageText",
+            new EditMessageRequest(chatId, messageId, text, "HTML", new InlineKeyboardMarkup([])),
+            cancellationToken,
+            allowNotModified: true);
     }
 
     public void Dispose() => httpClient.Dispose();
 
     private sealed record SendMessageRequest(
         [property: JsonPropertyName("chat_id")] long ChatId,
+        [property: JsonPropertyName("text")] string Text,
+        [property: JsonPropertyName("parse_mode")] string ParseMode,
+        [property: JsonPropertyName("reply_markup")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        InlineKeyboardMarkup? ReplyMarkup);
+
+    private sealed record AnswerCallbackRequest(
+        [property: JsonPropertyName("callback_query_id")] string CallbackQueryId,
+        [property: JsonPropertyName("text")] string Text);
+
+    private sealed record EditMessageRequest(
+        [property: JsonPropertyName("chat_id")] long ChatId,
+        [property: JsonPropertyName("message_id")] long MessageId,
         [property: JsonPropertyName("text")] string Text,
         [property: JsonPropertyName("parse_mode")] string ParseMode,
         [property: JsonPropertyName("reply_markup")] InlineKeyboardMarkup ReplyMarkup);
@@ -72,9 +91,55 @@ public sealed class TelegramBotClient(
 
     private sealed record TelegramResponse(
         [property: JsonPropertyName("ok")] bool Ok,
-        [property: JsonPropertyName("result")] TelegramResult? Result,
-        [property: JsonPropertyName("error_code")] int? ErrorCode);
+        [property: JsonPropertyName("result")] JsonElement Result,
+        [property: JsonPropertyName("error_code")] int? ErrorCode,
+        [property: JsonPropertyName("description")] string? Description);
 
-    private sealed record TelegramResult(
-        [property: JsonPropertyName("message_id")] long MessageId);
+    private static InlineKeyboardMarkup ToMarkup(IReadOnlyList<TelegramInlineButton> buttons) => new([
+        buttons.Select(button => new InlineKeyboardButton(button.Text, button.CallbackData)).ToArray(),
+    ]);
+
+    private async Task<JsonElement> PostAsync(
+        string method,
+        object payload,
+        CancellationToken cancellationToken,
+        bool allowNotModified = false)
+    {
+        var token = options.Value.BotToken;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new TelegramDeliveryException("Telegram bot token is not configured.");
+        }
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                $"bot{Uri.EscapeDataString(token)}/{method}", payload, cancellationToken);
+            var body = await response.Content.ReadFromJsonAsync<TelegramResponse>(cancellationToken);
+            if (allowNotModified
+                && body is { Ok: false, ErrorCode: 400 }
+                && body.Description?.Contains("message is not modified", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                return default;
+            }
+
+            if (!response.IsSuccessStatusCode || body is null || !body.Ok)
+            {
+                var errorCode = body?.ErrorCode ?? (int)response.StatusCode;
+                throw new TelegramDeliveryException($"Telegram rejected {method} with error code {errorCode}.");
+            }
+
+            return body.Result;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TelegramDeliveryException($"Telegram {method} timed out.");
+        }
+        catch (HttpRequestException)
+        {
+            // Do not retain the original exception: its request URI contains
+            // the bot token and outbox errors are persisted and logged.
+            throw new TelegramDeliveryException($"Telegram {method} transport failed.");
+        }
+    }
 }

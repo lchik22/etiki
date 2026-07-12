@@ -32,5 +32,21 @@ public static class TelegramDispatchCardRenderer
             ]);
     }
 
+    public static TelegramMessage RenderCurrentStatus(BookingDispatchOffer offer)
+    {
+        var card = Render(offer);
+        var status = offer.Status switch
+        {
+            DispatchOfferStatus.Confirmed => "✅ დადასტურებულია",
+            DispatchOfferStatus.Declined when offer.DeclineReason == OfferDeclineReasons.DateConflict =>
+                "⚠️ ამ თარიღზე უკვე გაქვთ მგზავრობა",
+            DispatchOfferStatus.Declined => "❌ უარი დაფიქსირდა",
+            DispatchOfferStatus.Superseded => "⛔ შეკვეთა უკვე აღებულია",
+            DispatchOfferStatus.Expired => "⌛ მოთხოვნა დასრულებულია",
+            _ => throw new InvalidOperationException($"Offer status {offer.Status} does not close a dispatch card."),
+        };
+        return card with { Text = $"{card.Text}\n\n<b>{status}</b>", Buttons = [] };
+    }
+
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 }

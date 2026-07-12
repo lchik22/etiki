@@ -32,8 +32,8 @@ public static class OutboxMessageTypes
     /// <summary>Traveler email: updated driver details after a reassignment. Payload: bookingId.</summary>
     public const string EmailDriverDetailsUpdated = "email.driver-details-updated";
 
-    /// <summary>Edit a losing driver's dispatch card to "already taken". Payload: offerId.</summary>
-    public const string TelegramOfferSuperseded = "telegram.offer-superseded";
+    /// <summary>Edit a dispatch card to its current terminal/handled offer status. Payload: offerId.</summary>
+    public const string TelegramOfferStatusChanged = "telegram.offer-status-changed";
 
     /// <summary>Ops channel notification. Payload: kind (see <see cref="OpsAlertKinds"/>), bookingId, optional offerId.</summary>
     public const string OpsAlert = "ops.alert";

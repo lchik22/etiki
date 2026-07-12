@@ -73,6 +73,12 @@ Telegram bot configured by `Telegram__BotToken`. Normal retries stop once the
 provider message id is persisted; repeated failures mark the offer for
 operations follow-up while automatic retries continue.
 
+Authenticated drivers issue a one-time Telegram link at
+`POST /api/v1/driver/telegram-link`; the bot consumes it from a private-chat
+`/start` update. Telegram posts updates to `POST /api/v1/telegram/webhook` with
+the configured `Telegram__WebhookSecret` header value. Configure the same
+secret when registering the webhook with Telegram.
+
 Frontend (Angular workspace in `src/Web`: `web` = public site with SSR, `console` = admin/driver app):
 
 ```bash
@@ -157,8 +163,8 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
 1. Install Docker (with the compose plugin) and create `/srv/etiki`.
 2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
-   account, Brevo key, Telegram bot token) plus real credentials for postgres,
-   MinIO, and umami.
+   account, Brevo key, Telegram bot token/username/webhook secret) plus real
+   credentials for postgres, MinIO, and umami.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare

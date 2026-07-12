@@ -13,6 +13,7 @@ public class TelegramDispatchOfferHandlerTests(
     TelegramOutboxApiFactory factory) : IClassFixture<TelegramOutboxApiFactory>, IAsyncLifetime
 {
     private static readonly DateOnly TravelDate = new(2026, 11, 14);
+    private static long _nextChatId = 80000000;
 
     public async Task InitializeAsync()
     {
@@ -54,9 +55,10 @@ public class TelegramDispatchOfferHandlerTests(
         return 0;
     });
 
-    private async Task<(long OfferId, long MessageId, string PublicCode)> CreateDispatchAsync(
+    private async Task<(long OfferId, long MessageId, string PublicCode, long ChatId)> CreateDispatchAsync(
         bool linkedTelegram = true)
     {
+        var chatId = Interlocked.Increment(ref _nextChatId);
         var suffix = Guid.NewGuid().ToString("n");
         var routeId = await WithDbAsync(async db =>
         {
@@ -89,7 +91,7 @@ public class TelegramDispatchOfferHandlerTests(
             {
                 DisplayName = "Test Driver",
                 Status = DriverStatus.Active,
-                TelegramChatId = linkedTelegram ? 99887766 : null,
+                TelegramChatId = linkedTelegram ? chatId : null,
             };
             db.Drivers.Add(driver);
             await db.SaveChangesAsync();
@@ -143,7 +145,7 @@ public class TelegramDispatchOfferHandlerTests(
             var offer = await db.BookingDispatchOffers.SingleAsync(row => row.BookingId == bookingId);
             var message = await db.OutboxMessages.SingleAsync(row =>
                 row.Type == OutboxMessageTypes.TelegramDispatchOffer);
-            return (offer.Id, message.Id, booking.PublicCode);
+            return (offer.Id, message.Id, booking.PublicCode, chatId);
         });
     }
 
@@ -156,7 +158,7 @@ public class TelegramDispatchOfferHandlerTests(
 
         factory.Telegram.Deliveries.Should().ContainSingle();
         var delivery = factory.Telegram.Deliveries.Single();
-        delivery.Message.ChatId.Should().Be(99887766);
+        delivery.Message.ChatId.Should().Be(dispatch.ChatId);
         delivery.Message.Text.Should().Contain(dispatch.PublicCode);
         delivery.Message.Text.Should().Contain("Tbilisi &lt; Kazbegi");
         delivery.Message.Text.Should().Contain("2026-11-14");
@@ -268,5 +270,31 @@ public class TelegramDispatchOfferHandlerTests(
         (await WithDbAsync(db => db.BookingDispatchOffers.SingleAsync(row => row.Id == dispatch.OfferId)))
             .Status.Should().Be(DispatchOfferStatus.SendFailed);
         factory.OpsAlerts.Alerts.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ProcessDue_ShouldEditSupersededCard_AndRemoveActions()
+    {
+        var dispatch = await CreateDispatchAsync();
+        await WithDbAsync(async db =>
+        {
+            var offer = await db.BookingDispatchOffers.SingleAsync(row => row.Id == dispatch.OfferId);
+            offer.Status = DispatchOfferStatus.Superseded;
+            offer.TelegramMessageId = 9876;
+            var message = await db.OutboxMessages.SingleAsync(row => row.Id == dispatch.MessageId);
+            message.Type = OutboxMessageTypes.TelegramOfferStatusChanged;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        await ProcessDueAsync();
+
+        factory.Telegram.Deliveries.Should().BeEmpty();
+        var edit = factory.Telegram.Edits.Should().ContainSingle().Which;
+        edit.ChatId.Should().Be(dispatch.ChatId);
+        edit.MessageId.Should().Be(9876);
+        edit.Text.Should().Contain("შეკვეთა უკვე აღებულია");
+        (await WithDbAsync(db => db.OutboxMessages.SingleAsync(row => row.Id == dispatch.MessageId)))
+            .ProcessedAtUtc.Should().NotBeNull();
     }
 }

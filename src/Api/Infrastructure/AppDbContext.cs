@@ -52,6 +52,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -221,6 +223,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // The retention sweep deletes processed rows by age.
             entity.HasIndex(x => x.ProcessedAtUtc);
         });
+
+        modelBuilder.Entity<TelegramLinkCode>(entity =>
+        {
+            entity.Property(x => x.CodeHash).HasMaxLength(64);
+            entity.HasIndex(x => x.CodeHash).IsUnique();
+            // Reissuing a link replaces the driver's one current code.
+            entity.HasIndex(x => x.DriverId).IsUnique();
+            entity.HasOne(x => x.Driver)
+                .WithMany()
+                .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigureCatalog(ModelBuilder modelBuilder)
@@ -314,6 +328,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             // One driver record per account; multiple unlinked records may coexist.
             entity.HasIndex(x => x.UserId).IsUnique();
+            // One private Telegram chat may authorize only one driver record.
+            entity.HasIndex(x => x.TelegramChatId)
+                .IsUnique()
+                .HasFilter("\"TelegramChatId\" IS NOT NULL");
             entity.Property(x => x.DisplayName).HasMaxLength(128);
             entity.Property(x => x.Photo).HasMaxLength(256);
             entity.Property(x => x.CommissionPctOverride).HasPrecision(5, 2);
