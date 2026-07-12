@@ -1,9 +1,12 @@
 <div class="flex min-h-screen flex-col">
   <header class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
     <h1 class="text-lg font-bold">{{ 'shell.heading' | transloco }}</h1>
-    <button type="button" (click)="logOut()" class="text-sm text-gray-600 underline">
-      {{ 'shell.logout' | transloco }}
-    </button>
+    <div class="flex items-center gap-4">
+      <span class="text-sm text-gray-500">{{ auth.user()?.email }}</span>
+      <button type="button" (click)="logOut()" class="text-sm text-gray-600 underline">
+        {{ 'shell.logout' | transloco }}
+      </button>
+    </div>
   </header>
   <main class="flex flex-1 items-center justify-center px-6 text-gray-500">
     {{ 'shell.placeholder' | transloco }}

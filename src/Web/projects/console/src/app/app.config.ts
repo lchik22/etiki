@@ -1,3 +1,4 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   ErrorHandler,
@@ -13,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
+import { authInterceptor } from './core/auth-interceptor';
 import { TranslationLoader } from './transloco-loader';
 
 // The console defaults to Georgian: drivers are its primary daily users.
@@ -29,6 +31,7 @@ export const appConfig: ApplicationConfig = {
         environment.sentryDsn ? Sentry.createErrorHandler() : new ErrorHandler(),
     },
     provideRouter(routes),
+    provideHttpClient(withInterceptors([authInterceptor])),
     provideTransloco({
       config: {
         availableLangs: AVAILABLE_LANGS,

@@ -1,19 +1,23 @@
 <main class="flex min-h-screen items-center justify-center bg-gray-50 px-6">
-  <form (submit)="logIn($event)" class="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow">
+  <form (submit)="submit($event)" class="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow">
     <h1 class="text-2xl font-bold">{{ 'login.title' | transloco }}</h1>
-    <p class="text-sm text-gray-500">{{ 'login.hint' | transloco }}</p>
     <div class="flex flex-col gap-1">
-      <label for="username" class="text-sm font-medium">{{ 'login.username' | transloco }}</label>
-      <input id="username" name="username" type="text" autocomplete="username"
+      <label for="email" class="text-sm font-medium">{{ 'login.email' | transloco }}</label>
+      <input id="email" type="email" autocomplete="username" [formControl]="form.controls.email"
              class="rounded border border-gray-300 px-3 py-2" />
     </div>
     <div class="flex flex-col gap-1">
       <label for="password" class="text-sm font-medium">{{ 'login.password' | transloco }}</label>
-      <input id="password" name="password" type="password" autocomplete="current-password"
+      <input id="password" type="password" autocomplete="current-password"
+             [formControl]="form.controls.password"
              class="rounded border border-gray-300 px-3 py-2" />
     </div>
-    <button type="submit" class="rounded bg-gray-900 px-4 py-2 font-medium text-white">
-      {{ 'login.submit' | transloco }}
+    @if (error(); as code) {
+      <p class="text-sm text-red-600" role="alert">{{ 'login.error.' + code | transloco }}</p>
+    }
+    <button type="submit" [disabled]="submitting()"
+            class="rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50">
+      {{ (submitting() ? 'login.submitting' : 'login.submit') | transloco }}
     </button>
   </form>
 </main>

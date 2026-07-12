@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { FakeAuth } from '../../fake-auth';
+import { AuthService } from '../../core/auth';
 
 @Component({
   selector: 'app-shell',
@@ -10,11 +10,11 @@ import { FakeAuth } from '../../fake-auth';
   templateUrl: './shell.html',
 })
 export class ShellPage {
-  private readonly auth = inject(FakeAuth);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  logOut(): void {
-    this.auth.logOut();
-    void this.router.navigateByUrl('/login');
+  protected async logOut(): Promise<void> {
+    await this.auth.logOut();
+    await this.router.navigateByUrl('/login');
   }
 }

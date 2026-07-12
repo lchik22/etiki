@@ -1,0 +1,26 @@
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+
+import { AuthService } from './auth';
+
+/** Admin workspace gate: restores the session if possible, otherwise sends to login. */
+export const adminGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  await auth.ensureSession();
+  if (auth.isAdmin()) {
+    return true;
+  }
+
+  return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+};
+
+/** Keeps signed-in users out of the login screen. */
+export const loginPageGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  await auth.ensureSession();
+  return auth.user() === null ? true : router.createUrlTree(['/']);
+};
