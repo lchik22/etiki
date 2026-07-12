@@ -98,6 +98,7 @@ try
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
     builder.Services.AddObjectStorage();
     builder.Services.AddCatalogModule();
+    builder.Services.AddBookingModule(builder.Configuration);
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddOpsModule();

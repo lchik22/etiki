@@ -1,0 +1,52 @@
+namespace Api.Domain;
+
+/// <summary>
+/// The message vocabulary shared between outbox writers (the booking state
+/// machine and, later, sweeps) and the delivery handlers. Payload shapes are
+/// noted per type; all values are identifiers, never contact data or rendered
+/// content.
+/// </summary>
+public static class OutboxMessageTypes
+{
+    /// <summary>Traveler email: request received. Payload: bookingId.</summary>
+    public const string EmailBookingReceived = "email.booking-received";
+
+    /// <summary>Traveler email: driver confirmed, with driver and vehicle details. Payload: bookingId.</summary>
+    public const string EmailBookingConfirmed = "email.booking-confirmed";
+
+    /// <summary>Traveler email: the chosen driver declined. Payload: bookingId.</summary>
+    public const string EmailBookingDeclined = "email.booking-declined";
+
+    /// <summary>Traveler email: no driver confirmed in time. Payload: bookingId.</summary>
+    public const string EmailBookingExpired = "email.booking-expired";
+
+    /// <summary>Traveler email: cancellation confirmation. Payload: bookingId.</summary>
+    public const string EmailBookingCancelledByTraveler = "email.booking-cancelled-by-traveler";
+
+    /// <summary>Traveler email: the trip was cancelled on the driver's side. Payload: bookingId.</summary>
+    public const string EmailBookingCancelledByDriver = "email.booking-cancelled-by-driver";
+
+    /// <summary>Traveler email: updated driver details after a reassignment. Payload: bookingId.</summary>
+    public const string EmailDriverDetailsUpdated = "email.driver-details-updated";
+
+    /// <summary>Edit a losing driver's dispatch card to "already taken". Payload: offerId.</summary>
+    public const string TelegramOfferSuperseded = "telegram.offer-superseded";
+
+    /// <summary>Ops channel notification. Payload: kind (see <see cref="OpsAlertKinds"/>), bookingId, optional offerId.</summary>
+    public const string OpsAlert = "ops.alert";
+}
+
+/// <summary>Discriminates ops-channel alerts within the single ops.alert message type.</summary>
+public static class OpsAlertKinds
+{
+    public const string BookingDeclined = "booking-declined";
+
+    public const string BookingExpired = "booking-expired";
+
+    public const string BookingCancelledByTraveler = "booking-cancelled-by-traveler";
+
+    public const string BookingCancelledByDriver = "booking-cancelled-by-driver";
+
+    /// <summary>A confirming driver's still-pending offers on other same-date bookings were withdrawn.</summary>
+    public const string CrossDateOffersSuperseded = "cross-date-offers-superseded";
+}

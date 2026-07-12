@@ -42,6 +42,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
+    public DbSet<Booking> Bookings => Set<Booking>();
+
+    public DbSet<BookingAddOn> BookingAddOns => Set<BookingAddOn>();
+
+    public DbSet<BookingStateTransition> BookingStateTransitions => Set<BookingStateTransition>();
+
+    public DbSet<BookingDispatchOffer> BookingDispatchOffers => Set<BookingDispatchOffer>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -76,6 +86,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         ConfigureCatalog(modelBuilder);
+        ConfigureBooking(modelBuilder);
 
         modelBuilder.Entity<AuditLogEntry>(entity =>
         {
@@ -91,6 +102,124 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.AdminUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureBooking(ModelBuilder modelBuilder)
+    {
+        // Public booking codes draw their number from a shared sequence so
+        // creation never races on a max()+1 lookup.
+        modelBuilder.HasSequence<long>(BookingDatabase.PublicCodeSequence);
+
+        modelBuilder.Entity<Booking>(entity =>
+        {
+            entity.Property(x => x.PublicCode).HasMaxLength(16);
+            entity.HasIndex(x => x.PublicCode).IsUnique();
+            entity.Property(x => x.PickupText).HasMaxLength(512);
+            entity.Property(x => x.DropoffText).HasMaxLength(512);
+            entity.Property(x => x.FlightNumber).HasMaxLength(16);
+            entity.Property(x => x.Notes).HasMaxLength(2048);
+            entity.Property(x => x.AdminNotes).HasMaxLength(2048);
+            entity.Property(x => x.ContactName).HasMaxLength(128);
+            // 320 is the maximum length of an email address (64 local + @ + 255 domain).
+            entity.Property(x => x.ContactEmail).HasMaxLength(320);
+            entity.Property(x => x.ContactPhone).HasMaxLength(32);
+            entity.Property(x => x.Locale).HasMaxLength(8);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Source).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.PaymentMethod).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.CollectedBy).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.DispatchMode).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.PriceSnapshotJson).HasColumnType("jsonb");
+            entity.Property(x => x.CommissionPct).HasPrecision(5, 2);
+
+            // One confirmed booking per driver per date. The confirm transaction
+            // locks only the booking being confirmed, so two bookings racing to
+            // confirm the same driver cannot see each other; this index is the
+            // authoritative guard and the confirm path folds a violation into a
+            // date-conflict decline.
+            entity.HasIndex(x => new { x.DriverId, x.TravelDate })
+                .IsUnique()
+                .HasDatabaseName(BookingDatabase.OneConfirmedPerDriverDateIndex)
+                .HasFilter("\"Status\" = 'Confirmed'");
+
+            // The per-minute window sweeps scan by status and state-entry time.
+            entity.HasIndex(x => new { x.Status, x.StatusChangedAtUtc });
+
+            // Bookings are business records; the catalog rows they reference
+            // cannot be deleted from under them.
+            entity.HasOne(x => x.RouteProduct)
+                .WithMany()
+                .HasForeignKey(x => x.RouteProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.VehicleClass)
+                .WithMany()
+                .HasForeignKey(x => x.VehicleClassId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Driver)
+                .WithMany()
+                .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BookingAddOn>(entity =>
+        {
+            entity.HasIndex(x => new { x.BookingId, x.AddOnId }).IsUnique();
+            entity.HasOne(x => x.Booking)
+                .WithMany(x => x.AddOns)
+                .HasForeignKey(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.AddOn)
+                .WithMany()
+                .HasForeignKey(x => x.AddOnId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BookingStateTransition>(entity =>
+        {
+            entity.Property(x => x.FromStatus).HasConversion<string?>().HasMaxLength(32);
+            entity.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.ActorType).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.Note).HasMaxLength(256);
+            // The admin timeline reads a booking's history in order.
+            entity.HasIndex(x => new { x.BookingId, x.AtUtc });
+            entity.HasOne(x => x.Booking)
+                .WithMany()
+                .HasForeignKey(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BookingDispatchOffer>(entity =>
+        {
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.DeclineReason).HasMaxLength(64);
+            entity.Property(x => x.Note).HasMaxLength(128);
+            // One offer per driver per booking; late duplicate responses update
+            // nothing and are answered from this row's status.
+            entity.HasIndex(x => new { x.BookingId, x.DriverId }).IsUnique();
+            // Confirming a driver withdraws their open offers on other bookings
+            // of the same date, which is looked up by driver.
+            entity.HasIndex(x => x.DriverId);
+            entity.HasOne(x => x.Booking)
+                .WithMany()
+                .HasForeignKey(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Driver)
+                .WithMany()
+                .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.Property(x => x.Type).HasMaxLength(64);
+            entity.Property(x => x.PayloadJson).HasColumnType("jsonb");
+            entity.Property(x => x.LastError).HasMaxLength(4096);
+            // The processor polls for unprocessed rows; the partial index keeps
+            // that scan independent of the processed backlog awaiting purge.
+            entity.HasIndex(x => x.NextAttemptAtUtc).HasFilter("\"ProcessedAtUtc\" IS NULL");
+            // The retention sweep deletes processed rows by age.
+            entity.HasIndex(x => x.ProcessedAtUtc);
         });
     }
 
