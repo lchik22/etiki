@@ -24,13 +24,19 @@ public sealed class BrevoEmailSender(
 
         using var request = new HttpRequestMessage(HttpMethod.Post, SendEndpoint);
         request.Headers.Add("api-key", configuration["Email:BrevoApiKey"]);
-        request.Content = JsonContent.Create(new
+        var payload = new Dictionary<string, object?>
         {
-            sender = new { email = fromAddress, name = fromName },
-            to = new[] { new { email = message.To } },
-            subject = message.Subject,
-            htmlContent = message.HtmlBody,
-        });
+            ["sender"] = new { email = fromAddress, name = fromName },
+            ["to"] = new[] { new { email = message.To } },
+            ["subject"] = message.Subject,
+            ["htmlContent"] = message.HtmlBody,
+        };
+        if (!string.IsNullOrWhiteSpace(message.TextBody))
+        {
+            payload["textContent"] = message.TextBody;
+        }
+
+        request.Content = JsonContent.Create(payload);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
         try

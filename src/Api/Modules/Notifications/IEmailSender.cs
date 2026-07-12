@@ -9,7 +9,8 @@ public record EmailMessage(
     string Subject,
     string HtmlBody,
     string Template,
-    long? BookingId = null);
+    long? BookingId = null,
+    string? TextBody = null);
 
 /// <summary>
 /// Sends transactional email. Every attempt is recorded in <c>EmailLog</c>.

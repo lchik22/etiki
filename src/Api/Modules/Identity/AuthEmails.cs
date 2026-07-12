@@ -14,9 +14,20 @@ public static class AuthEmails
         var html = $"""
             <p>Welcome to ETIKI!</p>
             <p>Please confirm your email address by opening the link below:</p>
-            <p><a href="{link}">{link}</a></p>
+            <p><a href="{link}">Confirm your email address</a></p>
+            <p>This step helps protect your account and makes sure booking updates are sent to the right inbox.</p>
             <p>If you did not create an account, you can ignore this email.</p>
             """;
-        return new EmailMessage(to, "Confirm your email address", html, VerificationTemplate);
+        var text = $"""
+            Welcome to ETIKI!
+
+            Please confirm your email address by opening this link:
+            {verificationLink}
+
+            This step helps protect your account and makes sure booking updates are sent to the right inbox.
+
+            If you did not create an account, you can ignore this email.
+            """;
+        return new EmailMessage(to, "Confirm your email address", html, VerificationTemplate, TextBody: text);
     }
 }
