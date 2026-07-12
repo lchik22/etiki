@@ -1,0 +1,36 @@
+using System.Net;
+using Api.Domain;
+
+namespace Api.Modules.Notifications;
+
+public static class TelegramDispatchCardRenderer
+{
+    public static TelegramMessage Render(BookingDispatchOffer offer)
+    {
+        var booking = offer.Booking;
+        var addOns = booking.AddOns.Count == 0
+            ? "—"
+            : string.Join(", ", booking.AddOns.Select(item => Encode(item.AddOn.NameEn)));
+        var text = $"""
+            🚐 <b>ახალი შეკვეთა {Encode(booking.PublicCode)}</b>
+
+            <b>მარშრუტი:</b> {Encode(booking.RouteProduct.TitleEn)}
+            <b>თარიღი:</b> {booking.TravelDate:yyyy-MM-dd}
+            <b>აყვანა:</b> {booking.PickupTime:HH:mm} — {Encode(booking.PickupText)}
+            <b>მგზავრები:</b> {booking.Pax}
+            <b>კლასი:</b> {Encode(booking.VehicleClass.NameEn)}
+            <b>დამატებები:</b> {addOns}
+            """;
+
+        return new TelegramMessage(
+            offer.Driver.TelegramChatId
+                ?? throw new TelegramDeliveryException("Driver has not linked a Telegram chat."),
+            text,
+            [
+                new TelegramInlineButton("✅ დადასტურება", $"offer:{offer.Id}:confirm"),
+                new TelegramInlineButton("❌ უარი", $"offer:{offer.Id}:decline"),
+            ]);
+    }
+
+    private static string Encode(string value) => WebUtility.HtmlEncode(value);
+}

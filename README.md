@@ -68,6 +68,11 @@ family. Transactional email goes through Brevo (`Email__BrevoApiKey`); without a
 API key, emails are written to the application log so verification links remain
 usable in dev. Every send is recorded in `EmailLogs`.
 
+Driver dispatch cards are delivered through the transactional outbox using the
+Telegram bot configured by `Telegram__BotToken`. Normal retries stop once the
+provider message id is persisted; repeated failures mark the offer for
+operations follow-up while automatic retries continue.
+
 Frontend (Angular workspace in `src/Web`: `web` = public site with SSR, `console` = admin/driver app):
 
 ```bash
@@ -152,7 +157,8 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
 1. Install Docker (with the compose plugin) and create `/srv/etiki`.
 2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
-   account, Brevo key) plus real credentials for postgres, MinIO, and umami.
+   account, Brevo key, Telegram bot token) plus real credentials for postgres,
+   MinIO, and umami.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare
