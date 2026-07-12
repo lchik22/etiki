@@ -77,6 +77,11 @@ npm run dev:console  # console app on http://localhost:4200
 npm test             # unit tests for both apps (vitest, single run)
 ```
 
+The console signs in against the API: its dev server proxies `/api` to
+`http://localhost:5080` (`src/Web/proxy.conf.json`), so run the API alongside
+it and sign in with the seeded admin account. In deployment the API is served
+same-origin under `/api`, so no proxy or CORS is involved there.
+
 To exercise the real SSR server (server-rendered HTML, /sitemap.xml proxied from the API):
 
 ```bash
@@ -94,6 +99,18 @@ full chain automatically at startup when `MIGRATE_ON_START=true` (default in dev
 
 ```bash
 dotnet ef migrations add <Name> --project src/Api
+```
+
+## Catalog data import
+
+Catalog records (places, drive times, routes, stops, prices, add-ons) load from
+CSV files via an idempotent importer — records are upserted by slug/code, so
+re-running the same files changes nothing. File formats are documented in
+`data/seeds/README.md`.
+
+```bash
+dotnet run --project src/Api -- import data/seeds [--dry-run]   # CLI (DB must be migrated)
+# or: POST /api/v1/admin/catalog/import (multipart form, admin only, ?dryRun=true)
 ```
 
 ## Environment variables
