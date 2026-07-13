@@ -24,6 +24,7 @@ public static class BookingModule
                 "Booking:SweepBatchSize must be greater than zero.")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IBookingQuoteService, BookingQuoteService>();
         services.AddScoped<IBookingStateMachine, BookingStateMachine>();
         services.AddScoped<IBookingDispatchService, BookingDispatchService>();
         services.AddScoped<IBookingSweepService, BookingSweepService>();

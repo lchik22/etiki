@@ -1,0 +1,173 @@
+using System.Net;
+using System.Net.Http.Json;
+using Api.Domain;
+using Api.Infrastructure;
+using Api.Modules.Booking;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Api.Tests;
+
+[Collection(PostgresCollection.Name)]
+public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
+{
+    private const string PublishedRouteSlug = "booking-quote-test-route";
+    private const string DraftRouteSlug = "booking-quote-test-draft";
+    private const string ActiveAddOnCode = "booking_quote_test_extra";
+    private const string InactiveAddOnCode = "booking_quote_test_inactive";
+
+    [Fact]
+    public async Task Quote_ShouldReturnPriceMatrixBreakdown_WithActiveAddOns()
+    {
+        await SeedQuoteCatalogAsync();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            new BookingQuoteRequest(PublishedRouteSlug, "sedan", [ActiveAddOnCode]));
+
+        response.EnsureSuccessStatusCode();
+        var quote = (await response.Content.ReadFromJsonAsync<BookingQuoteResponse>())!;
+        quote.RouteSlug.Should().Be(PublishedRouteSlug);
+        quote.VehicleClassCode.Should().Be("sedan");
+        quote.RoutePriceTetri.Should().Be(12_550);
+        quote.AddOns.Should().ContainSingle().Which.Should().Be(
+            new BookingQuoteAddOnResponse(ActiveAddOnCode, "Test extra", 750));
+        quote.TotalTetri.Should().Be(13_300);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectDuplicateAddOnCodes()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            new BookingQuoteRequest(
+                PublishedRouteSlug,
+                "sedan",
+                [ActiveAddOnCode, ActiveAddOnCode]));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectANullAddOnList_WithValidationProblem()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            new
+            {
+                routeSlug = PublishedRouteSlug,
+                vehicleClassCode = "sedan",
+                addOnCodes = (string[]?)null,
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldHideUnpublishedRoutes()
+    {
+        await SeedQuoteCatalogAsync();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            new BookingQuoteRequest(DraftRouteSlug, "sedan", []));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectAClassWithoutARoutePrice()
+    {
+        await SeedQuoteCatalogAsync();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            new BookingQuoteRequest(PublishedRouteSlug, "minivan", []));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectInactiveAddOns()
+    {
+        await SeedQuoteCatalogAsync();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            new BookingQuoteRequest(PublishedRouteSlug, "sedan", [InactiveAddOnCode]));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(InactiveAddOnCode);
+    }
+
+    private async Task SeedQuoteCatalogAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.RouteProducts.AnyAsync(route => route.Slug == PublishedRouteSlug))
+        {
+            return;
+        }
+
+        var sedanId = await db.VehicleClasses
+            .Where(vehicleClass => vehicleClass.Code == "sedan")
+            .Select(vehicleClass => vehicleClass.Id)
+            .SingleAsync();
+        var departure = new Place
+        {
+            Slug = "booking-quote-test-departure",
+            NameEn = "Quote Test Departure",
+            Region = "Test Region",
+        };
+        var publishedRoute = new RouteProduct
+        {
+            Slug = PublishedRouteSlug,
+            TitleEn = "Booking Quote Test Route",
+            SummaryEn = "A route used to verify booking quotes.",
+            Type = RouteType.Transfer,
+            DurationHours = 1,
+            DeparturePlace = departure,
+            Published = true,
+            Prices =
+            [
+                new PriceMatrixEntry { VehicleClassId = sedanId, PriceTetri = 12_550 },
+            ],
+        };
+        var draftRoute = new RouteProduct
+        {
+            Slug = DraftRouteSlug,
+            TitleEn = "Booking Quote Test Draft",
+            SummaryEn = "An unpublished route used to verify quote visibility.",
+            Type = RouteType.Transfer,
+            DurationHours = 1,
+            DeparturePlace = departure,
+            Published = false,
+        };
+        var activeAddOn = new AddOn
+        {
+            Code = ActiveAddOnCode,
+            NameEn = "Test extra",
+            PriceTetri = 750,
+            Active = true,
+        };
+        var inactiveAddOn = new AddOn
+        {
+            Code = InactiveAddOnCode,
+            NameEn = "Inactive test extra",
+            PriceTetri = 500,
+            Active = false,
+        };
+
+        db.AddRange(publishedRoute, draftRoute, activeAddOn, inactiveAddOn);
+        await db.SaveChangesAsync();
+    }
+}
