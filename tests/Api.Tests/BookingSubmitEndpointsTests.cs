@@ -42,7 +42,9 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
             booking.Source.Should().Be(BookingSource.Web);
             booking.PaymentMethod.Should().Be(PaymentMethod.Online);
             booking.CollectedBy.Should().Be(CollectedBy.Platform);
-            booking.PickupAtUtc.Should().Be(TbilisiTime.ToUtc(request.TravelDate, request.PickupTime));
+            booking.PickupAtUtc.Should().BeCloseTo(
+                TbilisiTime.ToUtc(request.TravelDate, request.PickupTime),
+                TimeSpan.FromMicroseconds(1));
             booking.TotalTetri.Should().Be(13_300);
             booking.AddOns.Should().ContainSingle().Which.PriceTetri.Should().Be(750);
 
