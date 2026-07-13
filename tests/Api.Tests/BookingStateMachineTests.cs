@@ -512,7 +512,8 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
         var outcome = await WithMachineAsync(m =>
             m.CancelByTravelerAsync(bookingId, BookingActor.Traveler));
 
-        outcome.Should().Be(BookingCancelOutcome.Cancelled);
+        outcome.Outcome.Should().Be(BookingCancelOutcome.Cancelled);
+        outcome.RefundTetri.Should().Be(25_000, "pre-confirmation cancellation is always full");
         (await GetBookingAsync(bookingId)).Status.Should().Be(BookingStatus.CancelledByTraveler);
         (await GetOfferAsync(offerId)).Status.Should().Be(DispatchOfferStatus.Expired);
         (await GetOutboxAsync(OutboxMessageTypes.EmailBookingCancelledByTraveler, "bookingId", bookingId))
@@ -524,15 +525,35 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
     {
         var routeId = await SeedRouteAsync();
         var driverId = await CreateDriverAsync();
-        var bookingId = await CreateBookingAsync(routeId);
+        var bookingId = await CreateBookingAsync(
+            routeId,
+            travelDate: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)));
         var offerId = await AddOfferAsync(bookingId, driverId);
         await WithMachineAsync(m => m.ConfirmOfferAsync(offerId));
 
         var outcome = await WithMachineAsync(m =>
             m.CancelByTravelerAsync(bookingId, BookingActor.Traveler));
 
-        outcome.Should().Be(BookingCancelOutcome.Cancelled);
-        (await GetBookingAsync(bookingId)).Status.Should().Be(BookingStatus.CancelledByTraveler);
+        outcome.Outcome.Should().Be(BookingCancelOutcome.Cancelled);
+        outcome.RefundTetri.Should().Be(25_000);
+        var cancelledBooking = await GetBookingAsync(bookingId);
+        cancelledBooking.Status.Should().Be(BookingStatus.CancelledByTraveler);
+        var cancellationTransition = (await GetTransitionsAsync(bookingId)).Last();
+        cancellationTransition.FromStatus.Should().Be(BookingStatus.Confirmed);
+        cancellationTransition.ToStatus.Should().Be(BookingStatus.CancelledByTraveler);
+        cancelledBooking.StatusChangedAtUtc.Should().Be(cancellationTransition.AtUtc);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var calculator = scope.ServiceProvider.GetRequiredService<BookingRefundCalculator>();
+            calculator.Calculate(
+                cancelledBooking.TotalTetri,
+                cancellationTransition.FromStatus!.Value,
+                cancelledBooking.PickupAtUtc,
+                cancellationTransition.AtUtc,
+                BookingCancellationCause.Traveler)
+                .Should().Be(outcome.RefundTetri,
+                    "the authoritative amount uses the persisted transition instant");
+        }
         (await GetOfferAsync(offerId)).Status.Should().Be(
             DispatchOfferStatus.Confirmed, "the offer records who had been assigned");
     }
@@ -542,12 +563,15 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
     {
         var routeId = await SeedRouteAsync();
         var bookingId = await CreateBookingAsync(routeId);
-        await WithMachineAsync(m => m.CancelByTravelerAsync(bookingId, BookingActor.Traveler));
+        var first = await WithMachineAsync(m =>
+            m.CancelByTravelerAsync(bookingId, BookingActor.Traveler));
 
         var outcome = await WithMachineAsync(m =>
             m.CancelByTravelerAsync(bookingId, BookingActor.Traveler));
 
-        outcome.Should().Be(BookingCancelOutcome.AlreadyCancelled);
+        outcome.Outcome.Should().Be(BookingCancelOutcome.AlreadyCancelled);
+        outcome.RefundTetri.Should().Be(first.RefundTetri,
+            "a replay uses the original transition instant rather than the later request time");
         (await GetTransitionsAsync(bookingId)).Should().HaveCount(2);
     }
 
@@ -563,7 +587,8 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
         var outcome = await WithMachineAsync(m =>
             m.CancelByTravelerAsync(bookingId, BookingActor.Traveler));
 
-        outcome.Should().Be(BookingCancelOutcome.NotAllowed);
+        outcome.Outcome.Should().Be(BookingCancelOutcome.NotAllowed);
+        outcome.RefundTetri.Should().BeNull();
         (await GetBookingAsync(bookingId)).Status.Should().Be(BookingStatus.Completed);
     }
 

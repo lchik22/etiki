@@ -83,6 +83,7 @@ public class BookingManageLinksTests(PostgresApiFactory factory)
         view.RouteTitle.Should().Be("Manage Link Test Route");
         view.VehicleClassName.Should().Be("Sedan");
         view.CanCancel.Should().BeTrue();
+        view.CancellationRefundTetri.Should().Be(25_000);
         view.CancelToken.Should().NotBeNullOrWhiteSpace();
 
         var cancelResponse = await client.PostAsJsonAsync(
@@ -90,13 +91,17 @@ public class BookingManageLinksTests(PostgresApiFactory factory)
             new BookingManageTokenRequest(view.CancelToken!));
         cancelResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         cancelResponse.Headers.CacheControl!.NoStore.Should().BeTrue();
-        (await cancelResponse.Content.ReadFromJsonAsync<BookingManageCancelResponse>())!
-            .Status.Should().Be("cancelled_by_traveler");
+        var cancellation =
+            (await cancelResponse.Content.ReadFromJsonAsync<BookingManageCancelResponse>())!;
+        cancellation.Status.Should().Be("cancelled_by_traveler");
+        cancellation.RefundTetri.Should().Be(25_000);
 
         var replayResponse = await client.PostAsJsonAsync(
             "/api/v1/bookings/manage/cancel",
             new BookingManageTokenRequest(view.CancelToken!));
         replayResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await replayResponse.Content.ReadFromJsonAsync<BookingManageCancelResponse>())!
+            .RefundTetri.Should().Be(cancellation.RefundTetri);
 
         var terminalViewResponse = await client.PostAsJsonAsync(
             "/api/v1/bookings/manage/view",
@@ -105,6 +110,7 @@ public class BookingManageLinksTests(PostgresApiFactory factory)
             (await terminalViewResponse.Content.ReadFromJsonAsync<BookingManageViewResponse>())!;
         terminalView.Status.Should().Be("cancelled_by_traveler");
         terminalView.CanCancel.Should().BeFalse();
+        terminalView.CancellationRefundTetri.Should().BeNull();
         terminalView.CancelToken.Should().BeNull();
 
         await using var assertionScope = factory.Services.CreateAsyncScope();
@@ -127,6 +133,15 @@ public class BookingManageLinksTests(PostgresApiFactory factory)
                 message.PayloadJson,
                 $$"""{"bookingId":{{item.BookingId}}}""")))
             .Should().Be(1, "a replay must not queue another lifecycle email");
+        var cancellationMessageTypes = await db.OutboxMessages
+            .Where(message => EF.Functions.JsonContains(
+                message.PayloadJson,
+                $$"""{"bookingId":{{item.BookingId}}}"""))
+            .Select(message => message.Type)
+            .ToListAsync();
+        cancellationMessageTypes.Should().NotContain(type =>
+            type.Contains("refund", StringComparison.OrdinalIgnoreCase),
+            "payment-backed refund execution is not part of cancellation calculation");
     }
 
     [Fact]

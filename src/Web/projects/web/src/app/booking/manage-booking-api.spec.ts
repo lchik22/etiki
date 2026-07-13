@@ -33,6 +33,7 @@ describe('ManageBookingApi', () => {
       totalTetri: 25000,
       driver: null,
       canCancel: true,
+      cancellationRefundTetri: 25000,
       cancelToken: 'cancel-token',
     });
 
@@ -54,11 +55,13 @@ describe('ManageBookingApi', () => {
     request.flush({
       publicCode: 'GT-2026-000042',
       status: 'cancelled_by_traveler',
+      refundTetri: 25000,
     });
 
     await expect(result).resolves.toEqual({
       publicCode: 'GT-2026-000042',
       status: 'cancelled_by_traveler',
+      refundTetri: 25000,
     });
     http.verify();
   });

@@ -25,6 +25,8 @@ public static class BookingEndpoints
         HttpResponse response,
         AppDbContext db,
         IBookingManageLinkService links,
+        BookingRefundCalculator refundCalculator,
+        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         response.Headers.CacheControl = "no-store";
@@ -56,6 +58,14 @@ public static class BookingEndpoints
         var cancelToken = canCancel
             ? links.IssueToken(booking.Id, BookingManageTokenPurpose.Cancel)
             : null;
+        int? cancellationRefundTetri = canCancel
+            ? refundCalculator.Calculate(
+                booking.TotalTetri,
+                booking.Status,
+                booking.PickupAtUtc,
+                timeProvider.GetUtcNow().UtcDateTime,
+                BookingCancellationCause.Traveler)
+            : null;
         var driver = MapDriver(booking);
 
         return TypedResults.Ok(new BookingManageViewResponse(
@@ -77,6 +87,7 @@ public static class BookingEndpoints
             booking.TotalTetri,
             driver,
             canCancel,
+            cancellationRefundTetri,
             cancelToken));
     }
 
@@ -107,21 +118,24 @@ public static class BookingEndpoints
             return InvalidManageLink();
         }
 
-        var outcome = await stateMachine.CancelByTravelerAsync(
+        var result = await stateMachine.CancelByTravelerAsync(
             bookingId,
             BookingActor.Traveler,
             ct: cancellationToken);
-        return outcome switch
+        return result.Outcome switch
         {
             BookingCancelOutcome.Cancelled or BookingCancelOutcome.AlreadyCancelled =>
                 TypedResults.Ok(new BookingManageCancelResponse(
                     publicCode,
-                    BookingStatusValue(BookingStatus.CancelledByTraveler))),
+                    BookingStatusValue(BookingStatus.CancelledByTraveler),
+                    result.RefundTetri ?? throw new InvalidOperationException(
+                        "A successful cancellation result must include a refund amount."))),
             BookingCancelOutcome.NotAllowed => TypedResults.Problem(
                 title: "This booking cannot be cancelled.",
                 detail: "Its current status no longer permits traveler cancellation.",
                 statusCode: StatusCodes.Status409Conflict),
-            _ => throw new InvalidOperationException($"Unknown cancellation outcome '{outcome}'."),
+            _ => throw new InvalidOperationException(
+                $"Unknown cancellation outcome '{result.Outcome}'."),
         };
     }
 

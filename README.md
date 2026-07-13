@@ -103,6 +103,12 @@ runs hourly; processed outbox retention runs daily. The default confirmation
 windows are 20/40/60 minutes and processed outbox rows are retained for 30 days.
 The Hangfire dashboard is available at `/hangfire` to authenticated admins.
 
+Traveler cancellation quotes use the configured booking matrix: full refund at
+least 48 hours before pickup, 50% from 24 to 48 hours, and zero below 24 hours;
+requests cancelled before driver confirmation are always quoted at 100%. The
+thresholds and partial percentage are configured through the
+`Booking__Cancellation*` variables in `.env.example`.
+
 Authenticated drivers issue a one-time Telegram link at
 `POST /api/v1/driver/telegram-link`; the bot consumes it from a private-chat
 `/start` update. Telegram posts updates to `POST /api/v1/telegram/webhook` with

@@ -36,6 +36,8 @@
     "keepAction": "Keep booking",
     "cancelling": "Cancelling…",
     "cancelled": "Your booking has been cancelled.",
+    "refundIfCancelledNow": "Calculated refund if cancelled now:",
+    "calculatedRefund": "Calculated refund:",
     "cancelError": "The booking could not be cancelled. Refresh its status and try again.",
     "status": {
       "pendingPayment": "Awaiting payment",

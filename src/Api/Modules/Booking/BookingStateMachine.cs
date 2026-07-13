@@ -9,7 +9,11 @@ using BookingEntity = Api.Domain.Booking;
 namespace Api.Modules.Booking;
 
 public sealed class BookingStateMachine(
-    AppDbContext db, IOptions<BookingOptions> options, IOutboxNudge outboxNudge) : IBookingStateMachine
+    AppDbContext db,
+    IOptions<BookingOptions> options,
+    BookingRefundCalculator refundCalculator,
+    TimeProvider timeProvider,
+    IOutboxNudge outboxNudge) : IBookingStateMachine
 {
     public async Task<BookingEntity> CreateAsync(
         BookingEntity booking, BookingActor actor, string? note = null, CancellationToken ct = default)
@@ -210,7 +214,7 @@ public sealed class BookingStateMachine(
         return OfferActionResult.Declined;
     }
 
-    public async Task<BookingCancelOutcome> CancelByTravelerAsync(
+    public async Task<TravelerCancellationResult> CancelByTravelerAsync(
         long bookingId, BookingActor actor, string? note = null, CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -218,21 +222,63 @@ public sealed class BookingStateMachine(
         var booking = await LockBookingAsync(bookingId, ct);
         if (booking is null)
         {
-            return BookingCancelOutcome.NotAllowed;
+            return new TravelerCancellationResult(BookingCancelOutcome.NotAllowed);
         }
 
         if (booking.Status == BookingStatus.CancelledByTraveler)
         {
-            return BookingCancelOutcome.AlreadyCancelled;
+            var transition = await db.BookingStateTransitions
+                .AsNoTracking()
+                .Where(row => row.BookingId == booking.Id
+                    && row.ToStatus == BookingStatus.CancelledByTraveler)
+                .OrderByDescending(row => row.Id)
+                .Select(row => new { row.FromStatus, row.AtUtc })
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException(
+                    $"Cancelled booking {booking.Id} has no cancellation transition.");
+            if (transition.FromStatus is not { } fromStatus)
+            {
+                throw new InvalidOperationException(
+                    $"Cancelled booking {booking.Id} has no source status.");
+            }
+
+            var originalRefundTetri = refundCalculator.Calculate(
+                booking.TotalTetri,
+                fromStatus,
+                booking.PickupAtUtc,
+                transition.AtUtc,
+                BookingCancellationCause.Traveler);
+            return new TravelerCancellationResult(
+                BookingCancelOutcome.AlreadyCancelled,
+                originalRefundTetri);
         }
 
         if (!BookingTransitionMatrix.IsLegal(booking.Status, BookingStatus.CancelledByTraveler))
         {
-            return BookingCancelOutcome.NotAllowed;
+            return new TravelerCancellationResult(BookingCancelOutcome.NotAllowed);
         }
 
-        var wasAwaitingConfirmation = booking.Status == BookingStatus.PendingConfirmation;
-        ApplyTransition(booking, BookingStatus.CancelledByTraveler, actor, note);
+        var statusBeforeCancellation = booking.Status;
+        // PostgreSQL timestamps have microsecond precision. Normalize before
+        // both calculation and persistence so a replay at an exact policy
+        // boundary receives the same tier from the stored transition instant.
+        var currentUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var cancelledAtUtc = new DateTime(
+            currentUtc.Ticks - currentUtc.Ticks % TimeSpan.TicksPerMicrosecond,
+            DateTimeKind.Utc);
+        var refundTetri = refundCalculator.Calculate(
+            booking.TotalTetri,
+            statusBeforeCancellation,
+            booking.PickupAtUtc,
+            cancelledAtUtc,
+            BookingCancellationCause.Traveler);
+        var wasAwaitingConfirmation = statusBeforeCancellation == BookingStatus.PendingConfirmation;
+        ApplyTransition(
+            booking,
+            BookingStatus.CancelledByTraveler,
+            actor,
+            note,
+            cancelledAtUtc);
         if (wasAwaitingConfirmation)
         {
             await CloseOpenOffersAsync(booking.Id, ct);
@@ -247,7 +293,7 @@ public sealed class BookingStateMachine(
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         outboxNudge.Nudge();
-        return BookingCancelOutcome.Cancelled;
+        return new TravelerCancellationResult(BookingCancelOutcome.Cancelled, refundTetri);
     }
 
     public async Task<BookingCancelOutcome> CancelByDriverAsync(
@@ -461,14 +507,19 @@ public sealed class BookingStateMachine(
     /// booking status in the codebase funnels through here, inside a
     /// transaction that holds the booking's row lock.
     /// </summary>
-    private void ApplyTransition(BookingEntity booking, BookingStatus to, BookingActor actor, string? note)
+    private void ApplyTransition(
+        BookingEntity booking,
+        BookingStatus to,
+        BookingActor actor,
+        string? note,
+        DateTime? atUtc = null)
     {
         if (!BookingTransitionMatrix.IsLegal(booking.Status, to))
         {
             throw new BookingTransitionException(booking.Status, to);
         }
 
-        var now = DateTime.UtcNow;
+        var now = atUtc ?? DateTime.UtcNow;
         db.BookingStateTransitions.Add(new BookingStateTransition
         {
             BookingId = booking.Id,

@@ -17,6 +17,15 @@ public class BookingOptions
     /// <summary>Furthest permitted pickup instant from submission.</summary>
     public int MaxBookingHorizonDays { get; set; } = 180;
 
+    /// <summary>Minimum notice for a full traveler-cancellation refund.</summary>
+    public int CancellationFullRefundHours { get; set; } = 48;
+
+    /// <summary>Minimum notice for the partial traveler-cancellation tier.</summary>
+    public int CancellationPartialRefundHours { get; set; } = 24;
+
+    /// <summary>Percentage returned within the partial-refund notice window.</summary>
+    public int CancellationPartialRefundPct { get; set; } = 50;
+
     public int DispatchReminderMinutes { get; set; } = 20;
 
     public int ConfirmationEscalationMinutes { get; set; } = 40;

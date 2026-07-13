@@ -64,6 +64,9 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?at least 32 random bytes}
       Booking__MinLeadTimeHours: ${Booking__MinLeadTimeHours:-24}
       Booking__MaxBookingHorizonDays: ${Booking__MaxBookingHorizonDays:-180}
+      Booking__CancellationFullRefundHours: ${Booking__CancellationFullRefundHours:-48}
+      Booking__CancellationPartialRefundHours: ${Booking__CancellationPartialRefundHours:-24}
+      Booking__CancellationPartialRefundPct: ${Booking__CancellationPartialRefundPct:-50}
       # Missing Turnstile configuration fails booking submit closed while the
       # rest of the API remains healthy.
       Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}

@@ -37,6 +37,10 @@ public sealed record BookingManageViewResponse(
     int TotalTetri,
     BookingManageDriverResponse? Driver,
     bool CanCancel,
+    int? CancellationRefundTetri,
     string? CancelToken);
 
-public sealed record BookingManageCancelResponse(string PublicCode, string Status);
+public sealed record BookingManageCancelResponse(
+    string PublicCode,
+    string Status,
+    int RefundTetri);

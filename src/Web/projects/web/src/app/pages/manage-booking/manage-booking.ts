@@ -83,6 +83,7 @@ export class ManageBookingPage {
         ...current,
         status: result.status,
         canCancel: false,
+        cancellationRefundTetri: result.refundTetri,
         cancelToken: null,
       });
       this.confirmingCancel.set(false);

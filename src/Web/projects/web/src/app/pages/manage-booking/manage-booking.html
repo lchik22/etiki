@@ -30,6 +30,12 @@
         @if (cancelled()) {
           <p role="status" class="mt-6 rounded-lg bg-emerald-50 p-4 text-emerald-900">
             {{ 'manageBooking.cancelled' | transloco }}
+            @if (item.cancellationRefundTetri !== null) {
+              <span class="block font-semibold">
+                {{ 'manageBooking.calculatedRefund' | transloco }}
+                {{ item.cancellationRefundTetri / 100 | currency: 'GEL' }}
+              </span>
+            }
           </p>
         }
 
@@ -121,6 +127,12 @@
 
         @if (item.canCancel) {
           <section class="mt-8 border-t border-slate-200 pt-8">
+            @if (item.cancellationRefundTetri !== null) {
+              <p class="mb-5 text-slate-700">
+                {{ 'manageBooking.refundIfCancelledNow' | transloco }}
+                <strong>{{ item.cancellationRefundTetri / 100 | currency: 'GEL' }}</strong>
+              </p>
+            }
             @if (!confirmingCancel()) {
               <button
                 type="button"

@@ -31,12 +31,14 @@ export interface ManageBookingView {
   totalTetri: number;
   driver: ManageBookingDriver | null;
   canCancel: boolean;
+  cancellationRefundTetri: number | null;
   cancelToken: string | null;
 }
 
 export interface ManageBookingCancelResult {
   publicCode: string;
   status: string;
+  refundTetri: number;
 }
 
 @Injectable({ providedIn: 'root' })

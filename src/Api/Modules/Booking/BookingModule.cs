@@ -19,6 +19,13 @@ public static class BookingModule
                 "Booking:MaxBookingHorizonDays must be greater than zero.")
             .Validate(options => options.MaxBookingHorizonDays * 24L >= options.MinLeadTimeHours,
                 "Booking:MaxBookingHorizonDays must not be shorter than the minimum lead time.")
+            .Validate(options => options.CancellationPartialRefundHours > 0,
+                "Booking:CancellationPartialRefundHours must be greater than zero.")
+            .Validate(options =>
+                    options.CancellationFullRefundHours > options.CancellationPartialRefundHours,
+                "Booking:CancellationFullRefundHours must be later than the partial-refund threshold.")
+            .Validate(options => options.CancellationPartialRefundPct is > 0 and < 100,
+                "Booking:CancellationPartialRefundPct must be between zero and 100, exclusive.")
             .Validate(options => options.DispatchReminderMinutes > 0,
                 "Booking:DispatchReminderMinutes must be greater than zero.")
             .Validate(options => options.ConfirmationEscalationMinutes > options.DispatchReminderMinutes,
@@ -34,6 +41,7 @@ public static class BookingModule
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<BookingPickupWindow>();
+        services.AddSingleton<BookingRefundCalculator>();
         services.AddSingleton<IBookingManageLinkService, BookingManageLinkService>();
         services.AddTurnstile(configuration, environment);
         services.AddScoped<IBookingQuoteService, BookingQuoteService>();
