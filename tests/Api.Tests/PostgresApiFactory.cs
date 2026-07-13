@@ -20,6 +20,8 @@ public sealed class RecordingEmailSender : IEmailSender
 
     public IReadOnlyCollection<EmailMessage> Messages => _messages;
 
+    public void Reset() => _messages.Clear();
+
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
         _messages.Enqueue(message);

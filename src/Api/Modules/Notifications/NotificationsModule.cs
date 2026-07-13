@@ -1,3 +1,4 @@
+using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
 using Microsoft.Extensions.Options;
 
@@ -46,6 +47,14 @@ public static class NotificationsModule
         services.AddScoped<IOutboxMessageHandler, TelegramOfferStatusHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramTripReminderHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramOpsAlertHandler>();
+        foreach (var messageType in BookingEmailOutboxHandler.MessageTypes)
+        {
+            services.AddScoped<IOutboxMessageHandler>(provider =>
+                new BookingEmailOutboxHandler(
+                    messageType,
+                    provider.GetRequiredService<AppDbContext>(),
+                    provider.GetRequiredService<IEmailSender>()));
+        }
         services.AddScoped<ITelegramLinkService, TelegramLinkService>();
         services.AddScoped<TelegramWebhookService>();
 

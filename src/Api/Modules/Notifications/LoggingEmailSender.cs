@@ -13,6 +13,11 @@ public sealed class LoggingEmailSender(AppDbContext db, ILogger<LoggingEmailSend
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
+        if (await EmailDeliveryLog.WasSentAsync(db, message.DeliveryKey, cancellationToken))
+        {
+            return;
+        }
+
         logger.LogInformation(
             "No email provider configured; logging instead. To: {To}, Subject: {Subject}\n{Body}",
             message.To, message.Subject, message.HtmlBody);
@@ -21,6 +26,7 @@ public sealed class LoggingEmailSender(AppDbContext db, ILogger<LoggingEmailSend
         {
             To = message.To,
             Template = message.Template,
+            DeliveryKey = message.DeliveryKey,
             BookingId = message.BookingId,
             Status = EmailSendStatus.Sent,
             ProviderRef = null,

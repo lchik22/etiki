@@ -669,6 +669,10 @@ namespace Api.Infrastructure.Migrations
                     b.Property<long?>("BookingId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("DeliveryKey")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
                     b.Property<string>("ProviderRef")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -689,6 +693,11 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("character varying(320)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeliveryKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EmailLogs_DeliveryKey_Sent")
+                        .HasFilter("\"DeliveryKey\" IS NOT NULL AND \"Status\" = 'Sent'");
 
                     b.ToTable("EmailLogs");
                 });

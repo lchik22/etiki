@@ -66,7 +66,11 @@ admin account comes from `Admin__Email`/`Admin__Password`). Endpoints under
 `/api/v1/auth`. Reusing an already-rotated refresh token revokes the whole token
 family. Transactional email goes through Brevo (`Email__BrevoApiKey`); without an
 API key, emails are written to the application log so verification links remain
-usable in dev. Every send is recorded in `EmailLogs`.
+usable in dev. Booking received, confirmation, decline/expiry, cancellation,
+driver-update, and trip-reminder emails are delivered from the transactional
+outbox and rendered from current booking data. Each outbox email carries a
+stable provider idempotency key; every attempt is recorded in `EmailLogs`, with
+at most one successful log per key.
 
 Driver dispatch cards are delivered through the transactional outbox using the
 Telegram bot configured by `Telegram__BotToken`. Operational booking alerts go

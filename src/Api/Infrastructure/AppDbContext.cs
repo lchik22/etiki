@@ -83,8 +83,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // 320 is the maximum length of an email address (64 local + @ + 255 domain).
             entity.Property(x => x.To).HasMaxLength(320);
             entity.Property(x => x.Template).HasMaxLength(128);
+            entity.Property(x => x.DeliveryKey).HasMaxLength(36);
             entity.Property(x => x.ProviderRef).HasMaxLength(256);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            // Failed attempts remain individually visible, while a successful
+            // delivery key can be committed only once across worker retries.
+            entity.HasIndex(x => x.DeliveryKey)
+                .IsUnique()
+                .HasDatabaseName("IX_EmailLogs_DeliveryKey_Sent")
+                .HasFilter("\"DeliveryKey\" IS NOT NULL AND \"Status\" = 'Sent'");
         });
 
         ConfigureCatalog(modelBuilder);

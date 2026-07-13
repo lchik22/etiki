@@ -19,6 +19,12 @@ public class EmailLog
     /// <summary>Stable template identifier (e.g. "email-verification"), never rendered content.</summary>
     public string Template { get; set; } = null!;
 
+    /// <summary>
+    /// Stable identifier for one outbox delivery. Null for direct account
+    /// emails that may be intentionally issued more than once.
+    /// </summary>
+    public string? DeliveryKey { get; set; }
+
     public long? BookingId { get; set; }
 
     public EmailSendStatus Status { get; set; }
