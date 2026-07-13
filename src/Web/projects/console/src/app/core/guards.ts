@@ -14,7 +14,7 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
   }
 
   if (auth.isDriver()) {
-    return router.createUrlTree(['/driver/telegram']);
+    return router.createUrlTree(['/driver/trips']);
   }
 
   return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });

@@ -14,7 +14,36 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/driver-shell/driver-shell').then((m) => m.DriverShellPage),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'telegram' },
+      { path: '', pathMatch: 'full', redirectTo: 'trips' },
+      {
+        path: 'trips',
+        loadComponent: () =>
+          import('./pages/driver-trips/driver-trips').then((m) => m.DriverTripsPage),
+      },
+      {
+        path: 'trips/:id',
+        loadComponent: () =>
+          import('./pages/driver-trip-detail/driver-trip-detail').then(
+            (m) => m.DriverTripDetailPage,
+          ),
+      },
+      {
+        path: 'availability',
+        loadComponent: () =>
+          import('./pages/driver-availability/driver-availability').then(
+            (m) => m.DriverAvailabilityPage,
+          ),
+      },
+      {
+        path: 'earnings',
+        loadComponent: () =>
+          import('./pages/driver-earnings/driver-earnings').then((m) => m.DriverEarningsPage),
+      },
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./pages/driver-profile/driver-profile').then((m) => m.DriverProfilePage),
+      },
       {
         path: 'telegram',
         loadComponent: () =>

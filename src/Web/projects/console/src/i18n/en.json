@@ -18,7 +18,127 @@
     "heading": "Driver console"
   },
   "driverNav": {
+    "label": "Driver navigation",
+    "trips": "Trips",
+    "availability": "Calendar",
+    "earnings": "Earnings",
+    "profile": "Profile",
     "telegram": "Telegram"
+  },
+  "driverTrips": {
+    "title": "Trips",
+    "description": "See confirmed trips and your completed booking history.",
+    "upcoming": "Upcoming",
+    "history": "History",
+    "emptyUpcoming": "You have no upcoming trips.",
+    "emptyHistory": "Your trip history is empty.",
+    "date": "Date",
+    "pickupTime": "Pickup time",
+    "passengersShort": "passengers",
+    "total": "{{count}} trips total",
+    "back": "Trips",
+    "status": {
+      "pending_payment": "Awaiting payment",
+      "pending_confirmation": "Awaiting confirmation",
+      "confirmed": "Confirmed",
+      "declined": "Declined",
+      "expired": "Expired",
+      "abandoned": "Abandoned",
+      "cancelled_by_traveler": "Cancelled by traveler",
+      "cancelled_by_driver": "Cancelled by driver",
+      "completed": "Completed"
+    }
+  },
+  "driverTripDetail": {
+    "notFound": "The trip was not found or you do not have access to it.",
+    "trip": "Trip details",
+    "pickup": "Pickup location",
+    "dropoff": "Drop-off location",
+    "vehicleClass": "Vehicle class",
+    "passengers": "Passengers",
+    "flight": "Flight number",
+    "traveler": "Traveler contact",
+    "name": "Name",
+    "phone": "Phone",
+    "email": "Email",
+    "payment": {
+      "platform": "The platform collects the trip amount of {{amount}} ₾.",
+      "driver": "Collect {{amount}} ₾ from the traveler. Commission will appear in Earnings."
+    },
+    "notesAndExtras": "Notes and extras"
+  },
+  "driverAvailability": {
+    "title": "Availability calendar",
+    "description": "Tap an open date to block it. A date with a confirmed trip cannot be blocked here.",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "available": "Available",
+    "blocked": "Blocked",
+    "confirmed": "Confirmed trip",
+    "confirmedThisMonth": "Confirmed trips this month",
+    "confirmedConflict": "You have a confirmed trip on this date. Contact operations to make a change.",
+    "confirmedDate": "Confirmed trip on {{date}}",
+    "blockDate": "Block {{date}}",
+    "unblockDate": "Unblock {{date}}",
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "months": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    }
+  },
+  "driverProfile": {
+    "title": "Profile",
+    "description": "Update your public name, English biography, and languages.",
+    "displayName": "Display name",
+    "nameRequired": "A display name is required.",
+    "bio": "Biography (English)",
+    "bioHint": "English-speaking travelers see this text.",
+    "languages": "Languages",
+    "languagesPlaceholder": "For example: ka, en",
+    "languagesHint": "Separate values with commas, for example: ka, en, ru",
+    "saving": "Saving…",
+    "account": "Account",
+    "status": "Status",
+    "email": "Email",
+    "phone": "Phone",
+    "managedTitle": "Operations-managed details",
+    "managedDescription": "Contact operations to change your photo, vehicle, status, or commission."
+  },
+  "driverEarnings": {
+    "title": "Earnings",
+    "description": "Completed-trip amounts based on the commission saved when each booking was confirmed.",
+    "grossTotal": "Gross total",
+    "commissionTotal": "Commission",
+    "netTotal": "Net total",
+    "offlineHint": "When you collected the payment, a negative net amount is the commission you owe the platform.",
+    "empty": "You have no completed trips yet.",
+    "emptyHint": "Amounts appear after a trip is completed.",
+    "gross": "Gross",
+    "commission": "Commission ({{pct}}%)",
+    "net": "Net",
+    "total": "{{count}} records total",
+    "collectedBy": {
+      "platform": "Collected by platform",
+      "driver": "Collected by you"
+    }
   },
   "telegramLink": {
     "title": "Connect Telegram",

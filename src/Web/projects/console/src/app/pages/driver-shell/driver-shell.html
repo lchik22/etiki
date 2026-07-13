@@ -1,23 +1,43 @@
 <div class="flex min-h-screen flex-col bg-gray-50">
-  <header class="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3">
-    <div class="flex items-center gap-6">
+  <header class="border-b border-gray-200 bg-white px-4 py-3">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-3">
       <h1 class="text-lg font-bold">{{ 'driverShell.heading' | transloco }}</h1>
+      <div class="flex items-center gap-3">
+        <button type="button" (click)="switchLanguage()"
+                class="rounded border border-gray-300 px-2 py-1 text-xs font-medium uppercase text-gray-600">
+          {{ transloco.getActiveLang() === 'ka' ? 'EN' : 'ᲥᲐ' }}
+        </button>
+        <button type="button" (click)="logOut()" class="text-sm text-gray-600 underline">
+          {{ 'shell.logout' | transloco }}
+        </button>
+      </div>
+    </div>
+    <nav class="mx-auto mt-3 flex max-w-5xl gap-1 overflow-x-auto pb-1"
+         [attr.aria-label]="'driverNav.label' | transloco">
+      <a routerLink="/driver/trips" routerLinkActive="bg-gray-900 text-white"
+         [routerLinkActiveOptions]="{ exact: false }"
+         class="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+        {{ 'driverNav.trips' | transloco }}
+      </a>
+      <a routerLink="/driver/availability" routerLinkActive="bg-gray-900 text-white"
+         class="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+        {{ 'driverNav.availability' | transloco }}
+      </a>
+      <a routerLink="/driver/earnings" routerLinkActive="bg-gray-900 text-white"
+         class="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+        {{ 'driverNav.earnings' | transloco }}
+      </a>
+      <a routerLink="/driver/profile" routerLinkActive="bg-gray-900 text-white"
+         class="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+        {{ 'driverNav.profile' | transloco }}
+      </a>
       <a routerLink="/driver/telegram" routerLinkActive="bg-gray-900 text-white"
-         class="rounded px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+         class="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
         {{ 'driverNav.telegram' | transloco }}
       </a>
-    </div>
-    <div class="flex items-center gap-3">
-      <button type="button" (click)="switchLanguage()"
-              class="rounded border border-gray-300 px-2 py-1 text-xs font-medium uppercase text-gray-600">
-        {{ transloco.getActiveLang() === 'ka' ? 'EN' : 'ᲥᲐ' }}
-      </button>
-      <button type="button" (click)="logOut()" class="text-sm text-gray-600 underline">
-        {{ 'shell.logout' | transloco }}
-      </button>
-    </div>
+    </nav>
   </header>
-  <main class="flex-1 p-4 sm:p-6">
+  <main class="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6">
     <router-outlet />
   </main>
 </div>

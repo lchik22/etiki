@@ -1,0 +1,94 @@
+<div>
+  <h2 class="text-xl font-bold">{{ 'driverEarnings.title' | transloco }}</h2>
+  <p class="mt-1 text-sm text-gray-500">{{ 'driverEarnings.description' | transloco }}</p>
+</div>
+
+@if (error()) {
+  <p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+    {{ 'common.error' | transloco }}
+  </p>
+}
+
+@if (loading()) {
+  <p class="mt-6 text-sm text-gray-500">{{ 'common.loading' | transloco }}</p>
+} @else if (result(); as earnings) {
+  <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <p class="text-xs text-gray-400">{{ 'driverEarnings.grossTotal' | transloco }}</p>
+      <p class="mt-1 text-xl font-bold">{{ formatGel(earnings.totalGrossTetri) }} ₾</p>
+    </section>
+    <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <p class="text-xs text-gray-400">{{ 'driverEarnings.commissionTotal' | transloco }}</p>
+      <p class="mt-1 text-xl font-bold">{{ formatGel(earnings.totalCommissionTetri) }} ₾</p>
+    </section>
+    <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <p class="text-xs text-gray-400">{{ 'driverEarnings.netTotal' | transloco }}</p>
+      <p class="mt-1 text-xl font-bold" [class.text-red-700]="earnings.totalNetTetri < 0">
+        {{ formatGel(earnings.totalNetTetri) }} ₾
+      </p>
+    </section>
+  </div>
+
+  <p class="mt-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900">
+    {{ 'driverEarnings.offlineHint' | transloco }}
+  </p>
+
+  @if (earnings.items.length === 0) {
+    <section class="mt-5 rounded-xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center">
+      <p class="font-medium text-gray-700">{{ 'driverEarnings.empty' | transloco }}</p>
+      <p class="mt-1 text-sm text-gray-500">{{ 'driverEarnings.emptyHint' | transloco }}</p>
+    </section>
+  } @else {
+    <div class="mt-5 space-y-3">
+      @for (item of earnings.items; track item.bookingId) {
+        <a [routerLink]="['/driver/trips', item.bookingId]"
+           class="block rounded-xl border border-gray-200 bg-white p-4 shadow-sm hover:border-gray-300">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ item.publicCode }}</p>
+              <h3 class="mt-1 font-semibold">{{ item.routeTitle }}</h3>
+              <p class="mt-1 text-sm text-gray-500">{{ date(item.travelDate) }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-1 text-xs font-medium"
+                  [class]="item.collectedBy === 'driver'
+                    ? 'bg-amber-50 text-amber-800'
+                    : 'bg-emerald-50 text-emerald-700'">
+              {{ 'driverEarnings.collectedBy.' + item.collectedBy | transloco }}
+            </span>
+          </div>
+          <dl class="mt-4 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3 text-sm">
+            <div>
+              <dt class="text-[11px] text-gray-400">{{ 'driverEarnings.gross' | transloco }}</dt>
+              <dd class="mt-1 font-medium">{{ formatGel(item.grossTetri) }} ₾</dd>
+            </div>
+            <div>
+              <dt class="text-[11px] text-gray-400">
+                {{ 'driverEarnings.commission' | transloco: { pct: item.commissionPct } }}
+              </dt>
+              <dd class="mt-1 font-medium">{{ formatGel(item.commissionTetri) }} ₾</dd>
+            </div>
+            <div>
+              <dt class="text-[11px] text-gray-400">{{ 'driverEarnings.net' | transloco }}</dt>
+              <dd class="mt-1 font-semibold" [class.text-red-700]="item.netTetri < 0">
+                {{ formatGel(item.netTetri) }} ₾
+              </dd>
+            </div>
+          </dl>
+        </a>
+      }
+    </div>
+  }
+
+  @if (totalPages() > 1) {
+    <div class="mt-5 flex items-center justify-between text-sm text-gray-600">
+      <span>{{ 'driverEarnings.total' | transloco: { count: earnings.total } }}</span>
+      <span class="flex items-center gap-2">
+        <button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)"
+                class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40">←</button>
+        {{ page() }} / {{ totalPages() }}
+        <button type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)"
+                class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40">→</button>
+      </span>
+    </div>
+  }
+}

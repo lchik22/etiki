@@ -29,7 +29,7 @@ export class AuthService {
   readonly isDriver = computed(() => this.userState()?.roles.includes('Driver') ?? false);
   readonly homeUrl = computed(() => {
     if (this.isAdmin()) return '/';
-    if (this.isDriver()) return '/driver/telegram';
+    if (this.isDriver()) return '/driver/trips';
     return '/login';
   });
 

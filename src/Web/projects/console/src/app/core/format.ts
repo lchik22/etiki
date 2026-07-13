@@ -5,6 +5,25 @@ export function formatGel(tetri: number): string {
   return (tetri / 100).toFixed(2);
 }
 
+/** Formats a date-only API value without allowing the browser timezone to shift the day. */
+export function formatLocalDate(value: string, language: string): string {
+  const [year, month, day] = value.split('-').map(Number);
+  if (language === 'ka') {
+    return `${day.toString().padStart(2, '0')}.${month.toString().padStart(2, '0')}.${year}`;
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/** TimeOnly JSON values include seconds; the console displays local hours and minutes. */
+export function formatLocalTime(value: string): string {
+  return value.slice(0, 5);
+}
+
 /** Parses a GEL decimal string into integer tetri; null when not a valid amount. */
 export function parseGelToTetri(value: string): number | null {
   const trimmed = value.trim();

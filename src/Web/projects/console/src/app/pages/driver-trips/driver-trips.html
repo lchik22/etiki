@@ -1,0 +1,83 @@
+<div class="flex items-start justify-between gap-4">
+  <div>
+    <h2 class="text-xl font-bold">{{ 'driverTrips.title' | transloco }}</h2>
+    <p class="mt-1 text-sm text-gray-500">{{ 'driverTrips.description' | transloco }}</p>
+  </div>
+</div>
+
+<div class="mt-4 grid grid-cols-2 rounded-lg bg-gray-200 p-1 text-sm font-medium">
+  <button type="button" (click)="chooseScope('upcoming')"
+          class="rounded-md px-3 py-2"
+          [class]="scope() === 'upcoming' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'">
+    {{ 'driverTrips.upcoming' | transloco }}
+  </button>
+  <button type="button" (click)="chooseScope('history')"
+          class="rounded-md px-3 py-2"
+          [class]="scope() === 'history' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'">
+    {{ 'driverTrips.history' | transloco }}
+  </button>
+</div>
+
+@if (error()) {
+  <p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+    {{ 'common.error' | transloco }}
+  </p>
+}
+
+@if (loading()) {
+  <p class="mt-6 text-sm text-gray-500">{{ 'common.loading' | transloco }}</p>
+} @else if (result(); as list) {
+  @if (list.items.length === 0) {
+    <section class="mt-6 rounded-xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center">
+      <p class="font-medium text-gray-700">
+        {{ (scope() === 'upcoming' ? 'driverTrips.emptyUpcoming' : 'driverTrips.emptyHistory') | transloco }}
+      </p>
+    </section>
+  } @else {
+    <div class="mt-4 grid gap-3 md:grid-cols-2">
+      @for (trip of list.items; track trip.id) {
+        <a [routerLink]="['/driver/trips', trip.id]"
+           class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ trip.publicCode }}</p>
+              <h3 class="mt-1 font-semibold text-gray-900">{{ trip.routeTitle }}</h3>
+            </div>
+            <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium"
+                  [class]="statusClass(trip.status)">
+              {{ 'driverTrips.status.' + trip.status | transloco }}
+            </span>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p class="text-xs text-gray-400">{{ 'driverTrips.date' | transloco }}</p>
+              <p class="font-medium">{{ date(trip.travelDate) }}</p>
+            </div>
+            <div>
+              <p class="text-xs text-gray-400">{{ 'driverTrips.pickupTime' | transloco }}</p>
+              <p class="font-medium">{{ time(trip.pickupTime) }}</p>
+            </div>
+          </div>
+          <p class="mt-3 truncate text-sm text-gray-600">{{ trip.pickupText }}</p>
+          <div class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-gray-500">
+            <span>{{ trip.pax }} {{ 'driverTrips.passengersShort' | transloco }}</span>
+            <span>{{ trip.vehicleClass }}</span>
+          </div>
+        </a>
+      }
+    </div>
+  }
+
+  @if (totalPages() > 1) {
+    <div class="mt-5 flex items-center justify-between text-sm text-gray-600">
+      <span>{{ 'driverTrips.total' | transloco: { count: list.total } }}</span>
+      <span class="flex items-center gap-2">
+        <button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)"
+                class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40">←</button>
+        {{ page() }} / {{ totalPages() }}
+        <button type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)"
+                class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40">→</button>
+      </span>
+    </div>
+  }
+}
