@@ -7,6 +7,9 @@ namespace Api.Tests;
 
 public class BookingEmailsTests
 {
+    private const string ManageUrl =
+        "https://example.test/en/bookings/manage#token=view-token";
+
     public static TheoryData<string, string> LifecycleTypes => new()
     {
         { OutboxMessageTypes.EmailBookingReceived, "received" },
@@ -27,7 +30,8 @@ public class BookingEmailsTests
     {
         var booking = CreateBooking();
 
-        var message = BookingEmails.Render(messageType, booking, "delivery-key");
+        var message = BookingEmails.Render(
+            messageType, booking, "delivery-key", ManageUrl);
 
         message.To.Should().Be("traveler@example.test");
         message.Template.Should().Be(messageType);
@@ -38,13 +42,18 @@ public class BookingEmailsTests
         message.HtmlBody.Should().Contain("Tbilisi &lt; Test");
         message.HtmlBody.Should().Contain("Hotel &amp; Lobby");
         message.TextBody.Should().Contain("GT-2026-000042");
+        message.HtmlBody.Should().Contain(ManageUrl);
+        message.TextBody.Should().Contain(ManageUrl);
     }
 
     [Fact]
     public void Confirmed_ShouldIncludeCurrentDriverVehiclePlatePhotoAndPhone()
     {
         var message = BookingEmails.Render(
-            OutboxMessageTypes.EmailBookingConfirmed, CreateBooking(), "delivery-key");
+            OutboxMessageTypes.EmailBookingConfirmed,
+            CreateBooking(),
+            "delivery-key",
+            ManageUrl);
 
         message.HtmlBody.Should().Contain("Driver &amp; Guide");
         message.HtmlBody.Should().Contain("images/driver&lt;1&gt;.webp");
@@ -62,7 +71,10 @@ public class BookingEmailsTests
         booking.Driver!.Photo = null;
 
         var action = () => BookingEmails.Render(
-            OutboxMessageTypes.EmailBookingConfirmed, booking, "delivery-key");
+            OutboxMessageTypes.EmailBookingConfirmed,
+            booking,
+            "delivery-key",
+            ManageUrl);
 
         action.Should().Throw<InvalidOperationException>()
             .WithMessage("*no photo reference*");

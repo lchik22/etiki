@@ -27,6 +27,11 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./pages/home/home').then((m) => m.HomePage),
       },
+      {
+        path: 'bookings/manage',
+        loadComponent: () =>
+          import('./pages/manage-booking/manage-booking').then((m) => m.ManageBookingPage),
+      },
     ],
   },
   {

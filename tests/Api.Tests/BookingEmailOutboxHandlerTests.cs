@@ -75,6 +75,8 @@ public class BookingEmailOutboxHandlerTests(
         delivery.HtmlBody.Should().Contain("Current Minivan");
         delivery.HtmlBody.Should().Contain("NEW777");
         delivery.HtmlBody.Should().Contain("+995 555 777 888");
+        delivery.HtmlBody.Should().Contain("/en/bookings/manage#token=");
+        delivery.HtmlBody.Should().NotContain("/en/bookings/manage?token=");
 
         await WithDbAsync(async db =>
         {

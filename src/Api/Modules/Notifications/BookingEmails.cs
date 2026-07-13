@@ -10,46 +10,53 @@ public static class BookingEmails
     public static EmailMessage Render(
         string messageType,
         BookingEntity booking,
-        string deliveryKey) => messageType switch
+        string deliveryKey,
+        string manageUrl) => messageType switch
     {
         OutboxMessageTypes.EmailBookingReceived => Create(
             booking,
             messageType,
             deliveryKey,
+            manageUrl,
             $"We received booking {booking.PublicCode}",
             "We received your booking request. A driver has not been confirmed yet."),
         OutboxMessageTypes.EmailBookingConfirmed => Confirmed(
-            booking, messageType, deliveryKey, detailsUpdated: false),
+            booking, messageType, deliveryKey, manageUrl, detailsUpdated: false),
         OutboxMessageTypes.EmailBookingDeclined => Create(
             booking,
             messageType,
             deliveryKey,
+            manageUrl,
             $"Driver declined booking {booking.PublicCode}",
             "The selected driver could not accept your booking request."),
         OutboxMessageTypes.EmailBookingExpired => Create(
             booking,
             messageType,
             deliveryKey,
+            manageUrl,
             $"Booking {booking.PublicCode} was not confirmed",
             "No driver confirmed your booking request within the confirmation window."),
         OutboxMessageTypes.EmailBookingCancelledByTraveler => Create(
             booking,
             messageType,
             deliveryKey,
+            manageUrl,
             $"Booking {booking.PublicCode} cancelled",
             "Your booking has been cancelled."),
         OutboxMessageTypes.EmailBookingCancelledByDriver => Create(
             booking,
             messageType,
             deliveryKey,
+            manageUrl,
             $"Driver cancellation for booking {booking.PublicCode}",
             "Your driver can no longer complete this trip. Our operations team has been notified."),
         OutboxMessageTypes.EmailDriverDetailsUpdated => Confirmed(
-            booking, messageType, deliveryKey, detailsUpdated: true),
+            booking, messageType, deliveryKey, manageUrl, detailsUpdated: true),
         OutboxMessageTypes.EmailTripReminder => Create(
             booking,
             messageType,
             deliveryKey,
+            manageUrl,
             $"Trip reminder for booking {booking.PublicCode}",
             "Your confirmed trip is coming up."),
         _ => throw new InvalidOperationException($"Unknown booking email type '{messageType}'."),
@@ -74,6 +81,7 @@ public static class BookingEmails
         BookingEntity booking,
         string messageType,
         string deliveryKey,
+        string manageUrl,
         bool detailsUpdated)
     {
         var driver = booking.Driver
@@ -123,13 +131,14 @@ public static class BookingEmails
             """;
 
         return Create(
-            booking, messageType, deliveryKey, subject, intro, driverHtml, driverText);
+            booking, messageType, deliveryKey, manageUrl, subject, intro, driverHtml, driverText);
     }
 
     private static EmailMessage Create(
         BookingEntity booking,
         string messageType,
         string deliveryKey,
+        string manageUrl,
         string subject,
         string intro,
         string extraHtml = "",
@@ -155,6 +164,7 @@ public static class BookingEmails
               {addOnsHtml}
             </ul>
             {extraHtml}
+            <p><a href="{Encode(manageUrl)}">View or manage your booking</a></p>
             """;
         var text = $"""
             Hello {booking.ContactName},
@@ -170,6 +180,9 @@ public static class BookingEmails
             Vehicle class: {booking.VehicleClass.NameEn}{addOnsText}
 
             {extraText}
+
+            View or manage your booking:
+            {manageUrl}
             """;
 
         return new EmailMessage(

@@ -1,5 +1,6 @@
 using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
+using Api.Modules.Booking;
 using Microsoft.Extensions.Options;
 
 namespace Api.Modules.Notifications;
@@ -53,7 +54,8 @@ public static class NotificationsModule
                 new BookingEmailOutboxHandler(
                     messageType,
                     provider.GetRequiredService<AppDbContext>(),
-                    provider.GetRequiredService<IEmailSender>()));
+                    provider.GetRequiredService<IEmailSender>(),
+                    provider.GetRequiredService<IBookingManageLinkService>()));
         }
         services.AddScoped<ITelegramLinkService, TelegramLinkService>();
         services.AddScoped<TelegramWebhookService>();

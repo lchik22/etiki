@@ -34,6 +34,7 @@ public static class BookingModule
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<BookingPickupWindow>();
+        services.AddSingleton<IBookingManageLinkService, BookingManageLinkService>();
         services.AddTurnstile(configuration, environment);
         services.AddScoped<IBookingQuoteService, BookingQuoteService>();
         services.AddScoped<IBookingSubmissionService, BookingSubmissionService>();

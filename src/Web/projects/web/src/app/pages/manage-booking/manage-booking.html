@@ -1,0 +1,171 @@
+<main class="min-h-screen bg-slate-50 px-4 py-10 text-slate-950 sm:px-6">
+  <div class="mx-auto max-w-2xl">
+    @if (state() === 'loading') {
+      <p role="status" class="rounded-xl bg-white p-6 shadow-sm">
+        {{ 'manageBooking.loading' | transloco }}
+      </p>
+    } @else if (state() === 'invalid') {
+      <section class="rounded-xl bg-white p-6 shadow-sm">
+        <h1 class="text-2xl font-bold">{{ 'manageBooking.invalidTitle' | transloco }}</h1>
+        <p class="mt-3 text-slate-600">{{ 'manageBooking.invalidBody' | transloco }}</p>
+        <a [routerLink]="homePath" class="mt-6 inline-block text-blue-700 underline">
+          {{ 'manageBooking.backHome' | transloco }}
+        </a>
+      </section>
+    } @else if (state() === 'error') {
+      <section class="rounded-xl bg-white p-6 shadow-sm">
+        <h1 class="text-2xl font-bold">{{ 'manageBooking.errorTitle' | transloco }}</h1>
+        <p class="mt-3 text-slate-600">{{ 'manageBooking.errorBody' | transloco }}</p>
+      </section>
+    } @else if (booking(); as item) {
+      <article class="rounded-xl bg-white p-6 shadow-sm sm:p-8">
+        <p class="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          {{ 'manageBooking.reference' | transloco }} {{ item.publicCode }}
+        </p>
+        <h1 class="mt-2 text-3xl font-bold">{{ item.routeTitle }}</h1>
+        <p class="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold">
+          {{ statusKey(item.status) | transloco }}
+        </p>
+
+        @if (cancelled()) {
+          <p role="status" class="mt-6 rounded-lg bg-emerald-50 p-4 text-emerald-900">
+            {{ 'manageBooking.cancelled' | transloco }}
+          </p>
+        }
+
+        <section class="mt-8">
+          <h2 class="text-xl font-bold">{{ 'manageBooking.tripTitle' | transloco }}</h2>
+          <dl class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt class="text-sm text-slate-500">{{ 'manageBooking.pickupTime' | transloco }}</dt>
+              <dd class="font-medium">{{ item.travelDate }} · {{ item.pickupTime }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-slate-500">{{ 'manageBooking.passengers' | transloco }}</dt>
+              <dd class="font-medium">{{ item.pax }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-slate-500">
+                {{ 'manageBooking.pickupLocation' | transloco }}
+              </dt>
+              <dd class="font-medium">{{ item.pickupText }}</dd>
+            </div>
+            @if (item.dropoffText) {
+              <div>
+                <dt class="text-sm text-slate-500">
+                  {{ 'manageBooking.dropoffLocation' | transloco }}
+                </dt>
+                <dd class="font-medium">{{ item.dropoffText }}</dd>
+              </div>
+            }
+            <div>
+              <dt class="text-sm text-slate-500">{{ 'manageBooking.vehicleClass' | transloco }}</dt>
+              <dd class="font-medium">{{ item.vehicleClassName }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-slate-500">{{ 'manageBooking.total' | transloco }}</dt>
+              <dd class="font-medium">{{ item.totalTetri / 100 | currency: 'GEL' }}</dd>
+            </div>
+          </dl>
+
+          @if (item.addOns.length > 0) {
+            <h3 class="mt-6 font-bold">{{ 'manageBooking.addOns' | transloco }}</h3>
+            <ul class="mt-2 list-inside list-disc text-slate-700">
+              @for (addOn of item.addOns; track addOn.name) {
+                <li>{{ addOn.name }} — {{ addOn.priceTetri / 100 | currency: 'GEL' }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (item.driver; as driver) {
+          <section class="mt-8 border-t border-slate-200 pt-8">
+            <h2 class="text-xl font-bold">{{ 'manageBooking.driverTitle' | transloco }}</h2>
+            <dl class="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <dt class="text-sm text-slate-500">{{ 'manageBooking.driverName' | transloco }}</dt>
+                <dd class="font-medium">{{ driver.displayName }}</dd>
+              </div>
+              @if (driver.phone) {
+                <div>
+                  <dt class="text-sm text-slate-500">
+                    {{ 'manageBooking.driverPhone' | transloco }}
+                  </dt>
+                  <dd class="font-medium">{{ driver.phone }}</dd>
+                </div>
+              }
+              @if (driver.vehicleMake || driver.vehicleModel) {
+                <div>
+                  <dt class="text-sm text-slate-500">
+                    {{ 'manageBooking.driverVehicle' | transloco }}
+                  </dt>
+                  <dd class="font-medium">
+                    {{ driver.vehicleMake }} {{ driver.vehicleModel }}
+                    @if (driver.vehicleYear) {
+                      ({{ driver.vehicleYear }})
+                    }
+                  </dd>
+                </div>
+              }
+              @if (driver.vehiclePlate) {
+                <div>
+                  <dt class="text-sm text-slate-500">
+                    {{ 'manageBooking.driverPlate' | transloco }}
+                  </dt>
+                  <dd class="font-medium">{{ driver.vehiclePlate }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+
+        @if (item.canCancel) {
+          <section class="mt-8 border-t border-slate-200 pt-8">
+            @if (!confirmingCancel()) {
+              <button
+                type="button"
+                class="rounded-lg border border-red-700 px-4 py-2 font-semibold text-red-700"
+                (click)="requestCancellation()"
+              >
+                {{ 'manageBooking.cancelAction' | transloco }}
+              </button>
+            } @else {
+              <h2 class="text-lg font-bold">
+                {{ 'manageBooking.cancelConfirmTitle' | transloco }}
+              </h2>
+              <p class="mt-2 text-slate-600">{{ 'manageBooking.cancelConfirmBody' | transloco }}</p>
+              @if (cancelFailed()) {
+                <p role="alert" class="mt-3 text-red-700">
+                  {{ 'manageBooking.cancelError' | transloco }}
+                </p>
+              }
+              <div class="mt-5 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  class="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white disabled:opacity-50"
+                  [disabled]="cancelling()"
+                  (click)="cancelBooking()"
+                >
+                  {{
+                    (cancelling()
+                      ? 'manageBooking.cancelling'
+                      : 'manageBooking.cancelConfirmAction'
+                    ) | transloco
+                  }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-slate-400 px-4 py-2 font-semibold"
+                  [disabled]="cancelling()"
+                  (click)="keepBooking()"
+                >
+                  {{ 'manageBooking.keepAction' | transloco }}
+                </button>
+              </div>
+            }
+          </section>
+        }
+      </article>
+    }
+  </div>
+</main>

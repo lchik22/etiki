@@ -6,6 +6,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
 import { provideClientHydration } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { TranslocoService, provideTransloco } from '@jsverse/transloco';
@@ -22,10 +23,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     {
       provide: ErrorHandler,
-      useFactory: () =>
-        environment.sentryDsn ? Sentry.createErrorHandler() : new ErrorHandler(),
+      useFactory: () => (environment.sentryDsn ? Sentry.createErrorHandler() : new ErrorHandler()),
     },
     provideRouter(routes),
+    provideHttpClient(),
     provideClientHydration(),
     provideTransloco({
       config: {

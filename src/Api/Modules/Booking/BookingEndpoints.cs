@@ -1,4 +1,6 @@
+using Api.Domain;
 using Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Modules.Booking;
 
@@ -10,9 +12,157 @@ public static class BookingEndpoints
             .WithValidation<BookingQuoteRequest>();
         app.MapPost("/api/v1/bookings", Submit)
             .WithValidation<BookingSubmitRequest>();
+        app.MapPost("/api/v1/bookings/manage/view", View)
+            .WithValidation<BookingManageTokenRequest>();
+        app.MapPost("/api/v1/bookings/manage/cancel", Cancel)
+            .WithValidation<BookingManageTokenRequest>();
 
         return app;
     }
+
+    private static async Task<IResult> View(
+        BookingManageTokenRequest request,
+        HttpResponse response,
+        AppDbContext db,
+        IBookingManageLinkService links,
+        CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        if (!links.TryReadToken(
+                request.Token,
+                BookingManageTokenPurpose.View,
+                out var bookingId))
+        {
+            return InvalidManageLink();
+        }
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(row => row.RouteProduct)
+            .Include(row => row.VehicleClass)
+            .Include(row => row.AddOns).ThenInclude(item => item.AddOn)
+            .Include(row => row.Driver).ThenInclude(driver => driver!.User)
+            .Include(row => row.Driver).ThenInclude(driver => driver!.Vehicles)
+            .SingleOrDefaultAsync(row => row.Id == bookingId, cancellationToken);
+        if (booking is null)
+        {
+            return InvalidManageLink();
+        }
+
+        var canCancel = BookingTransitionMatrix.IsLegal(
+            booking.Status,
+            BookingStatus.CancelledByTraveler);
+        var cancelToken = canCancel
+            ? links.IssueToken(booking.Id, BookingManageTokenPurpose.Cancel)
+            : null;
+        var driver = MapDriver(booking);
+
+        return TypedResults.Ok(new BookingManageViewResponse(
+            booking.PublicCode,
+            BookingStatusValue(booking.Status),
+            booking.RouteProduct.TitleEn,
+            booking.TravelDate,
+            booking.PickupTime,
+            booking.PickupText,
+            booking.DropoffText,
+            booking.VehicleClass.NameEn,
+            booking.Pax,
+            booking.AddOns
+                .OrderBy(item => item.Id)
+                .Select(item => new BookingManageAddOnResponse(
+                    item.AddOn.NameEn,
+                    item.PriceTetri))
+                .ToList(),
+            booking.TotalTetri,
+            driver,
+            canCancel,
+            cancelToken));
+    }
+
+    private static async Task<IResult> Cancel(
+        BookingManageTokenRequest request,
+        HttpResponse response,
+        AppDbContext db,
+        IBookingManageLinkService links,
+        IBookingStateMachine stateMachine,
+        CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        if (!links.TryReadToken(
+                request.Token,
+                BookingManageTokenPurpose.Cancel,
+                out var bookingId))
+        {
+            return InvalidManageLink();
+        }
+
+        var publicCode = await db.Bookings
+            .AsNoTracking()
+            .Where(row => row.Id == bookingId)
+            .Select(row => row.PublicCode)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (publicCode is null)
+        {
+            return InvalidManageLink();
+        }
+
+        var outcome = await stateMachine.CancelByTravelerAsync(
+            bookingId,
+            BookingActor.Traveler,
+            ct: cancellationToken);
+        return outcome switch
+        {
+            BookingCancelOutcome.Cancelled or BookingCancelOutcome.AlreadyCancelled =>
+                TypedResults.Ok(new BookingManageCancelResponse(
+                    publicCode,
+                    BookingStatusValue(BookingStatus.CancelledByTraveler))),
+            BookingCancelOutcome.NotAllowed => TypedResults.Problem(
+                title: "This booking cannot be cancelled.",
+                detail: "Its current status no longer permits traveler cancellation.",
+                statusCode: StatusCodes.Status409Conflict),
+            _ => throw new InvalidOperationException($"Unknown cancellation outcome '{outcome}'."),
+        };
+    }
+
+    private static BookingManageDriverResponse? MapDriver(Api.Domain.Booking booking)
+    {
+        if (booking.Driver is not { } driver)
+        {
+            return null;
+        }
+
+        var vehicle = driver.Vehicles
+            .Where(item => item.VehicleClassId == booking.VehicleClassId)
+            .OrderBy(item => item.Id)
+            .FirstOrDefault();
+        return new BookingManageDriverResponse(
+            driver.DisplayName,
+            driver.Photo,
+            driver.User?.PhoneNumber,
+            vehicle?.Make,
+            vehicle?.Model,
+            vehicle?.Year,
+            vehicle?.Plate);
+    }
+
+    private static string BookingStatusValue(BookingStatus status) => status switch
+    {
+        BookingStatus.PendingPayment => "pending_payment",
+        BookingStatus.PendingConfirmation => "pending_confirmation",
+        BookingStatus.Confirmed => "confirmed",
+        BookingStatus.Declined => "declined",
+        BookingStatus.Expired => "expired",
+        BookingStatus.Abandoned => "abandoned",
+        BookingStatus.CancelledByTraveler => "cancelled_by_traveler",
+        BookingStatus.CancelledByDriver => "cancelled_by_driver",
+        BookingStatus.Completed => "completed",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
+    };
+
+    private static IResult InvalidManageLink() => TypedResults.Problem(
+        title: "Booking link is invalid.",
+        statusCode: StatusCodes.Status404NotFound);
 
     private static async Task<IResult> Quote(
         BookingQuoteRequest request,

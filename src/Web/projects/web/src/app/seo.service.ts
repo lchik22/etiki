@@ -12,6 +12,8 @@ export interface PageSeo {
   descriptionKey: string;
   /** Locale-relative path of the page ('' for home, 'routes/kazbegi', ...). */
   path: string;
+  /** Indexing directive; private/account-like pages set noindex explicitly. */
+  robots?: string;
 }
 
 /**
@@ -31,6 +33,7 @@ export class SeoService {
       name: 'description',
       content: this.transloco.translate(seo.descriptionKey) ?? '',
     });
+    this.meta.updateTag({ name: 'robots', content: seo.robots ?? 'index,follow' });
 
     const suffix = seo.path ? `/${seo.path}` : '';
     this.setLink('canonical', undefined, this.absoluteUrl(this.transloco.getActiveLang(), suffix));
@@ -47,9 +50,7 @@ export class SeoService {
 
   private setLink(rel: string, hreflang: string | undefined, href: string): void {
     const selector =
-      hreflang === undefined
-        ? `link[rel="${rel}"]`
-        : `link[rel="${rel}"][hreflang="${hreflang}"]`;
+      hreflang === undefined ? `link[rel="${rel}"]` : `link[rel="${rel}"][hreflang="${hreflang}"]`;
     let link = this.document.head.querySelector<HTMLLinkElement>(selector);
     if (!link) {
       link = this.document.createElement('link');
