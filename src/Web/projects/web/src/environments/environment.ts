@@ -7,4 +7,5 @@ export const environment = {
   publicBaseUrl: 'http://localhost:4000',
   sentryDsn: '',
   sentryRelease: '',
+  turnstileSiteKey: '',
 };

@@ -55,6 +55,21 @@ EOF
 
 Health checks: `GET /health/live` (process up) · `GET /health/ready` (DB reachable).
 
+### Environment variable conventions
+
+The top sections of `.env.example` are application-native names for running a
+process directly during local development. ASP.NET represents nested keys with
+double underscores, so `Turnstile__SecretKey` means configuration section
+`Turnstile`, property `SecretKey`.
+
+The staging section is the operator interface consumed by Docker Compose. It
+uses uppercase snake case such as `TURNSTILE_SECRET_KEY`; Compose maps that
+value to the framework-native name inside the relevant container. Similar
+values can therefore appear once per execution mode, but a VM operator fills
+the staging name rather than the direct-process name. Public browser values are
+baked into the web image by the deploy workflow and are kept as GitHub
+repository variables; private runtime credentials stay in the VM `.env`.
+
 ## Authentication
 
 ASP.NET Identity with roles `Traveler`, `Driver`, `Admin` (seeded at startup; the
@@ -180,9 +195,11 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
    account, Brevo key, Telegram bot token/username/webhook secret/ops chat id)
    plus real credentials for postgres, MinIO, and umami. Create a Turnstile
-   widget restricted to the public staging hostname, record its site key for
-   the public booking form, and set `Turnstile__SecretKey`; booking submit
-   fails closed until the secret is configured.
+   widget restricted to the public staging hostname, set its public site key as
+   the `STAGING_TURNSTILE_SITE_KEY` GitHub repository variable, and set its
+   private key as `TURNSTILE_SECRET_KEY` in the VM `.env`; booking submit fails
+   closed until both sides are configured. The booking widget emits action
+   `booking_submit`, which the API validates with the staging hostname.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare
@@ -205,6 +222,7 @@ to the last deployed commit.
 | Kind | Name | Value |
 |---|---|---|
 | variable | `STAGING_WEB_HOST` | public site host, e.g. `staging.example.ge` — also enables the deploy job |
+| variable | `STAGING_TURNSTILE_SITE_KEY` | public site key for the Turnstile widget restricted to the staging host |
 | secret | `STAGING_SSH_HOST` / `STAGING_SSH_USER` | VM address and deploy user |
 | secret | `STAGING_SSH_KEY` | private key of the deploy keypair |
 | secret | `STAGING_KNOWN_HOSTS` | output of `ssh-keyscan <vm-host>` |

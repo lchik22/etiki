@@ -115,17 +115,20 @@ jobs:
       - name: Build images
         env:
           WEB_HOST: ${{ vars.STAGING_WEB_HOST }}
+          TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
           WEB_SENTRY_DSN: ${{ secrets.WEB_SENTRY_DSN }}
           CONSOLE_SENTRY_DSN: ${{ secrets.CONSOLE_SENTRY_DSN }}
           # Compile-time license check inside the API image build; passed as a
           # BuildKit secret so it never lands in an image layer.
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
         run: |
+          : "${TURNSTILE_SITE_KEY:?set the STAGING_TURNSTILE_SITE_KEY repository variable}"
           docker build -f src/Api/Dockerfile \
             --secret id=sixlabors,env=SixLaborsLicenseKey \
             -t "$IMAGE_PREFIX/etiki-api:$GITHUB_SHA" .
           docker build -f src/Web/docker/web.Dockerfile \
             --build-arg PUBLIC_BASE_URL="https://$WEB_HOST" \
+            --build-arg TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" \
             --build-arg SENTRY_DSN="$WEB_SENTRY_DSN" \
             --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
             -t "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA" src/Web
