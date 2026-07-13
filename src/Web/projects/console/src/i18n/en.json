@@ -276,6 +276,7 @@
     "moveTo": "Move to {{status}}",
     "checklist": "Vetting checklist",
     "checks": {
+      "profilePhoto": "Profile photo",
       "identityDocument": "Identity document",
       "drivingLicence": "Driving licence",
       "vehicleRegistration": "Vehicle registration",

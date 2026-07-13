@@ -196,6 +196,7 @@ public class BookingManageLinksTests(PostgresApiFactory factory)
             var driver = new Driver
             {
                 DisplayName = $"Manage Driver {suffix}"[..30],
+                Photo = "drivers/manage-test.webp",
                 Status = DriverStatus.Active,
             };
             db.AddRange(route, driver);

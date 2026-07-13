@@ -89,6 +89,7 @@ public class TelegramDispatchOfferHandlerTests(
             var driver = new Driver
             {
                 DisplayName = "Test Driver",
+                Photo = "drivers/telegram-dispatch-test.webp",
                 Status = DriverStatus.Active,
                 TelegramChatId = linkedTelegram ? chatId : null,
             };

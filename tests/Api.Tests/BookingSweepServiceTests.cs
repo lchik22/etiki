@@ -59,6 +59,7 @@ public class BookingSweepServiceTests(SweepApiFactory factory) : IClassFixture<S
             var driver = new Driver
             {
                 DisplayName = $"Sweep Driver {suffix[..8]}",
+                Photo = "drivers/sweep-test.webp",
                 Status = DriverStatus.Active,
                 TelegramChatId = Random.Shared.NextInt64(1_000_000, 9_000_000),
             };

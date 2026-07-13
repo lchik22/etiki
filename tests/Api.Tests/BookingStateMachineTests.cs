@@ -54,6 +54,7 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
             var driver = new Driver
             {
                 DisplayName = $"Driver {Guid.NewGuid():n}"[..20],
+                Photo = status == DriverStatus.Active ? "drivers/state-machine-test.webp" : null,
                 Status = status,
                 CommissionPctOverride = commissionOverride,
             };

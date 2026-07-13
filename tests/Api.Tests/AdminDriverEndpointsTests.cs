@@ -1,8 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Api.Domain;
+using Api.Infrastructure;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Api.Tests;
 
@@ -14,6 +19,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
     private record AuthResult(string AccessToken, DateTime ExpiresAtUtc, AuthUser User);
 
     private record ChecklistDto(
+        bool ProfilePhoto,
         bool IdentityDocument,
         bool DrivingLicence,
         bool VehicleRegistration,
@@ -32,6 +38,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
     private record DriverDetailDto(
         long Id,
         string DisplayName,
+        string? Photo,
         string Status,
         long? UserId,
         string? UserEmail,
@@ -55,6 +62,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
 
         driver.Status.Should().Be("applied");
         driver.Checklist.AllPassed.Should().BeFalse();
+        driver.Checklist.ProfilePhoto.Should().BeFalse();
         driver.Checklist.IdentityDocument.Should().BeFalse();
         driver.Documents.Should().BeEmpty();
         driver.Vehicles.Should().BeEmpty();
@@ -92,7 +100,10 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
     public async Task FullVettingFlow_ShouldActivateDriver_AndPublishPublicly()
     {
         using var client = await CreateAdminClientAsync();
-        var driver = await CreateDriverAsync(client, $"Vetted Driver {Guid.NewGuid():n}"[..30]);
+        var driver = await CreateDriverAsync(
+            client,
+            $"Vetted Driver {Guid.NewGuid():n}"[..30],
+            "drivers/vetted-driver.webp");
 
         var addVehicle = await client.PostAsJsonAsync($"/api/v1/admin/drivers/{driver.Id}/vehicles", new
         {
@@ -106,34 +117,11 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         });
         addVehicle.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        foreach (var type in AllDocumentTypes)
-        {
-            var addDocument = await client.PostAsJsonAsync($"/api/v1/admin/drivers/{driver.Id}/documents", new
-            {
-                type,
-                fileKey = $"driver-docs/{Guid.NewGuid():n}.pdf",
-            });
-            addDocument.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
+        await CompleteVettingChecklistAsync(client, driver.Id);
 
         var detail = await GetDriverAsync(client, driver.Id);
-        foreach (var document in detail.Documents)
-        {
-            var review = await client.PostAsJsonAsync(
-                $"/api/v1/admin/drivers/{driver.Id}/documents/{document.Id}/review",
-                new { status = "approved" });
-            review.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-
-        var setChecks = await client.PutAsJsonAsync($"/api/v1/admin/drivers/{driver.Id}/checks", new
-        {
-            interviewDone = true,
-            priceMatrixSignedOff = true,
-        });
-        setChecks.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        detail = await GetDriverAsync(client, driver.Id);
         detail.Checklist.AllPassed.Should().BeTrue();
+        detail.Checklist.ProfilePhoto.Should().BeTrue();
         detail.Documents.Should().OnlyContain(d => d.Status == "approved");
         detail.Documents.Should().OnlyContain(d => d.ReviewedByEmail == PostgresApiFactory.AdminEmail);
 
@@ -153,6 +141,91 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
             .StatusCode.Should().Be(HttpStatusCode.OK);
         publicDrivers = await client.GetFromJsonAsync<List<PublicDriverDto>>("/api/v1/drivers");
         publicDrivers.Should().NotContain(d => d.Id == driver.Id);
+    }
+
+    [Fact]
+    public async Task Activation_ShouldRequireProfilePhoto_AfterOtherChecksPass()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Photo Checklist Driver");
+        await CompleteVettingChecklistAsync(client, driver.Id);
+
+        var detail = await GetDriverAsync(client, driver.Id);
+        detail.Checklist.ProfilePhoto.Should().BeFalse();
+        detail.Checklist.AllPassed.Should().BeFalse();
+
+        (await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status", new { status = "vetting" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        var rejected = await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status", new { status = "active" });
+        rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await rejected.Content.ReadAsStringAsync()).Should().Contain("profile photo");
+
+        var addPhoto = await client.PutAsJsonAsync($"/api/v1/admin/drivers/{driver.Id}", new
+        {
+            displayName = driver.DisplayName,
+            bioEn = (string?)null,
+            languages = new[] { "ka", "en" },
+            photo = "drivers/checklist-driver.webp",
+            commissionPctOverride = (decimal?)null,
+        });
+        addPhoto.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await addPhoto.Content.ReadFromJsonAsync<DriverDetailDto>())!
+            .Checklist.AllPassed.Should().BeTrue();
+
+        (await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status", new { status = "active" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Update_ShouldRefuseRemovingPhoto_FromActiveDriver()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(
+            client, "Active Photo Driver", "drivers/active-photo-driver.webp");
+        await CompleteVettingChecklistAsync(client, driver.Id);
+        (await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status", new { status = "vetting" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status", new { status = "active" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await client.PutAsJsonAsync($"/api/v1/admin/drivers/{driver.Id}", new
+        {
+            displayName = driver.DisplayName,
+            bioEn = (string?)null,
+            languages = new[] { "ka", "en" },
+            photo = (string?)null,
+            commissionPctOverride = (decimal?)null,
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("requires a profile photo");
+        var unchanged = await GetDriverAsync(client, driver.Id);
+        unchanged.Status.Should().Be("active");
+        unchanged.Photo.Should().Be("drivers/active-photo-driver.webp");
+    }
+
+    [Fact]
+    public async Task ActivePhotoConstraint_ShouldRejectDirectWrite()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Drivers.Add(new Driver
+        {
+            DisplayName = "Constraint Photo Driver",
+            Photo = "\t",
+            Status = DriverStatus.Active,
+        });
+
+        var action = () => db.SaveChangesAsync();
+
+        var exception = await action.Should().ThrowAsync<DbUpdateException>();
+        exception.Which.InnerException.Should().BeOfType<PostgresException>()
+            .Which.ConstraintName.Should().Be(Driver.ActivePhotoConstraintName);
     }
 
     [Fact]
@@ -238,14 +311,46 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         return client;
     }
 
-    private static async Task<DriverDetailDto> CreateDriverAsync(HttpClient client, string displayName)
+    private static async Task CompleteVettingChecklistAsync(HttpClient client, long driverId)
+    {
+        foreach (var type in AllDocumentTypes)
+        {
+            var addDocument = await client.PostAsJsonAsync($"/api/v1/admin/drivers/{driverId}/documents", new
+            {
+                type,
+                fileKey = $"driver-docs/{Guid.NewGuid():n}.pdf",
+            });
+            addDocument.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var detail = await GetDriverAsync(client, driverId);
+        foreach (var document in detail.Documents)
+        {
+            var review = await client.PostAsJsonAsync(
+                $"/api/v1/admin/drivers/{driverId}/documents/{document.Id}/review",
+                new { status = "approved" });
+            review.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var setChecks = await client.PutAsJsonAsync($"/api/v1/admin/drivers/{driverId}/checks", new
+        {
+            interviewDone = true,
+            priceMatrixSignedOff = true,
+        });
+        setChecks.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    private static async Task<DriverDetailDto> CreateDriverAsync(
+        HttpClient client,
+        string displayName,
+        string? photo = null)
     {
         var response = await client.PostAsJsonAsync("/api/v1/admin/drivers", new
         {
             displayName,
             bioEn = "Experienced mountain-road driver.",
             languages = new[] { "ka", "en" },
-            photo = (string?)null,
+            photo,
             commissionPctOverride = (decimal?)null,
         });
         response.StatusCode.Should().Be(HttpStatusCode.Created);

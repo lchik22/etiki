@@ -66,6 +66,7 @@ public class TelegramWebhookTests(
         {
             UserId = user.Id,
             DisplayName = "Telegram Driver",
+            Photo = "drivers/telegram-webhook-test.webp",
             Status = DriverStatus.Active,
             TelegramChatId = telegramChatId,
         };

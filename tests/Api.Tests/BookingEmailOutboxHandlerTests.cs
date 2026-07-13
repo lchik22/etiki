@@ -90,6 +90,32 @@ public class BookingEmailOutboxHandlerTests(
     }
 
     [Fact]
+    public async Task ConfirmedEmail_ShouldDeliverWithoutPhoto_WhenDriverIsSuspendedBeforeDelivery()
+    {
+        var item = await CreateConfirmedBookingAsync();
+        await WithDbAsync(async db =>
+        {
+            var driver = await db.Drivers.SingleAsync(row => row.Id == item.DriverId);
+            driver.Status = DriverStatus.Suspended;
+            driver.Photo = null;
+            await db.OutboxMessages
+                .Where(message => message.Id != item.ConfirmedMessageId)
+                .ExecuteDeleteAsync();
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        (await ProcessDueAsync()).Should().Be(1);
+
+        var delivery = factory.Emails.Messages.Should().ContainSingle().Which;
+        delivery.HtmlBody.Should().NotContain("Photo reference:");
+        delivery.TextBody.Should().NotContain("Photo reference:");
+        delivery.HtmlBody.Should().Contain("Initial Driver");
+        delivery.HtmlBody.Should().Contain("Initial Vehicle");
+        delivery.HtmlBody.Should().Contain("+995 555 000 111");
+    }
+
+    [Fact]
     public async Task ConfirmedEmail_ShouldRetryUntilRequiredDriverPhoneExists()
     {
         var item = await CreateConfirmedBookingAsync();

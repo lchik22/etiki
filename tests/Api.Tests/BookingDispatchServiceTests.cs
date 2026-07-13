@@ -62,6 +62,7 @@ public class BookingDispatchServiceTests(PostgresApiFactory factory)
         var driver = new Driver
         {
             DisplayName = $"Driver {Guid.NewGuid():n}"[..20],
+            Photo = status == DriverStatus.Active ? "drivers/dispatch-test.webp" : null,
             Status = status,
         };
         db.Drivers.Add(driver);

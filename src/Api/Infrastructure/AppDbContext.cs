@@ -333,6 +333,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<Driver>(entity =>
         {
+            entity.ToTable(table => table.HasCheckConstraint(
+                Driver.ActivePhotoConstraintName,
+                "\"Status\" <> 'Active' OR (\"Photo\" IS NOT NULL AND \"Photo\" !~ '^[[:space:]]*$')"));
             // One driver record per account; multiple unlinked records may coexist.
             entity.HasIndex(x => x.UserId).IsUnique();
             // One private Telegram chat may authorize only one driver record.

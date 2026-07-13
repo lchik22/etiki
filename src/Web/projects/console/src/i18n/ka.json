@@ -276,6 +276,7 @@
     "moveTo": "გადაყვანა: {{status}}",
     "checklist": "შემოწმების სია",
     "checks": {
+      "profilePhoto": "პროფილის ფოტო",
       "identityDocument": "პირადობის დოკუმენტი",
       "drivingLicence": "მართვის მოწმობა",
       "vehicleRegistration": "ავტომობილის რეგისტრაცია",

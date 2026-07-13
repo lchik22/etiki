@@ -131,6 +131,7 @@ public class TelegramOpsAlertHandlerTests(
             var driver = new Driver
             {
                 DisplayName = "Ops & Driver",
+                Photo = "drivers/ops-alert-test.webp",
                 Status = DriverStatus.Active,
                 TelegramChatId = 88123,
             };

@@ -99,11 +99,12 @@ public static class BookingEmails
             throw new InvalidOperationException(
                 $"Driver {driver.Id} has no contact phone for booking {booking.Id}.");
         }
-        if (string.IsNullOrWhiteSpace(driver.Photo))
-        {
-            throw new InvalidOperationException(
-                $"Driver {driver.Id} has no photo reference for booking {booking.Id}.");
-        }
+        var photoHtml = Driver.HasProfilePhoto(driver.Photo)
+            ? $"<li><strong>Photo reference:</strong> {Encode(driver.Photo!)}</li>"
+            : string.Empty;
+        var photoText = Driver.HasProfilePhoto(driver.Photo)
+            ? $"\nPhoto reference: {driver.Photo}"
+            : string.Empty;
 
         var intro = detailsUpdated
             ? "Your booking now has a different driver. The current details are below."
@@ -115,7 +116,7 @@ public static class BookingEmails
             <h2>Driver details</h2>
             <ul>
               <li><strong>Name:</strong> {Encode(driver.DisplayName)}</li>
-              <li><strong>Photo reference:</strong> {Encode(driver.Photo)}</li>
+              {photoHtml}
               <li><strong>Vehicle:</strong> {Encode(vehicle.Make)} {Encode(vehicle.Model)} ({vehicle.Year})</li>
               <li><strong>Plate:</strong> {Encode(vehicle.Plate)}</li>
               <li><strong>Phone:</strong> {Encode(phone)}</li>
@@ -123,8 +124,7 @@ public static class BookingEmails
             """;
         var driverText = $"""
             Driver details
-            Name: {driver.DisplayName}
-            Photo reference: {driver.Photo}
+            Name: {driver.DisplayName}{photoText}
             Vehicle: {vehicle.Make} {vehicle.Model} ({vehicle.Year})
             Plate: {vehicle.Plate}
             Phone: {phone}

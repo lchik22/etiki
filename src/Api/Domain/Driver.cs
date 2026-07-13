@@ -14,6 +14,8 @@ public enum DriverStatus
 /// </summary>
 public class Driver
 {
+    public const string ActivePhotoConstraintName = "CK_Drivers_ActiveRequiresPhoto";
+
     public long Id { get; set; }
 
     /// <summary>
@@ -58,4 +60,6 @@ public class Driver
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public static bool HasProfilePhoto(string? photo) => !string.IsNullOrWhiteSpace(photo);
 }

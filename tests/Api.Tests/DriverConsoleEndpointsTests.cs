@@ -355,7 +355,7 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
 
     private async Task<DriverSeed> CreateDriverAsync(
         decimal? commissionPct = null,
-        string? photo = null)
+        string? photo = "drivers/console-test.webp")
     {
         var suffix = Guid.NewGuid().ToString("n");
         var email = $"driver-console-{suffix}@example.test";

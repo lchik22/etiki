@@ -206,6 +206,7 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
         var driver = new Driver
         {
             DisplayName = $"Submit Driver {suffix}"[..30],
+            Photo = "drivers/submit-test.webp",
             Status = DriverStatus.Active,
             Vehicles =
             [

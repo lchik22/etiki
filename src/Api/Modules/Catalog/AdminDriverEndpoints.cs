@@ -39,6 +39,7 @@ public record AdminDriverDocumentResponse(
 
 /// <summary>Activation gate per the driver onboarding flow; every item must be true.</summary>
 public record DriverChecklistResponse(
+    bool ProfilePhoto,
     bool IdentityDocument,
     bool DrivingLicence,
     bool VehicleRegistration,
@@ -49,7 +50,7 @@ public record DriverChecklistResponse(
     bool PriceMatrixSignedOff)
 {
     public bool AllPassed =>
-        IdentityDocument && DrivingLicence && VehicleRegistration && VehicleInsurance
+        ProfilePhoto && IdentityDocument && DrivingLicence && VehicleRegistration && VehicleInsurance
         && VehiclePhotos && InterviewDone && AgreementSigned && PriceMatrixSignedOff;
 }
 
@@ -217,7 +218,7 @@ public static class AdminDriverEndpoints
                 d.Photo,
                 d.VehicleCount,
                 BuildChecklist(
-                    d.ApprovedTypes, d.InterviewDoneAtUtc, d.PriceMatrixSignedOffAtUtc).AllPassed,
+                    d.Photo, d.ApprovedTypes, d.InterviewDoneAtUtc, d.PriceMatrixSignedOffAtUtc).AllPassed,
                 d.UpdatedAtUtc))
             .ToList());
     }
@@ -249,9 +250,22 @@ public static class AdminDriverEndpoints
             return TypedResults.NotFound();
         }
 
+        if (driver.Status == DriverStatus.Active && !Driver.HasProfilePhoto(request.Photo))
+        {
+            return ActivePhotoRequired();
+        }
+
         Apply(request, driver);
         driver.UpdatedAtUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.IsCheckViolation(Driver.ActivePhotoConstraintName))
+        {
+            return ActivePhotoRequired();
+        }
         return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
     }
 
@@ -293,7 +307,15 @@ public static class AdminDriverEndpoints
 
         driver.Status = target;
         driver.UpdatedAtUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.IsCheckViolation(Driver.ActivePhotoConstraintName))
+        {
+            return ActivePhotoRequired();
+        }
         return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
     }
 
@@ -323,7 +345,7 @@ public static class AdminDriverEndpoints
         driver.DisplayName = request.DisplayName;
         driver.BioEn = request.BioEn;
         driver.Languages = request.Languages;
-        driver.Photo = request.Photo;
+        driver.Photo = Driver.HasProfilePhoto(request.Photo) ? request.Photo : null;
         driver.CommissionPctOverride = request.CommissionPctOverride;
     }
 
@@ -485,8 +507,12 @@ public static class AdminDriverEndpoints
     // -- Checklist and detail --------------------------------------------------
 
     private static DriverChecklistResponse BuildChecklist(
-        DriverDocumentType[] approvedTypes, DateTime? interviewDoneAtUtc, DateTime? priceMatrixSignedOffAtUtc) =>
+        string? photo,
+        DriverDocumentType[] approvedTypes,
+        DateTime? interviewDoneAtUtc,
+        DateTime? priceMatrixSignedOffAtUtc) =>
         new(
+            Driver.HasProfilePhoto(photo),
             approvedTypes.Contains(DriverDocumentType.IdentityDocument),
             approvedTypes.Contains(DriverDocumentType.DrivingLicence),
             approvedTypes.Contains(DriverDocumentType.VehicleRegistration),
@@ -504,11 +530,13 @@ public static class AdminDriverEndpoints
             .Select(d => d.Type)
             .Distinct()
             .ToArrayAsync(cancellationToken);
-        return BuildChecklist(approvedTypes, driver.InterviewDoneAtUtc, driver.PriceMatrixSignedOffAtUtc);
+        return BuildChecklist(
+            driver.Photo, approvedTypes, driver.InterviewDoneAtUtc, driver.PriceMatrixSignedOffAtUtc);
     }
 
     private static IEnumerable<string> MissingChecks(DriverChecklistResponse checklist)
     {
+        if (!checklist.ProfilePhoto) yield return "profile photo";
         if (!checklist.IdentityDocument) yield return "identity document";
         if (!checklist.DrivingLicence) yield return "driving licence";
         if (!checklist.VehicleRegistration) yield return "vehicle registration";
@@ -568,9 +596,15 @@ public static class AdminDriverEndpoints
                     d.ReviewedAtUtc,
                     d.CreatedAtUtc))
                 .ToList(),
-            BuildChecklist(approvedTypes, driver.InterviewDoneAtUtc, driver.PriceMatrixSignedOffAtUtc),
+            BuildChecklist(
+                driver.Photo, approvedTypes, driver.InterviewDoneAtUtc, driver.PriceMatrixSignedOffAtUtc),
             driver.UpdatedAtUtc);
     }
+
+    private static IResult ActivePhotoRequired() => TypedResults.Problem(
+        title: "Active driver requires a profile photo.",
+        detail: "Upload a profile photo before activation, or suspend an active driver before removing it.",
+        statusCode: StatusCodes.Status409Conflict);
 
     private static IResult UnknownVehicleClass(long id) => TypedResults.Problem(
         title: "Unknown vehicle class.",

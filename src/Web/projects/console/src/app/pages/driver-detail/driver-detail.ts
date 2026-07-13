@@ -30,6 +30,7 @@ const DOCUMENT_TYPES: DriverDocumentType[] = [
 ];
 
 const CHECKLIST_ITEMS = [
+  'profilePhoto',
   'identityDocument',
   'drivingLicence',
   'vehicleRegistration',

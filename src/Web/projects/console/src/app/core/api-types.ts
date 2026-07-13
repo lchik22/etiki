@@ -120,6 +120,7 @@ export interface DriverSummary {
 }
 
 export interface DriverChecklist {
+  profilePhoto: boolean;
   identityDocument: boolean;
   drivingLicence: boolean;
   vehicleRegistration: boolean;

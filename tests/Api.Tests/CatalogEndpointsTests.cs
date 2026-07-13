@@ -190,6 +190,7 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
             DisplayName = "Test Active Driver",
             BioEn = "Test bio.",
             Languages = ["en", "ka"],
+            Photo = "drivers/catalog-test.webp",
             Status = DriverStatus.Active,
             TelegramChatId = ActiveDriverTelegramChatId,
             CommissionPctOverride = 15.5m,

@@ -65,19 +65,23 @@ public class BookingEmailsTests
     }
 
     [Fact]
-    public void Confirmed_ShouldRejectIncompleteDriverHandoffDetails()
+    public void Confirmed_ShouldOmitPhoto_WhenReferenceIsUnavailable()
     {
         var booking = CreateBooking();
         booking.Driver!.Photo = null;
 
-        var action = () => BookingEmails.Render(
+        var message = BookingEmails.Render(
             OutboxMessageTypes.EmailBookingConfirmed,
             booking,
             "delivery-key",
             ManageUrl);
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*no photo reference*");
+        message.HtmlBody.Should().NotContain("Photo reference:");
+        message.TextBody.Should().NotContain("Photo reference:");
+        message.HtmlBody.Should().Contain("Driver &amp; Guide");
+        message.HtmlBody.Should().Contain("Mercedes Vito");
+        message.HtmlBody.Should().Contain("TEST&lt;42&gt;");
+        message.HtmlBody.Should().Contain("+995 555 000 042");
     }
 
     [Theory]

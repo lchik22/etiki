@@ -529,7 +529,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Drivers");
+                    b.ToTable("Drivers", t =>
+                        {
+                            t.HasCheckConstraint("CK_Drivers_ActiveRequiresPhoto", "\"Status\" <> 'Active' OR (\"Photo\" IS NOT NULL AND \"Photo\" !~ '^[[:space:]]*$')");
+                        });
                 });
 
             modelBuilder.Entity("Api.Domain.DriverApplication", b =>
