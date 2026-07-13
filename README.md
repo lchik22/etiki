@@ -76,6 +76,14 @@ once the provider message id is persisted. Repeated failures mark the offer for
 operations follow-up and enqueue a durable channel alert while automatic retries
 continue.
 
+Booking time windows run as Hangfire recurring sweeps backed by the existing
+PostgreSQL database (Hangfire owns its separate `hangfire` schema). Dispatch
+reminders, overdue-confirmation escalation, and confirmation expiry scan every
+minute; confirmed-trip reminders scan every 15 minutes; trip auto-completion
+runs hourly; processed outbox retention runs daily. The default confirmation
+windows are 20/40/60 minutes and processed outbox rows are retained for 30 days.
+The Hangfire dashboard is available at `/hangfire` to authenticated admins.
+
 Authenticated drivers issue a one-time Telegram link at
 `POST /api/v1/driver/telegram-link`; the bot consumes it from a private-chat
 `/start` update. Telegram posts updates to `POST /api/v1/telegram/webhook` with

@@ -42,7 +42,9 @@ public static class NotificationsModule
         }
 
         services.AddScoped<IOutboxMessageHandler, TelegramDispatchOfferHandler>();
+        services.AddScoped<IOutboxMessageHandler, TelegramDispatchReminderHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramOfferStatusHandler>();
+        services.AddScoped<IOutboxMessageHandler, TelegramTripReminderHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramOpsAlertHandler>();
         services.AddScoped<ITelegramLinkService, TelegramLinkService>();
         services.AddScoped<TelegramWebhookService>();

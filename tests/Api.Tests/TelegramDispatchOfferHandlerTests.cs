@@ -312,4 +312,59 @@ public class TelegramDispatchOfferHandlerTests(
         (await WithDbAsync(db => db.OutboxMessages.SingleAsync(row => row.Id == dispatch.MessageId)))
             .ProcessedAtUtc.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task ProcessDue_ShouldSendDispatchReminder_WithStableOfferActions()
+    {
+        var dispatch = await CreateDispatchAsync();
+        await ProcessDueAsync();
+        factory.Telegram.Reset();
+        await WithDbAsync(async db =>
+        {
+            db.OutboxMessages.Add(OutboxMessage.Create(
+                OutboxMessageTypes.TelegramDispatchReminder, new { offerId = dispatch.OfferId }));
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        (await ProcessDueAsync()).Should().Be(1);
+
+        var reminder = factory.Telegram.Deliveries.Should().ContainSingle().Which;
+        reminder.Message.ChatId.Should().Be(dispatch.ChatId);
+        reminder.Message.Text.Should().Contain("შეხსენება");
+        reminder.Message.Text.Should().Contain(dispatch.PublicCode);
+        reminder.Message.Buttons.Select(button => button.CallbackData).Should().Equal(
+            $"offer:{dispatch.OfferId}:confirm",
+            $"offer:{dispatch.OfferId}:decline");
+    }
+
+    [Fact]
+    public async Task ProcessDue_ShouldSendTripReminder_ToConfirmedDriver()
+    {
+        var dispatch = await CreateDispatchAsync();
+        await ProcessDueAsync();
+        (await WithMachineAsync(machine => machine.ConfirmOfferAsync(dispatch.OfferId)))
+            .Should().Be(OfferActionResult.Confirmed);
+        factory.Telegram.Reset();
+        await WithDbAsync(async db =>
+        {
+            await db.OutboxMessages.ExecuteDeleteAsync();
+            var bookingId = await db.BookingDispatchOffers
+                .Where(offer => offer.Id == dispatch.OfferId)
+                .Select(offer => offer.BookingId)
+                .SingleAsync();
+            db.OutboxMessages.Add(OutboxMessage.Create(
+                OutboxMessageTypes.TelegramTripReminder, new { bookingId }));
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        (await ProcessDueAsync()).Should().Be(1);
+
+        var reminder = factory.Telegram.Deliveries.Should().ContainSingle().Which;
+        reminder.Message.ChatId.Should().Be(dispatch.ChatId);
+        reminder.Message.Text.Should().Contain("მგზავრობის შეხსენება");
+        reminder.Message.Text.Should().Contain(dispatch.PublicCode);
+        reminder.Message.Buttons.Should().BeEmpty();
+    }
 }

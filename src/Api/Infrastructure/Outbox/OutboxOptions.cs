@@ -25,4 +25,7 @@ public class OutboxOptions
     /// window: an undelivered dispatch send is a booking at risk of expiring.
     /// </summary>
     public int RetryMaxDelaySeconds { get; set; } = 300;
+
+    /// <summary>Processed messages older than this many days are purged.</summary>
+    public int RetentionDays { get; set; } = 30;
 }

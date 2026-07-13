@@ -11,6 +11,9 @@ public static class OutboxMessageTypes
     /// <summary>Send a booking request card to one driver. Payload: offerId.</summary>
     public const string TelegramDispatchOffer = "telegram.dispatch-offer";
 
+    /// <summary>Remind one driver about a still-open request. Payload: offerId.</summary>
+    public const string TelegramDispatchReminder = "telegram.dispatch-reminder";
+
     /// <summary>Traveler email: request received. Payload: bookingId.</summary>
     public const string EmailBookingReceived = "email.booking-received";
 
@@ -31,6 +34,12 @@ public static class OutboxMessageTypes
 
     /// <summary>Traveler email: updated driver details after a reassignment. Payload: bookingId.</summary>
     public const string EmailDriverDetailsUpdated = "email.driver-details-updated";
+
+    /// <summary>Traveler email: the confirmed trip starts in about 24 hours. Payload: bookingId.</summary>
+    public const string EmailTripReminder = "email.trip-reminder";
+
+    /// <summary>Driver Telegram reminder for a confirmed trip. Payload: bookingId.</summary>
+    public const string TelegramTripReminder = "telegram.trip-reminder";
 
     /// <summary>Edit a dispatch card to its current terminal/handled offer status. Payload: offerId.</summary>
     public const string TelegramOfferStatusChanged = "telegram.offer-status-changed";

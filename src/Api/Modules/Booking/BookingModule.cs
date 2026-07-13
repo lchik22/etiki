@@ -1,12 +1,32 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace Api.Modules.Booking;
 
 public static class BookingModule
 {
     public static IServiceCollection AddBookingModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
+        services.AddOptions<BookingOptions>()
+            .Bind(configuration.GetSection(BookingOptions.SectionName))
+            .Validate(options => options.CommissionDefaultPct is >= 0 and <= 100,
+                "Booking:CommissionDefaultPct must be between zero and 100.")
+            .Validate(options => options.DispatchReminderMinutes > 0,
+                "Booking:DispatchReminderMinutes must be greater than zero.")
+            .Validate(options => options.ConfirmationEscalationMinutes > options.DispatchReminderMinutes,
+                "Booking:ConfirmationEscalationMinutes must be later than the dispatch reminder.")
+            .Validate(options => options.ConfirmationExpiryMinutes > options.ConfirmationEscalationMinutes,
+                "Booking:ConfirmationExpiryMinutes must be later than the ops escalation.")
+            .Validate(options => options.TripReminderHours > 0,
+                "Booking:TripReminderHours must be greater than zero.")
+            .Validate(options => options.AutoCompleteDelayHours > 0,
+                "Booking:AutoCompleteDelayHours must be greater than zero.")
+            .Validate(options => options.SweepBatchSize > 0,
+                "Booking:SweepBatchSize must be greater than zero.")
+            .ValidateOnStart();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IBookingStateMachine, BookingStateMachine>();
         services.AddScoped<IBookingDispatchService, BookingDispatchService>();
+        services.AddScoped<IBookingSweepService, BookingSweepService>();
         return services;
     }
 }

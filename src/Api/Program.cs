@@ -1,5 +1,6 @@
 using Api.Infrastructure;
 using Api.Infrastructure.Auditing;
+using Api.Infrastructure.Jobs;
 using Api.Infrastructure.Outbox;
 using Api.Infrastructure.Storage;
 using Api.Modules.Booking;
@@ -11,6 +12,7 @@ using Api.Modules.Notifications;
 using Api.Modules.Ops;
 using Api.Modules.Payments;
 using FluentValidation;
+using Hangfire;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -105,6 +107,12 @@ try
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddOpsModule();
 
+    var jobsEnabled = !runningImport && builder.Configuration.GetValue("Jobs:Enabled", true);
+    if (jobsEnabled)
+    {
+        builder.Services.AddRecurringJobs(builder.Configuration);
+    }
+
     var app = builder.Build();
 
     if (runningImport)
@@ -132,6 +140,12 @@ try
 
     app.UseAuthentication();
     app.UseAuthorization();
+
+    if (jobsEnabled)
+    {
+        app.MapHangfireDashboardWithNoAuthorizationFilters("/hangfire")
+            .RequireAuthorization(AuthPolicies.Admin);
+    }
 
     // Liveness proves the process serves requests; readiness additionally requires
     // a reachable database, so orchestrators can distinguish "starting" from "up".
@@ -170,6 +184,11 @@ try
             await scope.ServiceProvider.GetRequiredService<IObjectStorage>().EnsureBucketsAsync();
             app.Logger.LogInformation("Object storage buckets provisioned");
         }
+    }
+
+    if (jobsEnabled)
+    {
+        app.Services.GetRequiredService<IRecurringJobManager>().RegisterRecurringJobs();
     }
 
     await app.RunAsync();

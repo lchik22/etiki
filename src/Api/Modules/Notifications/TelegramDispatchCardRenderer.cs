@@ -6,13 +6,19 @@ namespace Api.Modules.Notifications;
 public static class TelegramDispatchCardRenderer
 {
     public static TelegramMessage Render(BookingDispatchOffer offer)
+        => Render(offer, $"🚐 <b>ახალი შეკვეთა {Encode(offer.Booking.PublicCode)}</b>");
+
+    public static TelegramMessage RenderReminder(BookingDispatchOffer offer)
+        => Render(offer, $"🔔 <b>შეხსენება: შეკვეთა {Encode(offer.Booking.PublicCode)}</b>");
+
+    private static TelegramMessage Render(BookingDispatchOffer offer, string header)
     {
         var booking = offer.Booking;
         var addOns = booking.AddOns.Count == 0
             ? "—"
             : string.Join(", ", booking.AddOns.Select(item => Encode(item.AddOn.NameEn)));
         var text = $"""
-            🚐 <b>ახალი შეკვეთა {Encode(booking.PublicCode)}</b>
+            {header}
 
             <b>მარშრუტი:</b> {Encode(booking.RouteProduct.TitleEn)}
             <b>თარიღი:</b> {booking.TravelDate:yyyy-MM-dd}

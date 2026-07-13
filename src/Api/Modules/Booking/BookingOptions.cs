@@ -10,4 +10,16 @@ public class BookingOptions
     /// override; frozen onto each booking at confirmation.
     /// </summary>
     public decimal CommissionDefaultPct { get; set; } = 20m;
+
+    public int DispatchReminderMinutes { get; set; } = 20;
+
+    public int ConfirmationEscalationMinutes { get; set; } = 40;
+
+    public int ConfirmationExpiryMinutes { get; set; } = 60;
+
+    public int TripReminderHours { get; set; } = 24;
+
+    public int AutoCompleteDelayHours { get; set; } = 24;
+
+    public int SweepBatchSize { get; set; } = 100;
 }
