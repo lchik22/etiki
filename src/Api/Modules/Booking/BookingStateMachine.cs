@@ -501,7 +501,12 @@ public sealed class BookingStateMachine(
                 OutboxMessageTypes.EmailBookingDeclined, new { bookingId = booking.Id }));
             db.OutboxMessages.Add(OutboxMessage.Create(
                 OutboxMessageTypes.OpsAlert,
-                new { kind = OpsAlertKinds.BookingDeclined, bookingId = booking.Id }));
+                new
+                {
+                    kind = OpsAlertKinds.BookingDeclined,
+                    bookingId = booking.Id,
+                    offerId = offer.Id,
+                }));
             return;
         }
 
@@ -517,7 +522,12 @@ public sealed class BookingStateMachine(
             OutboxMessageTypes.EmailBookingExpired, new { bookingId = booking.Id }));
         db.OutboxMessages.Add(OutboxMessage.Create(
             OutboxMessageTypes.OpsAlert,
-            new { kind = OpsAlertKinds.BookingExpired, bookingId = booking.Id }));
+            new
+            {
+                kind = OpsAlertKinds.BookingExpired,
+                bookingId = booking.Id,
+                offerId = offer.Id,
+            }));
     }
 
     /// <summary>

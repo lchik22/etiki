@@ -101,9 +101,9 @@ public sealed class RecordingTelegramBotClient : ITelegramBotClient
 
 public sealed class TelegramOutboxApiFactory : PostgresApiFactory
 {
-    public RecordingTelegramBotClient Telegram { get; } = new();
+    public const long OpsChatId = -1001234567890;
 
-    public RecordingOpsAlerter OpsAlerts { get; } = new();
+    public RecordingTelegramBotClient Telegram { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -111,15 +111,15 @@ public sealed class TelegramOutboxApiFactory : PostgresApiFactory
         builder.UseSetting("Outbox:RetryBaseDelaySeconds", "10");
         builder.UseSetting("Outbox:RetryMaxDelaySeconds", "40");
         builder.UseSetting("Outbox:AlertAfterAttempts", "2");
+        builder.UseSetting("Telegram:BotToken", "test-token");
         builder.UseSetting("Telegram:BotUsername", "etiki_test_bot");
         builder.UseSetting("Telegram:WebhookSecret", "test-webhook-secret");
+        builder.UseSetting("Telegram:OpsChatId", OpsChatId.ToString());
         builder.UseSetting("Telegram:LinkCodeLifetimeMinutes", "10");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ITelegramBotClient>();
             services.AddSingleton<ITelegramBotClient>(Telegram);
-            services.RemoveAll<IOpsAlerter>();
-            services.AddSingleton<IOpsAlerter>(OpsAlerts);
         });
     }
 }

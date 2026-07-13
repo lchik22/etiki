@@ -10,5 +10,7 @@ public sealed class TelegramOptions
 
     public string? WebhookSecret { get; set; }
 
+    public long? OpsChatId { get; set; }
+
     public int LinkCodeLifetimeMinutes { get; set; } = 10;
 }

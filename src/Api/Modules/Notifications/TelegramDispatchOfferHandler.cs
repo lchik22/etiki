@@ -48,10 +48,20 @@ public sealed class TelegramDispatchOfferHandler(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             if (outboxOptions.Value.AlertAfterAttempts > 0
-                && message.Attempts >= outboxOptions.Value.AlertAfterAttempts)
+                && message.Attempts >= outboxOptions.Value.AlertAfterAttempts
+                && offer.Status != DispatchOfferStatus.SendFailed)
             {
                 offer.Status = DispatchOfferStatus.SendFailed;
+                db.OutboxMessages.Add(OutboxMessage.Create(
+                    OutboxMessageTypes.OpsAlert,
+                    new
+                    {
+                        kind = OpsAlertKinds.DispatchOfferSendFailed,
+                        bookingId = offer.BookingId,
+                        offerId = offer.Id,
+                    }));
                 await db.SaveChangesAsync(cancellationToken);
+                throw new OutboxOpsAlertQueuedException(exception);
             }
 
             throw;

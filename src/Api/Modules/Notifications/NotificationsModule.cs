@@ -14,6 +14,10 @@ public static class NotificationsModule
                 "Telegram:LinkCodeLifetimeMinutes must be greater than zero.")
             .Validate(options => IsValidWebhookSecret(options.WebhookSecret),
                 "Telegram:WebhookSecret must contain 1-256 letters, digits, underscores, or hyphens.")
+            .Validate(options => options.OpsChatId is null or not 0,
+                "Telegram:OpsChatId cannot be zero.")
+            .Validate(options => string.IsNullOrWhiteSpace(options.BotToken) == (options.OpsChatId is null),
+                "Telegram:BotToken and Telegram:OpsChatId must be configured together.")
             .ValidateOnStart();
 
         if (!string.IsNullOrWhiteSpace(configuration["Email:BrevoApiKey"]))
@@ -25,14 +29,21 @@ public static class NotificationsModule
             services.AddScoped<IEmailSender, LoggingEmailSender>();
         }
 
-        // Until the Telegram ops channel exists, alerts are only as loud as the
-        // application log; the sender swaps in when that channel is wired.
-        services.AddSingleton<IOpsAlerter, LoggingOpsAlerter>();
         services.AddSingleton<ITelegramBotClient>(provider => new TelegramBotClient(
             provider.GetRequiredService<IOptions<TelegramOptions>>(),
             new HttpClient { BaseAddress = new Uri("https://api.telegram.org/") }));
+        if (string.IsNullOrWhiteSpace(configuration["Telegram:OpsChatId"]))
+        {
+            services.AddSingleton<IOpsAlerter, LoggingOpsAlerter>();
+        }
+        else
+        {
+            services.AddSingleton<IOpsAlerter, TelegramOpsAlerter>();
+        }
+
         services.AddScoped<IOutboxMessageHandler, TelegramDispatchOfferHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramOfferStatusHandler>();
+        services.AddScoped<IOutboxMessageHandler, TelegramOpsAlertHandler>();
         services.AddScoped<ITelegramLinkService, TelegramLinkService>();
         services.AddScoped<TelegramWebhookService>();
 

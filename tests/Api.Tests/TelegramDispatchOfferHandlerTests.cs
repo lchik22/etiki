@@ -18,7 +18,6 @@ public class TelegramDispatchOfferHandlerTests(
     public async Task InitializeAsync()
     {
         factory.Telegram.Reset();
-        factory.OpsAlerts.Clear();
         await WithDbAsync(async db =>
         {
             await db.OutboxMessages.ExecuteDeleteAsync();
@@ -208,13 +207,20 @@ public class TelegramDispatchOfferHandlerTests(
         await ProcessDueAsync();
         (await WithDbAsync(db => db.BookingDispatchOffers.SingleAsync(row => row.Id == dispatch.OfferId)))
             .Status.Should().Be(DispatchOfferStatus.Pending);
-        factory.OpsAlerts.Alerts.Should().BeEmpty();
+        factory.Telegram.Deliveries.Should().BeEmpty();
 
         await MakeDueAsync(dispatch.MessageId);
         await ProcessDueAsync();
         (await WithDbAsync(db => db.BookingDispatchOffers.SingleAsync(row => row.Id == dispatch.OfferId)))
             .Status.Should().Be(DispatchOfferStatus.SendFailed);
-        factory.OpsAlerts.Alerts.Should().ContainSingle();
+        factory.Telegram.Deliveries.Should().BeEmpty(
+            "the durable alert has been queued but the failed dispatch pass does not send it inline");
+
+        (await ProcessDueAsync()).Should().Be(1);
+        var alert = factory.Telegram.Deliveries.Should().ContainSingle().Which;
+        alert.Message.ChatId.Should().Be(TelegramOutboxApiFactory.OpsChatId);
+        alert.Message.Text.Should().Contain("Dispatch delivery failed repeatedly");
+        alert.Message.Text.Should().Contain(dispatch.PublicCode);
 
         factory.Telegram.FailNext(0);
         await MakeDueAsync(dispatch.MessageId);
@@ -229,8 +235,12 @@ public class TelegramDispatchOfferHandlerTests(
                 .ProcessedAtUtc.Should().NotBeNull();
             return 0;
         });
-        factory.Telegram.Deliveries.Should().ContainSingle("rejected attempts had no external effect");
-        factory.OpsAlerts.Alerts.Should().ContainSingle("the threshold alert is not repeated after recovery");
+        factory.Telegram.Deliveries.Should().HaveCount(2);
+        factory.Telegram.Deliveries.Count(delivery =>
+            delivery.Message.ChatId == TelegramOutboxApiFactory.OpsChatId).Should().Be(1,
+                "the threshold alert is not repeated after recovery");
+        factory.Telegram.Deliveries.Count(delivery => delivery.Message.ChatId == dispatch.ChatId)
+            .Should().Be(1, "rejected attempts had no external effect");
     }
 
     [Fact]
@@ -266,10 +276,15 @@ public class TelegramDispatchOfferHandlerTests(
         await MakeDueAsync(dispatch.MessageId);
         await ProcessDueAsync();
 
-        factory.Telegram.Calls.Should().Be(0);
+        factory.Telegram.Deliveries.Should().BeEmpty();
         (await WithDbAsync(db => db.BookingDispatchOffers.SingleAsync(row => row.Id == dispatch.OfferId)))
             .Status.Should().Be(DispatchOfferStatus.SendFailed);
-        factory.OpsAlerts.Alerts.Should().ContainSingle();
+
+        (await ProcessDueAsync()).Should().Be(1);
+        var alert = factory.Telegram.Deliveries.Should().ContainSingle().Which;
+        alert.Message.ChatId.Should().Be(TelegramOutboxApiFactory.OpsChatId);
+        alert.Message.Text.Should().Contain("Dispatch delivery failed repeatedly");
+        alert.Message.Text.Should().Contain(dispatch.PublicCode);
     }
 
     [Fact]

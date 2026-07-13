@@ -86,7 +86,9 @@ public sealed class OutboxProcessor(
 
         // A message failing this persistently needs a human; the alert fires
         // once at the threshold while retries continue underneath it.
-        if (options.Value.AlertAfterAttempts > 0 && message.Attempts == options.Value.AlertAfterAttempts)
+        if (exception is not OutboxOpsAlertQueuedException
+            && options.Value.AlertAfterAttempts > 0
+            && message.Attempts == options.Value.AlertAfterAttempts)
         {
             try
             {

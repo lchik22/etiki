@@ -69,9 +69,12 @@ API key, emails are written to the application log so verification links remain
 usable in dev. Every send is recorded in `EmailLogs`.
 
 Driver dispatch cards are delivered through the transactional outbox using the
-Telegram bot configured by `Telegram__BotToken`. Normal retries stop once the
-provider message id is persisted; repeated failures mark the offer for
-operations follow-up while automatic retries continue.
+Telegram bot configured by `Telegram__BotToken`. Operational booking alerts go
+to the numeric group/channel configured by `Telegram__OpsChatId`; the bot must
+belong to that chat and have permission to post. Normal dispatch retries stop
+once the provider message id is persisted. Repeated failures mark the offer for
+operations follow-up and enqueue a durable channel alert while automatic retries
+continue.
 
 Authenticated drivers issue a one-time Telegram link at
 `POST /api/v1/driver/telegram-link`; the bot consumes it from a private-chat
@@ -163,8 +166,8 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
 1. Install Docker (with the compose plugin) and create `/srv/etiki`.
 2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
-   account, Brevo key, Telegram bot token/username/webhook secret) plus real
-   credentials for postgres, MinIO, and umami.
+   account, Brevo key, Telegram bot token/username/webhook secret/ops chat id)
+   plus real credentials for postgres, MinIO, and umami.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare

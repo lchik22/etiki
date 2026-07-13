@@ -71,6 +71,7 @@ services:
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
       Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
       Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
+      Telegram__OpsChatId: ${TELEGRAM_OPS_CHAT_ID:-}
       # In-network object storage; buckets are provisioned at API startup.
       S3__Endpoint: http://minio:9000
       S3__AccessKey: ${MINIO_ROOT_USER:?}

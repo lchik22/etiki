@@ -25,7 +25,6 @@ public class TelegramWebhookTests(
     public async Task InitializeAsync()
     {
         factory.Telegram.Reset();
-        factory.OpsAlerts.Clear();
         await WithDbAsync(async db =>
         {
             await db.OutboxMessages.ExecuteDeleteAsync();

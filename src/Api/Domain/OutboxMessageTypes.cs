@@ -42,6 +42,8 @@ public static class OutboxMessageTypes
 /// <summary>Discriminates ops-channel alerts within the single ops.alert message type.</summary>
 public static class OpsAlertKinds
 {
+    public const string BookingConfirmationEscalated = "booking-confirmation-escalated";
+
     public const string BookingDeclined = "booking-declined";
 
     public const string BookingExpired = "booking-expired";
@@ -52,4 +54,7 @@ public static class OpsAlertKinds
 
     /// <summary>A confirming driver's still-pending offers on other same-date bookings were withdrawn.</summary>
     public const string CrossDateOffersSuperseded = "cross-date-offers-superseded";
+
+    /// <summary>A dispatch card repeatedly failed delivery; automatic retries continue.</summary>
+    public const string DispatchOfferSendFailed = "dispatch-offer-send-failed";
 }

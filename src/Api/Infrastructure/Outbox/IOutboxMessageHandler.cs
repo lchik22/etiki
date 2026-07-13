@@ -16,3 +16,11 @@ public interface IOutboxMessageHandler
 
     Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Signals that a failing handler already persisted a durable ops alert for
+/// the failure. The processor keeps retrying the original message but avoids
+/// sending a second, immediate alert for the same threshold crossing.
+/// </summary>
+public sealed class OutboxOpsAlertQueuedException(Exception innerException)
+    : Exception(innerException.Message, innerException);
