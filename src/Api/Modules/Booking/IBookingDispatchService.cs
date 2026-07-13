@@ -1,3 +1,5 @@
+using Api.Domain;
+
 namespace Api.Modules.Booking;
 
 public enum BookingDispatchOutcome
@@ -21,6 +23,18 @@ public sealed record BookingDispatchResult(BookingDispatchOutcome Outcome, int O
 /// </summary>
 public interface IBookingDispatchService
 {
+    /// <summary>
+    /// Cheap public-submit pre-check. Dispatch repeats the same eligibility
+    /// query inside the submission transaction because availability may change
+    /// between the check and commit.
+    /// </summary>
+    Task<bool> HasEligibleDriverAsync(
+        long vehicleClassId,
+        DateOnly travelDate,
+        DispatchMode dispatchMode,
+        long? directDriverId = null,
+        CancellationToken cancellationToken = default);
+
     Task<BookingDispatchResult> DispatchAsync(
         long bookingId,
         long? directDriverId = null,

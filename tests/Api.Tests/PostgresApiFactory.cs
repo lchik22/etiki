@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Api.Infrastructure.Outbox;
+using Api.Modules.Booking;
 using Api.Modules.Notifications;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -31,6 +32,32 @@ public sealed class RecordingEmailSender : IEmailSender
     public EmailMessage LastTo(string email) => _messages.Last(m => m.To == email);
 }
 
+public sealed class StubTurnstileVerifier : ITurnstileVerifier
+{
+    public TurnstileVerificationResult Result { get; set; } = TurnstileVerificationResult.Verified;
+
+    public int CallCount { get; private set; }
+
+    public string? LastRemoteIp { get; private set; }
+
+    public void Reset(TurnstileVerificationResult result = TurnstileVerificationResult.Verified)
+    {
+        Result = result;
+        CallCount = 0;
+        LastRemoteIp = null;
+    }
+
+    public Task<TurnstileVerificationResult> VerifyAsync(
+        string token,
+        string? remoteIp,
+        CancellationToken cancellationToken = default)
+    {
+        CallCount++;
+        LastRemoteIp = remoteIp;
+        return Task.FromResult(Result);
+    }
+}
+
 /// <summary>
 /// Boots the API against a disposable Postgres container with the full migration
 /// chain and startup seeding applied — the same path a fresh deployment takes.
@@ -46,6 +73,8 @@ public class PostgresApiFactory : ApiFactory, IAsyncLifetime
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
 
     public RecordingEmailSender Emails { get; } = new();
+
+    public StubTurnstileVerifier Turnstile { get; } = new();
 
     /// <summary>Direct database access for tests that exercise infrastructure below the HTTP surface.</summary>
     public string ConnectionString => _postgres.GetConnectionString();
@@ -67,6 +96,8 @@ public class PostgresApiFactory : ApiFactory, IAsyncLifetime
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<ITurnstileVerifier>();
+            services.AddSingleton<ITurnstileVerifier>(Turnstile);
 
             // The background outbox loop would race deterministic assertions on
             // outbox rows. Tests that exercise delivery drive the processor

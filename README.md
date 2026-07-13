@@ -179,7 +179,10 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
 2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
    account, Brevo key, Telegram bot token/username/webhook secret/ops chat id)
-   plus real credentials for postgres, MinIO, and umami.
+   plus real credentials for postgres, MinIO, and umami. Create a Turnstile
+   widget restricted to the public staging hostname, record its site key for
+   the public booking form, and set `Turnstile__SecretKey`; booking submit
+   fails closed until the secret is configured.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare

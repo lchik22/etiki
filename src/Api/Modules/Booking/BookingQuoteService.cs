@@ -7,6 +7,7 @@ public enum BookingQuoteError
 {
     RouteUnavailable,
     VehicleClassUnavailable,
+    PassengerCountUnsupported,
     AddOnsUnavailable,
 }
 
@@ -45,6 +46,7 @@ public interface IBookingQuoteService
     Task<BookingQuoteResult> QuoteAsync(
         string routeSlug,
         string vehicleClassCode,
+        int pax,
         IReadOnlyCollection<string> addOnCodes,
         CancellationToken cancellationToken = default);
 }
@@ -54,6 +56,7 @@ public sealed class BookingQuoteService(AppDbContext db) : IBookingQuoteService
     public async Task<BookingQuoteResult> QuoteAsync(
         string routeSlug,
         string vehicleClassCode,
+        int pax,
         IReadOnlyCollection<string> addOnCodes,
         CancellationToken cancellationToken = default)
     {
@@ -76,12 +79,19 @@ public sealed class BookingQuoteService(AppDbContext db) : IBookingQuoteService
                 entry.VehicleClassId,
                 entry.VehicleClass.Code,
                 entry.VehicleClass.NameEn,
+                entry.VehicleClass.MinPax,
+                entry.VehicleClass.MaxPax,
                 entry.PriceTetri,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (routePrice is null)
         {
             return BookingQuoteResult.Failure(BookingQuoteError.VehicleClassUnavailable);
+        }
+
+        if (pax < routePrice.MinPax || pax > routePrice.MaxPax)
+        {
+            return BookingQuoteResult.Failure(BookingQuoteError.PassengerCountUnsupported);
         }
 
         var selectedAddOns = addOnCodes.Count == 0
@@ -108,7 +118,11 @@ public sealed class BookingQuoteService(AppDbContext db) : IBookingQuoteService
             new RoutePriceSnapshot(route.Slug, route.TitleEn, routePrice.PriceTetri),
             new VehicleClassPriceSnapshot(routePrice.Code, routePrice.NameEn),
             selectedAddOns.Select(addOn => addOn.Price));
-        var quote = new BookingQuote(route.Id, routePrice.VehicleClassId, selectedAddOns, snapshot);
+        var quote = new BookingQuote(
+            route.Id,
+            routePrice.VehicleClassId,
+            selectedAddOns,
+            snapshot);
         return BookingQuoteResult.Success(quote);
     }
 }

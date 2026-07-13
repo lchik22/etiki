@@ -62,6 +62,11 @@ services:
       Sentry__Dsn: ${API_SENTRY_DSN:-}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?at least 32 random bytes}
+      Booking__MinLeadTimeHours: ${Booking__MinLeadTimeHours:-24}
+      Booking__MaxBookingHorizonDays: ${Booking__MaxBookingHorizonDays:-180}
+      # Missing Turnstile configuration fails booking submit closed while the
+      # rest of the API remains healthy.
+      Turnstile__SecretKey: ${Turnstile__SecretKey:-}
       # Optional: skip to run without a seeded admin account.
       Admin__Email: ${ADMIN_EMAIL:-}
       Admin__Password: ${ADMIN_PASSWORD:-}

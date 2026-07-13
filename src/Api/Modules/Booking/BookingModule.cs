@@ -4,12 +4,21 @@ namespace Api.Modules.Booking;
 
 public static class BookingModule
 {
-    public static IServiceCollection AddBookingModule(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddBookingModule(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         services.AddOptions<BookingOptions>()
             .Bind(configuration.GetSection(BookingOptions.SectionName))
             .Validate(options => options.CommissionDefaultPct is >= 0 and <= 100,
                 "Booking:CommissionDefaultPct must be between zero and 100.")
+            .Validate(options => options.MinLeadTimeHours > 0,
+                "Booking:MinLeadTimeHours must be greater than zero.")
+            .Validate(options => options.MaxBookingHorizonDays > 0,
+                "Booking:MaxBookingHorizonDays must be greater than zero.")
+            .Validate(options => options.MaxBookingHorizonDays * 24L >= options.MinLeadTimeHours,
+                "Booking:MaxBookingHorizonDays must not be shorter than the minimum lead time.")
             .Validate(options => options.DispatchReminderMinutes > 0,
                 "Booking:DispatchReminderMinutes must be greater than zero.")
             .Validate(options => options.ConfirmationEscalationMinutes > options.DispatchReminderMinutes,
@@ -24,7 +33,10 @@ public static class BookingModule
                 "Booking:SweepBatchSize must be greater than zero.")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<BookingPickupWindow>();
+        services.AddTurnstile(configuration, environment);
         services.AddScoped<IBookingQuoteService, BookingQuoteService>();
+        services.AddScoped<IBookingSubmissionService, BookingSubmissionService>();
         services.AddScoped<IBookingStateMachine, BookingStateMachine>();
         services.AddScoped<IBookingDispatchService, BookingDispatchService>();
         services.AddScoped<IBookingSweepService, BookingSweepService>();

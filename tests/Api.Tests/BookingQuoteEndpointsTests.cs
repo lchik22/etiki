@@ -25,7 +25,7 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/bookings/quote",
-            new BookingQuoteRequest(PublishedRouteSlug, "sedan", [ActiveAddOnCode]));
+            QuoteRequest(PublishedRouteSlug, "sedan", [ActiveAddOnCode]));
 
         response.EnsureSuccessStatusCode();
         var quote = (await response.Content.ReadFromJsonAsync<BookingQuoteResponse>())!;
@@ -44,7 +44,7 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/bookings/quote",
-            new BookingQuoteRequest(
+            QuoteRequest(
                 PublishedRouteSlug,
                 "sedan",
                 [ActiveAddOnCode, ActiveAddOnCode]));
@@ -62,7 +62,10 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
             new
             {
                 routeSlug = PublishedRouteSlug,
+                travelDate = FuturePickup().Date,
+                pickupTime = FuturePickup().Time,
                 vehicleClassCode = "sedan",
+                pax = 2,
                 addOnCodes = (string[]?)null,
             });
 
@@ -77,7 +80,7 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/bookings/quote",
-            new BookingQuoteRequest(DraftRouteSlug, "sedan", []));
+            QuoteRequest(DraftRouteSlug, "sedan", []));
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -90,7 +93,7 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/bookings/quote",
-            new BookingQuoteRequest(PublishedRouteSlug, "minivan", []));
+            QuoteRequest(PublishedRouteSlug, "minivan", []));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
@@ -103,10 +106,71 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/bookings/quote",
-            new BookingQuoteRequest(PublishedRouteSlug, "sedan", [InactiveAddOnCode]));
+            QuoteRequest(PublishedRouteSlug, "sedan", [InactiveAddOnCode]));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.Content.ReadAsStringAsync()).Should().Contain(InactiveAddOnCode);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectPickupInsideMinimumLeadTime()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            QuoteRequest(PublishedRouteSlug, "sedan", [], pickupOffset: TimeSpan.FromHours(12)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectPickupBeyondMaximumHorizon()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            QuoteRequest(PublishedRouteSlug, "sedan", [], pickupOffset: TimeSpan.FromDays(181)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Quote_ShouldRejectPassengerCountOutsideVehicleClassCapacity()
+    {
+        await SeedQuoteCatalogAsync();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/bookings/quote",
+            QuoteRequest(PublishedRouteSlug, "sedan", [], pax: 4));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    private static BookingQuoteRequest QuoteRequest(
+        string routeSlug,
+        string vehicleClassCode,
+        string[] addOnCodes,
+        int pax = 2,
+        TimeSpan? pickupOffset = null)
+    {
+        var pickup = FuturePickup(pickupOffset);
+        return new BookingQuoteRequest(
+            routeSlug,
+            pickup.Date,
+            pickup.Time,
+            vehicleClassCode,
+            pax,
+            addOnCodes);
+    }
+
+    private static (DateOnly Date, TimeOnly Time) FuturePickup(TimeSpan? offset = null)
+    {
+        var instant = DateTimeOffset.UtcNow.Add(offset ?? TimeSpan.FromHours(48));
+        var local = TimeZoneInfo.ConvertTime(instant, TbilisiTime.Zone);
+        return (DateOnly.FromDateTime(local.DateTime), TimeOnly.FromDateTime(local.DateTime));
     }
 
     private async Task SeedQuoteCatalogAsync()

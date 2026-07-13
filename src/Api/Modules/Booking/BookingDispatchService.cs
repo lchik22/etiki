@@ -8,6 +8,16 @@ namespace Api.Modules.Booking;
 public sealed class BookingDispatchService(AppDbContext db, IOutboxNudge outboxNudge)
     : IBookingDispatchService
 {
+    public Task<bool> HasEligibleDriverAsync(
+        long vehicleClassId,
+        DateOnly travelDate,
+        DispatchMode dispatchMode,
+        long? directDriverId = null,
+        CancellationToken cancellationToken = default) =>
+        EligibleDrivers(vehicleClassId, travelDate)
+            .AnyAsync(driver => dispatchMode == DispatchMode.Broadcast || driver.Id == directDriverId,
+                cancellationToken);
+
     public async Task<BookingDispatchResult> DispatchAsync(
         long bookingId,
         long? directDriverId = null,
@@ -41,7 +51,7 @@ public sealed class BookingDispatchService(AppDbContext db, IOutboxNudge outboxN
             return new BookingDispatchResult(BookingDispatchOutcome.DirectDriverRequired, 0);
         }
 
-        var eligibleDriverIds = await EligibleDrivers(booking)
+        var eligibleDriverIds = await EligibleDrivers(booking.VehicleClassId, booking.TravelDate)
             .Where(driver => booking.DispatchMode == DispatchMode.Broadcast || driver.Id == directDriverId)
             .OrderBy(driver => driver.Id)
             .Select(driver => driver.Id)
@@ -80,14 +90,14 @@ public sealed class BookingDispatchService(AppDbContext db, IOutboxNudge outboxN
         return new BookingDispatchResult(BookingDispatchOutcome.Dispatched, offers.Count);
     }
 
-    private IQueryable<Driver> EligibleDrivers(Api.Domain.Booking booking) => db.Drivers
+    private IQueryable<Driver> EligibleDrivers(long vehicleClassId, DateOnly travelDate) => db.Drivers
         .Where(driver => driver.Status == DriverStatus.Active)
-        .Where(driver => driver.Vehicles.Any(vehicle => vehicle.VehicleClassId == booking.VehicleClassId))
+        .Where(driver => driver.Vehicles.Any(vehicle => vehicle.VehicleClassId == vehicleClassId))
         .Where(driver => !db.DriverAvailabilityBlocks.Any(block =>
-            block.DriverId == driver.Id && block.Date == booking.TravelDate))
+            block.DriverId == driver.Id && block.Date == travelDate))
         .Where(driver => !db.Bookings.Any(other =>
             other.DriverId == driver.Id
-            && other.TravelDate == booking.TravelDate
+            && other.TravelDate == travelDate
             && other.Status == BookingStatus.Confirmed));
 
     private Task<Api.Domain.Booking?> LockBookingAsync(long bookingId, CancellationToken cancellationToken) =>

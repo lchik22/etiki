@@ -4,14 +4,17 @@ namespace Api.Modules.Booking;
 
 public sealed record BookingQuoteRequest(
     string RouteSlug,
+    DateOnly TravelDate,
+    TimeOnly PickupTime,
     string VehicleClassCode,
+    int Pax,
     string[] AddOnCodes);
 
 public sealed class BookingQuoteRequestValidator : AbstractValidator<BookingQuoteRequest>
 {
     private const string CodePattern = "^[a-z0-9]+(?:[_-][a-z0-9]+)*$";
 
-    public BookingQuoteRequestValidator()
+    public BookingQuoteRequestValidator(BookingPickupWindow pickupWindow)
     {
         RuleFor(request => request.RouteSlug)
             .NotEmpty()
@@ -21,6 +24,7 @@ public sealed class BookingQuoteRequestValidator : AbstractValidator<BookingQuot
             .NotEmpty()
             .MaximumLength(32)
             .Matches(CodePattern);
+        RuleFor(request => request.Pax).InclusiveBetween(1, 50);
         RuleFor(request => request.AddOnCodes)
             .Cascade(CascadeMode.Stop)
             .NotNull()
@@ -32,6 +36,26 @@ public sealed class BookingQuoteRequestValidator : AbstractValidator<BookingQuot
             .NotEmpty()
             .MaximumLength(64)
             .Matches(CodePattern);
+        RuleFor(request => request).Custom((request, context) =>
+        {
+            AddPickupWindowFailure(pickupWindow.Evaluate(request.TravelDate, request.PickupTime), context);
+        });
+    }
+
+    internal static void AddPickupWindowFailure<T>(
+        PickupWindowResult result,
+        ValidationContext<T> context)
+    {
+        if (result == PickupWindowResult.TooSoon)
+        {
+            context.AddFailure(nameof(BookingQuoteRequest.PickupTime),
+                "Pickup must satisfy the minimum booking lead time.");
+        }
+        else if (result == PickupWindowResult.TooFar)
+        {
+            context.AddFailure(nameof(BookingQuoteRequest.TravelDate),
+                "Pickup is beyond the maximum booking horizon.");
+        }
     }
 }
 

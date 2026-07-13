@@ -11,6 +11,12 @@ public class BookingOptions
     /// </summary>
     public decimal CommissionDefaultPct { get; set; } = 20m;
 
+    /// <summary>Shortest permitted interval between submission and pickup.</summary>
+    public int MinLeadTimeHours { get; set; } = 24;
+
+    /// <summary>Furthest permitted pickup instant from submission.</summary>
+    public int MaxBookingHorizonDays { get; set; } = 180;
+
     public int DispatchReminderMinutes { get; set; } = 20;
 
     public int ConfirmationEscalationMinutes { get; set; } = 40;
