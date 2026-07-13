@@ -81,8 +81,8 @@ try
 
     builder.Services.AddProblemDetails();
 
-    // Admin mutations of catalog and driver data are recorded by an interceptor
-    // on every save; the actor comes from the authenticated request.
+    // Audited catalog and driver mutations are recorded by an interceptor on
+    // every save; the actor comes from the authenticated request when present.
     builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
     builder.Services.AddScoped<AuditSaveChangesInterceptor>();
 
@@ -158,6 +158,7 @@ try
     app.MapAdminDriverEndpoints();
     app.MapCatalogImportEndpoints();
     app.MapBookingEndpoints();
+    app.MapDriverConsoleEndpoints();
     app.MapPaymentsEndpoints();
     app.MapNotificationsEndpoints();
     app.MapContentEndpoints();

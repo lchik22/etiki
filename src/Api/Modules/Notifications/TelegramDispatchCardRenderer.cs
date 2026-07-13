@@ -46,6 +46,8 @@ public static class TelegramDispatchCardRenderer
             DispatchOfferStatus.Confirmed => "✅ დადასტურებულია",
             DispatchOfferStatus.Declined when offer.DeclineReason == OfferDeclineReasons.DateConflict =>
                 "⚠️ ამ თარიღზე უკვე გაქვთ მგზავრობა",
+            DispatchOfferStatus.Declined when offer.DeclineReason == OfferDeclineReasons.AvailabilityConflict =>
+                "⚠️ ეს თარიღი თქვენს კალენდარში დაბლოკილია",
             DispatchOfferStatus.Declined => "❌ უარი დაფიქსირდა",
             DispatchOfferStatus.Superseded => "⛔ შეკვეთა უკვე აღებულია",
             DispatchOfferStatus.Expired => "⌛ მოთხოვნა დასრულებულია",

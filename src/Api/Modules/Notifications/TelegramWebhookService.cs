@@ -113,6 +113,7 @@ public sealed class TelegramWebhookService(
         OfferActionResult.Confirmed => "✅ შეკვეთა დადასტურებულია.",
         OfferActionResult.Declined => "❌ უარი დაფიქსირდა.",
         OfferActionResult.DateConflict => "⚠️ ამ თარიღზე უკვე გაქვთ მგზავრობა.",
+        OfferActionResult.DateUnavailable => "⚠️ ეს თარიღი თქვენს კალენდარში დაბლოკილია.",
         OfferActionResult.AlreadyTaken => "⛔ შეკვეთა უკვე აღებულია.",
         OfferActionResult.AlreadyClosed => "⌛ შეკვეთა უკვე დახურულია.",
         OfferActionResult.AlreadyResponded => "ℹ️ პასუხი უკვე დაფიქსირებულია.",

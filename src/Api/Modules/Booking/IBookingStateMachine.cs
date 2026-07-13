@@ -27,6 +27,9 @@ public enum OfferActionResult
 
     /// <summary>A duplicate of a response this driver already gave.</summary>
     AlreadyResponded = 6,
+
+    /// <summary>The driver blocked the travel date after receiving the offer.</summary>
+    DateUnavailable = 7,
 }
 
 public enum BookingCancelOutcome
@@ -61,6 +64,9 @@ public enum ReassignOutcome
 
     /// <summary>The incoming driver already has a confirmed booking on that date.</summary>
     DateConflict = 6,
+
+    /// <summary>The incoming driver has blocked that date.</summary>
+    DateUnavailable = 7,
 }
 
 /// <summary>
@@ -85,8 +91,8 @@ public interface IBookingStateMachine
     /// A driver accepts an offer. First confirmation wins: the booking is
     /// confirmed with commission snapshotted, other open offers on it are
     /// superseded, and the driver's open offers on other same-date bookings
-    /// are withdrawn with an ops alert. A same-date uniqueness violation
-    /// becomes a date-conflict decline instead of an error.
+    /// are withdrawn with an ops alert. A same-date booking or availability
+    /// conflict becomes a declined offer instead of an error.
     /// </summary>
     Task<OfferActionResult> ConfirmOfferAsync(long offerId, CancellationToken ct = default);
 

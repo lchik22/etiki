@@ -8,7 +8,7 @@ public enum DispatchOfferStatus
     /// <summary>This driver won the booking.</summary>
     Confirmed = 2,
 
-    /// <summary>The driver declined, or the confirmation attempt hit a same-date conflict.</summary>
+    /// <summary>The driver declined, or the confirmation attempt hit a schedule conflict.</summary>
     Declined = 3,
 
     /// <summary>Another driver took the booking, or this driver became unavailable by winning elsewhere.</summary>
@@ -25,6 +25,9 @@ public static class OfferDeclineReasons
 {
     /// <summary>The driver already holds a confirmed booking on the same travel date.</summary>
     public const string DateConflict = "date_conflict";
+
+    /// <summary>The driver blocked the travel date after the offer was created.</summary>
+    public const string AvailabilityConflict = "availability_conflict";
 }
 
 public static class OfferNotes

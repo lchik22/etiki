@@ -16,4 +16,12 @@ public static class PostgresErrors
 
     public static bool IsForeignKeyViolation(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
+
+    public static bool IsCheckViolation(this DbUpdateException exception, string constraintName) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.CheckViolation,
+            ConstraintName: var actualConstraint,
+        }
+        && actualConstraint == constraintName;
 }

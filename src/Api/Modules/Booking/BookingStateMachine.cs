@@ -115,9 +115,9 @@ public sealed class BookingStateMachine(
         ApplyTransition(booking, BookingStatus.Confirmed, BookingActor.ForDriver(offer.DriverId), note: null);
 
         // The booking row alone is saved first: this is where the one-confirmed-
-        // booking-per-driver-per-date index accepts or rejects the confirmation,
-        // and holding no other row locks while waiting on it keeps concurrent
-        // confirmations deadlock-free.
+        // booking-per-driver-per-date index and availability trigger accept or
+        // reject the confirmation. No offer rows are locked while the database
+        // resolves that schedule decision.
         try
         {
             await db.SaveChangesAsync(ct);
@@ -127,6 +127,12 @@ public sealed class BookingStateMachine(
             await transaction.RollbackAsync(ct);
             db.ChangeTracker.Clear();
             return await RecordDateConflictAsync(offerId, ct);
+        }
+        catch (DbUpdateException ex) when (IsAvailabilityConflict(ex))
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return await RecordAvailabilityConflictAsync(offerId, ct);
         }
 
         var now = DateTime.UtcNow;
@@ -162,6 +168,26 @@ public sealed class BookingStateMachine(
     /// would after any other decline.
     /// </summary>
     private async Task<OfferActionResult> RecordDateConflictAsync(long offerId, CancellationToken ct)
+        => await RecordConfirmationConflictAsync(
+            offerId,
+            OfferDeclineReasons.DateConflict,
+            OfferActionResult.DateConflict,
+            ct);
+
+    private async Task<OfferActionResult> RecordAvailabilityConflictAsync(
+        long offerId,
+        CancellationToken ct)
+        => await RecordConfirmationConflictAsync(
+            offerId,
+            OfferDeclineReasons.AvailabilityConflict,
+            OfferActionResult.DateUnavailable,
+            ct);
+
+    private async Task<OfferActionResult> RecordConfirmationConflictAsync(
+        long offerId,
+        string declineReason,
+        OfferActionResult result,
+        CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -177,7 +203,7 @@ public sealed class BookingStateMachine(
         }
 
         offer.Status = DispatchOfferStatus.Declined;
-        offer.DeclineReason = OfferDeclineReasons.DateConflict;
+        offer.DeclineReason = declineReason;
         offer.RespondedAtUtc = DateTime.UtcNow;
         QueueOfferCardUpdate(offer.Id);
         await CloseBookingAfterDeclineAsync(booking, offer, ct);
@@ -185,7 +211,7 @@ public sealed class BookingStateMachine(
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         outboxNudge.Nudge();
-        return OfferActionResult.DateConflict;
+        return result;
     }
 
     public async Task<OfferActionResult> DeclineOfferAsync(
@@ -455,6 +481,12 @@ public sealed class BookingStateMachine(
             db.ChangeTracker.Clear();
             return ReassignOutcome.DateConflict;
         }
+        catch (DbUpdateException ex) when (IsAvailabilityConflict(ex))
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return ReassignOutcome.DateUnavailable;
+        }
 
         var now = DateTime.UtcNow;
         var outgoingOffer = await db.BookingDispatchOffers.SingleOrDefaultAsync(
@@ -671,6 +703,9 @@ public sealed class BookingStateMachine(
             SqlState: PostgresErrorCodes.UniqueViolation,
             ConstraintName: BookingDatabase.OneConfirmedPerDriverDateIndex,
         };
+
+    private static bool IsAvailabilityConflict(DbUpdateException exception) =>
+        exception.IsCheckViolation(DriverConsoleDatabase.AvailabilityConflictConstraint);
 
     private static bool IsDeadlock(Exception exception) =>
         exception is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected }
