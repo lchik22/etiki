@@ -32,15 +32,17 @@ try
     var runningImport = ImportCommand.Matches(args);
     var builder = WebApplication.CreateBuilder(runningImport ? [] : args);
 
-    // preserveStaticLogger keeps the bootstrap logger intact so multiple hosts
-    // can start in one process (integration tests boot the app repeatedly).
+    // Serilog owns console output. Other providers registered by integrations
+    // still receive the same events, including handled background exceptions.
+    builder.Logging.ClearProviders();
     builder.Services.AddSerilog(
         (services, loggerConfiguration) => loggerConfiguration
             .ReadFrom.Configuration(builder.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
             .WriteTo.Console(),
-        preserveStaticLogger: true);
+        preserveStaticLogger: true,
+        writeToProviders: true);
 
     // Error monitoring is enabled only when a DSN is configured, so local
     // development works without an account. CI/CD sets SENTRY_RELEASE to the
