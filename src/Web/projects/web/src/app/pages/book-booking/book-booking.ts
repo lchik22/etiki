@@ -1,0 +1,172 @@
+import { afterNextRender, Component, inject, signal, viewChild } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+
+import {
+  BookingApi,
+  BookingQuote,
+  BookingRequest,
+  BookingSubmitResult,
+  PublicDriver,
+  PublicRouteDetail,
+  PublicRouteSummary,
+} from '../../booking/booking-api';
+import { BookingTurnstile } from '../../booking/turnstile/booking-turnstile';
+import { SeoService } from '../../seo.service';
+
+@Component({
+  selector: 'app-book-booking',
+  imports: [BookingTurnstile, ReactiveFormsModule, RouterLink, TranslocoPipe],
+  templateUrl: './book-booking.html',
+})
+export class BookBookingPage {
+  private readonly api = inject(BookingApi);
+  private readonly transloco = inject(TranslocoService);
+  private readonly turnstile = viewChild(BookingTurnstile);
+
+  protected readonly routes = signal<PublicRouteSummary[]>([]);
+  protected readonly route = signal<PublicRouteDetail | null>(null);
+  protected readonly drivers = signal<PublicDriver[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly working = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly quote = signal<BookingQuote | null>(null);
+  protected readonly submitted = signal<BookingSubmitResult | null>(null);
+  protected turnstileToken = '';
+
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    routeSlug: ['', Validators.required],
+    travelDate: ['', Validators.required],
+    pickupTime: ['', Validators.required],
+    pickupText: ['', Validators.required],
+    dropoffText: [''],
+    vehicleClassCode: ['', Validators.required],
+    pax: [1, [Validators.required, Validators.min(1)]],
+    flightNumber: [''],
+    notes: [''],
+    contactName: ['', Validators.required],
+    contactEmail: ['', [Validators.required, Validators.email]],
+    contactPhone: ['', Validators.required],
+    dispatchMode: ['broadcast' as 'direct' | 'broadcast'],
+    directDriverId: [''],
+  });
+
+  constructor() {
+    inject(SeoService).apply({
+      titleKey: 'booking.metaTitle',
+      descriptionKey: 'booking.metaDescription',
+      path: 'book',
+    });
+    afterNextRender(() => void this.loadOptions());
+    this.form.valueChanges.subscribe(() => this.quote.set(null));
+  }
+
+  protected formatGel(tetri: number): string {
+    return (tetri / 100).toFixed(2);
+  }
+
+  protected matchingDrivers(): PublicDriver[] {
+    const vehicleClass = this.form.controls.vehicleClassCode.value;
+    return this.drivers().filter((driver) =>
+      driver.vehicles.some((vehicle) => vehicle.vehicleClassCode === vehicleClass),
+    );
+  }
+
+  protected async routeChanged(): Promise<void> {
+    const slug = this.form.controls.routeSlug.value;
+    this.form.controls.vehicleClassCode.setValue('');
+    this.route.set(null);
+    if (!slug) return;
+    try {
+      this.route.set(await this.api.route(slug));
+    } catch {
+      this.error.set(this.transloco.translate('booking.loadError'));
+    }
+  }
+
+  protected async calculateQuote(): Promise<void> {
+    if (this.form.invalid || this.working()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const request = this.buildRequest('');
+    if (!request) return;
+    this.working.set(true);
+    this.error.set(null);
+    try {
+      this.quote.set(await this.api.quote(request));
+    } catch {
+      this.error.set(this.transloco.translate('booking.quoteError'));
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  protected async submit(): Promise<void> {
+    if (!this.quote() || !this.turnstileToken || this.working()) return;
+    const request = this.buildRequest(this.turnstileToken);
+    if (!request) return;
+    this.working.set(true);
+    this.error.set(null);
+    try {
+      this.submitted.set(await this.api.submit(request));
+    } catch {
+      this.error.set(this.transloco.translate('booking.submitError'));
+      this.turnstileToken = '';
+      this.turnstile()?.reset();
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  protected turnstileUnavailable(): void {
+    this.turnstileToken = '';
+    this.error.set(this.transloco.translate('booking.verificationUnavailable'));
+  }
+
+  private buildRequest(turnstileToken: string): BookingRequest | null {
+    const value = this.form.getRawValue();
+    const directDriverId = value.dispatchMode === 'direct' ? Number(value.directDriverId) : null;
+    if (
+      value.dispatchMode === 'direct' &&
+      (!Number.isInteger(directDriverId) || directDriverId! <= 0)
+    ) {
+      this.error.set(this.transloco.translate('booking.driverRequired'));
+      return null;
+    }
+
+    return {
+      routeSlug: value.routeSlug,
+      travelDate: value.travelDate,
+      pickupTime: value.pickupTime.length === 5 ? `${value.pickupTime}:00` : value.pickupTime,
+      pickupText: value.pickupText.trim(),
+      dropoffText: value.dropoffText.trim() || null,
+      vehicleClassCode: value.vehicleClassCode,
+      pax: value.pax,
+      addOnCodes: [],
+      flightNumber: value.flightNumber.trim() || null,
+      notes: value.notes.trim() || null,
+      contactName: value.contactName.trim(),
+      contactEmail: value.contactEmail.trim(),
+      contactPhone: value.contactPhone.trim(),
+      locale: 'en',
+      dispatchMode: value.dispatchMode,
+      directDriverId,
+      turnstileToken,
+    };
+  }
+
+  private async loadOptions(): Promise<void> {
+    try {
+      const [routes, drivers] = await Promise.all([this.api.routes(), this.api.drivers()]);
+      this.routes.set(routes);
+      this.drivers.set(drivers);
+    } catch {
+      this.error.set(this.transloco.translate('booking.loadError'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+}

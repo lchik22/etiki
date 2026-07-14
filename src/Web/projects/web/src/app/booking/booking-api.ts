@@ -1,0 +1,96 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+export interface PublicRouteSummary {
+  slug: string;
+  titleEn: string;
+}
+
+export interface PublicRoutePrice {
+  vehicleClassCode: string;
+  vehicleClassNameEn: string;
+  minPax: number;
+  maxPax: number;
+  priceTetri: number;
+}
+
+export interface PublicRouteDetail {
+  slug: string;
+  titleEn: string;
+  prices: PublicRoutePrice[];
+}
+
+export interface PublicDriver {
+  id: number;
+  displayName: string;
+  vehicles: { vehicleClassCode: string }[];
+}
+
+export interface BookingQuote {
+  routeTitleEn: string;
+  vehicleClassNameEn: string;
+  routePriceTetri: number;
+  totalTetri: number;
+}
+
+export interface BookingSubmitResult {
+  publicCode: string;
+  status: 'pending_confirmation';
+  totalTetri: number;
+  offerCount: number;
+}
+
+export interface BookingRequest {
+  routeSlug: string;
+  travelDate: string;
+  pickupTime: string;
+  pickupText: string;
+  dropoffText: string | null;
+  vehicleClassCode: string;
+  pax: number;
+  addOnCodes: string[];
+  flightNumber: string | null;
+  notes: string | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  locale: 'en';
+  dispatchMode: 'direct' | 'broadcast';
+  directDriverId: number | null;
+  turnstileToken: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class BookingApi {
+  private readonly http = inject(HttpClient);
+
+  routes(): Promise<PublicRouteSummary[]> {
+    return firstValueFrom(this.http.get<PublicRouteSummary[]>('/api/v1/routes'));
+  }
+
+  route(slug: string): Promise<PublicRouteDetail> {
+    return firstValueFrom(this.http.get<PublicRouteDetail>(`/api/v1/routes/${slug}`));
+  }
+
+  drivers(): Promise<PublicDriver[]> {
+    return firstValueFrom(this.http.get<PublicDriver[]>('/api/v1/drivers'));
+  }
+
+  quote(request: BookingRequest): Promise<BookingQuote> {
+    return firstValueFrom(
+      this.http.post<BookingQuote>('/api/v1/bookings/quote', {
+        routeSlug: request.routeSlug,
+        travelDate: request.travelDate,
+        pickupTime: request.pickupTime,
+        vehicleClassCode: request.vehicleClassCode,
+        pax: request.pax,
+        addOnCodes: request.addOnCodes,
+      }),
+    );
+  }
+
+  submit(request: BookingRequest): Promise<BookingSubmitResult> {
+    return firstValueFrom(this.http.post<BookingSubmitResult>('/api/v1/bookings', request));
+  }
+}
