@@ -104,6 +104,14 @@ public sealed class BookingStateMachine(
         var booking = await LockBookingAsync(offer.BookingId, ct)
             ?? throw new InvalidOperationException($"Offer {offerId} references a missing booking.");
 
+        if (await ConvertCrossDateSupersededOfferToConflictAsync(offer, booking, ct))
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            outboxNudge.Nudge();
+            return OfferActionResult.DateConflict;
+        }
+
         if (offer.Status != DispatchOfferStatus.Pending || booking.Status != BookingStatus.PendingConfirmation)
         {
             return MapUnactionable(offer, booking);
@@ -195,6 +203,14 @@ public sealed class BookingStateMachine(
         var booking = await LockBookingAsync(offer.BookingId, ct)
             ?? throw new InvalidOperationException($"Offer {offerId} references a missing booking.");
 
+        if (await ConvertCrossDateSupersededOfferToConflictAsync(offer, booking, ct))
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            outboxNudge.Nudge();
+            return OfferActionResult.DateConflict;
+        }
+
         // The winning confirmation may have withdrawn this offer while the
         // conflict was being detected; whatever it left behind is the answer.
         if (offer.Status != DispatchOfferStatus.Pending || booking.Status != BookingStatus.PendingConfirmation)
@@ -212,6 +228,37 @@ public sealed class BookingStateMachine(
         await transaction.CommitAsync(ct);
         outboxNudge.Nudge();
         return result;
+    }
+
+    /// <summary>
+    /// A same-date win withdraws this driver's other open cards immediately.
+    /// If the driver was already confirming one of those cards, fold that
+    /// response into the date-conflict semantics instead of reporting that a
+    /// different driver took the unrelated booking.
+    /// </summary>
+    private async Task<bool> ConvertCrossDateSupersededOfferToConflictAsync(
+        BookingDispatchOffer offer,
+        BookingEntity booking,
+        CancellationToken ct)
+    {
+        if (offer.Status != DispatchOfferStatus.Superseded
+            || booking.Status != BookingStatus.PendingConfirmation
+            || !await db.Bookings.AnyAsync(other =>
+                other.Id != booking.Id
+                && other.DriverId == offer.DriverId
+                && other.TravelDate == booking.TravelDate
+                && other.Status == BookingStatus.Confirmed,
+                ct))
+        {
+            return false;
+        }
+
+        offer.Status = DispatchOfferStatus.Declined;
+        offer.DeclineReason = OfferDeclineReasons.DateConflict;
+        offer.RespondedAtUtc = DateTime.UtcNow;
+        QueueOfferCardUpdate(offer.Id);
+        await CloseBookingAfterDeclineAsync(booking, offer, ct);
+        return true;
     }
 
     public async Task<OfferActionResult> DeclineOfferAsync(
@@ -241,7 +288,11 @@ public sealed class BookingStateMachine(
     }
 
     public async Task<TravelerCancellationResult> CancelByTravelerAsync(
-        long bookingId, BookingActor actor, string? note = null, CancellationToken ct = default)
+        long bookingId,
+        BookingActor actor,
+        string? note = null,
+        int? refundOverrideTetri = null,
+        CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -258,7 +309,7 @@ public sealed class BookingStateMachine(
                 .Where(row => row.BookingId == booking.Id
                     && row.ToStatus == BookingStatus.CancelledByTraveler)
                 .OrderByDescending(row => row.Id)
-                .Select(row => new { row.FromStatus, row.AtUtc })
+                .Select(row => new { row.FromStatus, row.RefundTetri, row.AtUtc })
                 .FirstOrDefaultAsync(ct)
                 ?? throw new InvalidOperationException(
                     $"Cancelled booking {booking.Id} has no cancellation transition.");
@@ -268,7 +319,7 @@ public sealed class BookingStateMachine(
                     $"Cancelled booking {booking.Id} has no source status.");
             }
 
-            var originalRefundTetri = refundCalculator.Calculate(
+            var originalRefundTetri = transition.RefundTetri ?? refundCalculator.Calculate(
                 booking.TotalTetri,
                 fromStatus,
                 booking.PickupAtUtc,
@@ -284,6 +335,16 @@ public sealed class BookingStateMachine(
             return new TravelerCancellationResult(BookingCancelOutcome.NotAllowed);
         }
 
+        if (refundOverrideTetri is not null
+            && (actor.Type != BookingActorType.Admin
+                || refundOverrideTetri < 0
+                || refundOverrideTetri > booking.TotalTetri))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(refundOverrideTetri),
+                "Only an admin may override a refund, within the booking total.");
+        }
+
         var statusBeforeCancellation = booking.Status;
         // PostgreSQL timestamps have microsecond precision. Normalize before
         // both calculation and persistence so a replay at an exact policy
@@ -292,7 +353,7 @@ public sealed class BookingStateMachine(
         var cancelledAtUtc = new DateTime(
             currentUtc.Ticks - currentUtc.Ticks % TimeSpan.TicksPerMicrosecond,
             DateTimeKind.Utc);
-        var refundTetri = refundCalculator.Calculate(
+        var refundTetri = refundOverrideTetri ?? refundCalculator.Calculate(
             booking.TotalTetri,
             statusBeforeCancellation,
             booking.PickupAtUtc,
@@ -304,7 +365,8 @@ public sealed class BookingStateMachine(
             BookingStatus.CancelledByTraveler,
             actor,
             note,
-            cancelledAtUtc);
+            cancelledAtUtc,
+            refundTetri);
         if (wasAwaitingConfirmation)
         {
             await CloseOpenOffersAsync(booking.Id, ct);
@@ -343,7 +405,12 @@ public sealed class BookingStateMachine(
             return BookingCancelOutcome.NotAllowed;
         }
 
-        ApplyTransition(booking, BookingStatus.CancelledByDriver, actor, note);
+        ApplyTransition(
+            booking,
+            BookingStatus.CancelledByDriver,
+            actor,
+            note,
+            refundTetri: booking.TotalTetri);
 
         db.OutboxMessages.Add(OutboxMessage.Create(
             OutboxMessageTypes.EmailBookingCancelledByDriver, new { bookingId = booking.Id }));
@@ -544,7 +611,8 @@ public sealed class BookingStateMachine(
         BookingStatus to,
         BookingActor actor,
         string? note,
-        DateTime? atUtc = null)
+        DateTime? atUtc = null,
+        int? refundTetri = null)
     {
         if (!BookingTransitionMatrix.IsLegal(booking.Status, to))
         {
@@ -560,6 +628,7 @@ public sealed class BookingStateMachine(
             ActorType = actor.Type,
             ActorId = actor.Id,
             Note = note,
+            RefundTetri = refundTetri,
             AtUtc = now,
         });
         booking.Status = to;

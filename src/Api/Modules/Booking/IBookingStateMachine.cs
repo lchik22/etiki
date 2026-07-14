@@ -105,13 +105,15 @@ public interface IBookingStateMachine
     /// <summary>
     /// Traveler-initiated cancellation (possibly executed by admin on their
     /// behalf). The refund amount is calculated under the booking lock from
-    /// the exact transition instant; an idempotent replay returns that same
-    /// amount from transition history.
+    /// the exact transition instant, unless an admin supplies an override, and
+    /// persisted on the transition so an idempotent replay returns the same
+    /// authoritative amount.
     /// </summary>
     Task<TravelerCancellationResult> CancelByTravelerAsync(
         long bookingId,
         BookingActor actor,
         string? note = null,
+        int? refundOverrideTetri = null,
         CancellationToken ct = default);
 
     /// <summary>Driver-caused cancellation of a confirmed booking, executed by admin on the driver's behalf.</summary>

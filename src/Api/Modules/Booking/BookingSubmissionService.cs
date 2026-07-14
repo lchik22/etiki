@@ -25,6 +25,11 @@ public interface IBookingSubmissionService
         BookingSubmitRequest request,
         string? remoteIp,
         CancellationToken cancellationToken = default);
+
+    Task<BookingSubmissionResult> SubmitManualAsync(
+        AdminManualBookingRequest request,
+        BookingActor actor,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class BookingSubmissionService(
@@ -77,7 +82,6 @@ public sealed class BookingSubmissionService(
                     : BookingSubmissionOutcome.VerificationUnavailable);
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var booking = new Api.Domain.Booking
         {
             RouteProductId = quote.RouteProductId,
@@ -99,17 +103,94 @@ public sealed class BookingSubmissionService(
             DispatchMode = dispatchMode,
             PriceSnapshotJson = quote.PriceSnapshotJson,
             TotalTetri = quote.TotalTetri,
-            AddOns = quote.AddOns.Select(addOn => new BookingAddOn
-            {
-                AddOnId = addOn.AddOnId,
-                PriceTetri = addOn.Price.PriceTetri,
-            }).ToList(),
+            AddOns = BuildAddOns(quote),
         };
 
-        await stateMachine.CreateAsync(booking, BookingActor.Traveler, ct: cancellationToken);
+        return await CreateAndDispatchAsync(
+            booking,
+            request.DirectDriverId,
+            BookingActor.Traveler,
+            cancellationToken);
+    }
+
+    public async Task<BookingSubmissionResult> SubmitManualAsync(
+        AdminManualBookingRequest request,
+        BookingActor actor,
+        CancellationToken cancellationToken = default)
+    {
+        if (actor.Type != BookingActorType.Admin || actor.Id is null)
+        {
+            throw new InvalidOperationException("Manual bookings require an authenticated admin actor.");
+        }
+
+        var quoteResult = await quoteService.QuoteAsync(
+            request.RouteSlug,
+            request.VehicleClassCode,
+            request.Pax,
+            request.AddOnCodes,
+            cancellationToken);
+        if (quoteResult.Quote is not { } quote)
+        {
+            return new BookingSubmissionResult(
+                BookingSubmissionOutcome.QuoteUnavailable,
+                QuoteResult: quoteResult);
+        }
+
+        var dispatchMode = BookingRequestValues.ParseDispatchMode(request.DispatchMode);
+        var hasAvailability = await dispatchService.HasEligibleDriverAsync(
+            quote.VehicleClassId,
+            request.TravelDate,
+            dispatchMode,
+            request.DirectDriverId,
+            cancellationToken);
+        if (!hasAvailability)
+        {
+            return new BookingSubmissionResult(BookingSubmissionOutcome.NoEligibleDrivers);
+        }
+
+        var booking = new Api.Domain.Booking
+        {
+            RouteProductId = quote.RouteProductId,
+            TravelDate = request.TravelDate,
+            PickupTime = request.PickupTime,
+            PickupText = request.PickupText,
+            DropoffText = request.DropoffText,
+            VehicleClassId = quote.VehicleClassId,
+            Pax = request.Pax,
+            FlightNumber = request.FlightNumber,
+            Notes = request.Notes,
+            AdminNotes = request.AdminNotes,
+            ContactName = request.ContactName,
+            ContactEmail = request.ContactEmail,
+            ContactPhone = request.ContactPhone,
+            Locale = "en",
+            Status = BookingStatus.PendingConfirmation,
+            Source = BookingSource.Manual,
+            PaymentMethod = PaymentMethod.Offline,
+            DispatchMode = dispatchMode,
+            PriceSnapshotJson = quote.PriceSnapshotJson,
+            TotalTetri = quote.TotalTetri,
+            AddOns = BuildAddOns(quote),
+        };
+
+        return await CreateAndDispatchAsync(
+            booking,
+            request.DirectDriverId,
+            actor,
+            cancellationToken);
+    }
+
+    private async Task<BookingSubmissionResult> CreateAndDispatchAsync(
+        Api.Domain.Booking booking,
+        long? directDriverId,
+        BookingActor actor,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await stateMachine.CreateAsync(booking, actor, ct: cancellationToken);
         var dispatch = await dispatchService.DispatchAsync(
             booking.Id,
-            request.DirectDriverId,
+            directDriverId,
             cancellationToken);
         if (dispatch.Outcome == BookingDispatchOutcome.NoEligibleDrivers)
         {
@@ -130,4 +211,12 @@ public sealed class BookingSubmissionService(
             booking,
             dispatch.OfferCount);
     }
+
+    private static List<BookingAddOn> BuildAddOns(BookingQuote quote) => quote.AddOns
+        .Select(addOn => new BookingAddOn
+        {
+            AddOnId = addOn.AddOnId,
+            PriceTetri = addOn.Price.PriceTetri,
+        })
+        .ToList();
 }

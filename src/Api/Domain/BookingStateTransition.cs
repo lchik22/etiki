@@ -71,5 +71,12 @@ public class BookingStateTransition
 
     public string? Note { get; set; }
 
+    /// <summary>
+    /// Authoritative refund amount for cancellation transitions. Standard
+    /// matrix amounts and admin overrides are stored here so retries and later
+    /// payment execution never depend on a new calculation.
+    /// </summary>
+    public int? RefundTetri { get; set; }
+
     public DateTime AtUtc { get; set; } = DateTime.UtcNow;
 }

@@ -375,15 +375,20 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
             Task.Run(() => WithMachineAsync(m => m.ConfirmOfferAsync(offerA))),
             Task.Run(() => WithMachineAsync(m => m.ConfirmOfferAsync(offerB))));
 
-        // The uniqueness index guarantees a single winner; the loser is
-        // answered either from the conflict or from the winner's withdrawal of
-        // its offer, whichever committed first.
+        // The uniqueness index guarantees a single winner; if the winner's
+        // transaction withdraws the other card first, the losing confirmation
+        // still folds that withdrawal into the same date-conflict semantics.
         results.Should().ContainSingle(r => r == OfferActionResult.Confirmed);
-        results.Where(r => r != OfferActionResult.Confirmed).Should().OnlyContain(
-            r => r == OfferActionResult.DateConflict || r == OfferActionResult.AlreadyTaken);
+        results.Should().ContainSingle(r => r == OfferActionResult.DateConflict);
 
         var bookings = new[] { await GetBookingAsync(bookingA), await GetBookingAsync(bookingB) };
         bookings.Should().ContainSingle(b => b.Status == BookingStatus.Confirmed);
+        bookings.Should().ContainSingle(b => b.Status == BookingStatus.Declined);
+        var offers = new[] { await GetOfferAsync(offerA), await GetOfferAsync(offerB) };
+        offers.Should().ContainSingle(offer => offer.Status == DispatchOfferStatus.Confirmed);
+        offers.Should().ContainSingle(offer =>
+            offer.Status == DispatchOfferStatus.Declined
+            && offer.DeclineReason == OfferDeclineReasons.DateConflict);
         var confirmedCount = await WithDbAsync(db => db.Bookings.CountAsync(
             b => b.DriverId == driverId && b.TravelDate == TravelDate && b.Status == BookingStatus.Confirmed));
         confirmedCount.Should().Be(1, "one confirmed booking per driver per date is database-enforced");
@@ -542,6 +547,7 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
         var cancellationTransition = (await GetTransitionsAsync(bookingId)).Last();
         cancellationTransition.FromStatus.Should().Be(BookingStatus.Confirmed);
         cancellationTransition.ToStatus.Should().Be(BookingStatus.CancelledByTraveler);
+        cancellationTransition.RefundTetri.Should().Be(outcome.RefundTetri);
         cancelledBooking.StatusChangedAtUtc.Should().Be(cancellationTransition.AtUtc);
         using (var scope = factory.Services.CreateScope())
         {
@@ -572,7 +578,7 @@ public class BookingStateMachineTests(PostgresApiFactory factory)
 
         outcome.Outcome.Should().Be(BookingCancelOutcome.AlreadyCancelled);
         outcome.RefundTetri.Should().Be(first.RefundTetri,
-            "a replay uses the original transition instant rather than the later request time");
+            "a replay uses the authoritative amount persisted on the original transition");
         (await GetTransitionsAsync(bookingId)).Should().HaveCount(2);
     }
 
