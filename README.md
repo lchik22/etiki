@@ -129,6 +129,55 @@ The console signs in against the API: its dev server proxies `/api` to
 it and sign in with the seeded admin account. In deployment the API is served
 same-origin under `/api`, so no proxy or CORS is involved there.
 
+## Booking and driver-loop dry run
+
+Before testing, import a published route with a real price, activate at least
+two drivers with matching vehicles and profile photos, link their console
+accounts to Telegram, and configure the Telegram webhook, operations chat, and
+Brevo sender. Use test contact details only.
+
+1. Open `/en/book` on the public site, choose a pickup at least 24 hours away,
+   request a fixed-price quote, complete Turnstile, and submit. Record the
+   `GT-…` reference and confirm the booking-received email arrives.
+2. Confirm that each eligible driver's Telegram card shows the route, date,
+   pickup, passengers, vehicle class, and actions. Tap **Confirm** on one card;
+   a second driver's late action must say the request is already taken.
+3. Open **Bookings** in the admin console. The detail page must show the
+   creation and confirmation transitions with actors, one confirmed offer, and
+   every losing offer as superseded. Confirm that the traveler received the
+   driver name, vehicle, plate, and phone, and that the trip appears in the
+   winning driver's console.
+4. With the incoming driver's consent obtained by phone, use **Force reassign**.
+   Verify the self-transition, outgoing superseded offer, incoming confirmed
+   offer, and updated-driver email.
+5. Create a manual booking from **Bookings → Create manual booking**. It must be
+   marked manual/offline, show money collected by the driver, and reach the
+   chosen driver through the same Telegram flow.
+
+To prove expiry safely on staging, temporarily set the three VM values below,
+recreate only the API container, submit a booking without answering it, and
+verify the operations escalation followed by `Expired` status and expired open
+offers. Restore `20/40/60` immediately after the check.
+
+```dotenv
+BOOKING_DISPATCH_REMINDER_MINUTES=1
+BOOKING_CONFIRMATION_ESCALATION_MINUTES=2
+BOOKING_CONFIRMATION_EXPIRY_MINUTES=3
+```
+
+To prove outbox recovery, temporarily replace `TELEGRAM_BOT_TOKEN` on staging
+with an invalid value and recreate only the API container. Submit a test
+booking, wait until the booking detail shows a send failure, restore the real
+token, and recreate the API container again. The existing outbox row must
+deliver the card automatically; verify only one Telegram card has a persisted
+message id. Never print the real token or leave the invalid value in place.
+
+For both configuration checks, recreate the API with:
+
+```bash
+docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml up -d api
+```
+
 To exercise the real SSR server (server-rendered HTML, /sitemap.xml proxied from the API):
 
 ```bash

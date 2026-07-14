@@ -67,6 +67,9 @@ services:
       Booking__CancellationFullRefundHours: ${Booking__CancellationFullRefundHours:-48}
       Booking__CancellationPartialRefundHours: ${Booking__CancellationPartialRefundHours:-24}
       Booking__CancellationPartialRefundPct: ${Booking__CancellationPartialRefundPct:-50}
+      Booking__DispatchReminderMinutes: ${BOOKING_DISPATCH_REMINDER_MINUTES:-20}
+      Booking__ConfirmationEscalationMinutes: ${BOOKING_CONFIRMATION_ESCALATION_MINUTES:-40}
+      Booking__ConfirmationExpiryMinutes: ${BOOKING_CONFIRMATION_EXPIRY_MINUTES:-60}
       # Missing Turnstile configuration fails booking submit closed while the
       # rest of the API remains healthy.
       Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
