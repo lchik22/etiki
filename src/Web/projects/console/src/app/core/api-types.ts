@@ -212,3 +212,136 @@ export interface AuditList {
   pageSize: number;
   items: AuditEntry[];
 }
+
+export type AdminBookingStatus =
+  | 'pending_payment'
+  | 'pending_confirmation'
+  | 'confirmed'
+  | 'declined'
+  | 'expired'
+  | 'abandoned'
+  | 'cancelled_by_traveler'
+  | 'cancelled_by_driver'
+  | 'completed';
+
+export interface AdminBookingSummary {
+  id: number;
+  publicCode: string;
+  status: AdminBookingStatus;
+  source: 'web' | 'manual';
+  routeTitle: string;
+  travelDate: string;
+  pickupTime: string;
+  contactName: string;
+  driverName: string | null;
+  totalTetri: number;
+}
+
+export interface AdminBookingList {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: AdminBookingSummary[];
+}
+
+export interface AdminBookingAddOn {
+  id: number;
+  code: string;
+  name: string;
+  priceTetri: number;
+}
+
+export interface AdminBookingDriver {
+  id: number;
+  displayName: string;
+  phone: string | null;
+  photo: string | null;
+}
+
+export interface AdminBookingTransition {
+  id: number;
+  fromStatus: AdminBookingStatus | null;
+  toStatus: AdminBookingStatus;
+  actorType: 'system' | 'traveler' | 'driver' | 'admin';
+  actorId: number | null;
+  actorName: string | null;
+  note: string | null;
+  refundTetri: number | null;
+  atUtc: string;
+}
+
+export interface AdminBookingOffer {
+  id: number;
+  driverId: number;
+  driverName: string;
+  status: 'pending' | 'confirmed' | 'declined' | 'superseded' | 'expired' | 'send_failed';
+  sentAtUtc: string;
+  remindedAtUtc: string | null;
+  respondedAtUtc: string | null;
+  telegramMessageId: number | null;
+  declineReason: string | null;
+  note: string | null;
+}
+
+export interface AdminBookingDriverOption {
+  id: number;
+  displayName: string;
+}
+
+export interface AdminBookingDetail {
+  id: number;
+  publicCode: string;
+  status: AdminBookingStatus;
+  source: 'web' | 'manual';
+  paymentMethod: 'online' | 'offline';
+  collectedBy: 'platform' | 'driver';
+  dispatchMode: 'direct' | 'broadcast';
+  routeId: number;
+  routeTitle: string;
+  travelDate: string;
+  pickupTime: string;
+  pickupAtUtc: string;
+  pickupText: string;
+  dropoffText: string | null;
+  vehicleClassId: number;
+  vehicleClassCode: string;
+  vehicleClassName: string;
+  pax: number;
+  flightNumber: string | null;
+  notes: string | null;
+  adminNotes: string | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  locale: string;
+  totalTetri: number;
+  commissionPct: number | null;
+  statusChangedAtUtc: string;
+  driver: AdminBookingDriver | null;
+  addOns: AdminBookingAddOn[];
+  transitions: AdminBookingTransition[];
+  offers: AdminBookingOffer[];
+  reassignmentDrivers: AdminBookingDriverOption[];
+  canCancelAsTraveler: boolean;
+  canCancelAsDriver: boolean;
+  refundQuoteTetri: number | null;
+}
+
+export interface CreateManualBooking {
+  routeSlug: string;
+  travelDate: string;
+  pickupTime: string;
+  pickupText: string;
+  dropoffText: string | null;
+  vehicleClassCode: string;
+  pax: number;
+  addOnCodes: string[];
+  flightNumber: string | null;
+  notes: string | null;
+  adminNotes: string | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  dispatchMode: 'direct' | 'broadcast';
+  directDriverId: number | null;
+}

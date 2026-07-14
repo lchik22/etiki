@@ -11,8 +11,7 @@ export const routes: Routes = [
   {
     path: 'driver',
     canActivate: [driverGuard],
-    loadComponent: () =>
-      import('./pages/driver-shell/driver-shell').then((m) => m.DriverShellPage),
+    loadComponent: () => import('./pages/driver-shell/driver-shell').then((m) => m.DriverShellPage),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'trips' },
       {
@@ -56,7 +55,21 @@ export const routes: Routes = [
     canActivate: [adminGuard],
     loadComponent: () => import('./pages/shell/shell').then((m) => m.ShellPage),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'places' },
+      { path: '', pathMatch: 'full', redirectTo: 'bookings' },
+      {
+        path: 'bookings',
+        loadComponent: () => import('./pages/bookings/bookings').then((m) => m.BookingsPage),
+      },
+      {
+        path: 'bookings/new',
+        loadComponent: () =>
+          import('./pages/manual-booking/manual-booking').then((m) => m.ManualBookingPage),
+      },
+      {
+        path: 'bookings/:id',
+        loadComponent: () =>
+          import('./pages/booking-detail/booking-detail').then((m) => m.BookingDetailPage),
+      },
       {
         path: 'places',
         loadComponent: () => import('./pages/places/places').then((m) => m.PlacesPage),

@@ -1,0 +1,180 @@
+<a routerLink="/bookings" class="text-sm text-gray-600 underline"
+  >← {{ 'bookings.back' | transloco }}</a
+>
+<div class="mt-4">
+  <h2 class="text-xl font-bold">{{ 'manualBooking.title' | transloco }}</h2>
+  <p class="mt-1 text-sm text-gray-500">{{ 'manualBooking.description' | transloco }}</p>
+</div>
+
+@if (error(); as message) {
+  <p class="mt-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+}
+
+@if (loading()) {
+  <p class="mt-4 text-gray-500">{{ 'common.loading' | transloco }}</p>
+} @else {
+  <form (submit)="save($event)" [formGroup]="form" class="mt-6 space-y-5">
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="font-semibold">{{ 'manualBooking.trip' | transloco }}</h3>
+      <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'manualBooking.route' | transloco }}
+          <select formControlName="routeSlug" class="rounded border border-gray-300 px-2 py-1.5">
+            <option value="">{{ 'common.choose' | transloco }}</option>
+            @for (route of routes(); track route.id) {
+              <option [value]="route.slug">{{ route.titleEn }}</option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.date' | transloco }}
+          <input
+            type="date"
+            formControlName="travelDate"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.pickupTime' | transloco }}
+          <input
+            type="time"
+            formControlName="pickupTime"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-sm md:col-span-2">
+          {{ 'bookings.pickup' | transloco }}
+          <input formControlName="pickupText" class="rounded border border-gray-300 px-2 py-1.5" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.dropoff' | transloco }}
+          <input formControlName="dropoffText" class="rounded border border-gray-300 px-2 py-1.5" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.vehicleClass' | transloco }}
+          <select
+            formControlName="vehicleClassCode"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          >
+            <option value="">{{ 'common.choose' | transloco }}</option>
+            @for (vehicleClass of vehicleClasses(); track vehicleClass.id) {
+              <option [value]="vehicleClass.code">{{ vehicleClass.nameEn }}</option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.passengers' | transloco }}
+          <input
+            type="number"
+            min="1"
+            formControlName="pax"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.flight' | transloco }}
+          <input
+            formControlName="flightNumber"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-sm md:col-span-2">
+          {{ 'bookings.addOns' | transloco }}
+          <select
+            multiple
+            formControlName="addOnCodes"
+            class="min-h-24 rounded border border-gray-300 px-2 py-1.5"
+          >
+            @for (addOn of addOns(); track addOn.id) {
+              <option [value]="addOn.code">
+                {{ addOn.nameEn }} — {{ formatGel(addOn.priceTetri) }} ₾
+              </option>
+            }
+          </select>
+          <span class="text-xs text-gray-500">{{
+            'manualBooking.multiSelectHint' | transloco
+          }}</span>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ 'bookings.dispatchMode' | transloco }}
+          <select formControlName="dispatchMode" class="rounded border border-gray-300 px-2 py-1.5">
+            <option value="direct">{{ 'bookings.dispatch.direct' | transloco }}</option>
+            <option value="broadcast">{{ 'bookings.dispatch.broadcast' | transloco }}</option>
+          </select>
+        </label>
+        @if (form.controls.dispatchMode.value === 'direct') {
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'manualBooking.directDriver' | transloco }}
+            <select
+              formControlName="directDriverId"
+              class="rounded border border-gray-300 px-2 py-1.5"
+            >
+              <option value="">{{ 'common.choose' | transloco }}</option>
+              @for (driver of drivers(); track driver.id) {
+                <option [value]="driver.id">{{ driver.displayName }}</option>
+              }
+            </select>
+          </label>
+        }
+      </div>
+    </section>
+
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="font-semibold">{{ 'bookings.traveler' | transloco }}</h3>
+      <div class="mt-4 grid gap-4 md:grid-cols-3">
+        <label class="flex flex-col gap-1 text-sm"
+          >{{ 'bookings.name' | transloco
+          }}<input formControlName="contactName" class="rounded border border-gray-300 px-2 py-1.5"
+        /></label>
+        <label class="flex flex-col gap-1 text-sm"
+          >{{ 'bookings.email' | transloco
+          }}<input
+            type="email"
+            formControlName="contactEmail"
+            class="rounded border border-gray-300 px-2 py-1.5"
+        /></label>
+        <label class="flex flex-col gap-1 text-sm"
+          >{{ 'bookings.phone' | transloco
+          }}<input
+            formControlName="contactPhone"
+            class="rounded border border-gray-300 px-2 py-1.5"
+        /></label>
+      </div>
+    </section>
+
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="font-semibold">{{ 'bookings.notes' | transloco }}</h3>
+      <div class="mt-4 grid gap-4 md:grid-cols-2">
+        <label class="flex flex-col gap-1 text-sm"
+          >{{ 'bookings.travelerNotes' | transloco
+          }}<textarea
+            rows="3"
+            formControlName="notes"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          ></textarea>
+        </label>
+        <label class="flex flex-col gap-1 text-sm"
+          >{{ 'bookings.adminNotes' | transloco
+          }}<textarea
+            rows="3"
+            formControlName="adminNotes"
+            class="rounded border border-gray-300 px-2 py-1.5"
+          ></textarea>
+        </label>
+      </div>
+    </section>
+
+    <div class="flex justify-end gap-3">
+      <a routerLink="/bookings" class="px-3 py-2 text-sm underline">{{
+        'common.cancel' | transloco
+      }}</a>
+      <button
+        type="submit"
+        [disabled]="saving()"
+        class="rounded bg-gray-900 px-5 py-2 text-sm font-medium text-white disabled:opacity-50"
+      >
+        {{ (saving() ? 'manualBooking.saving' : 'manualBooking.create') | transloco }}
+      </button>
+    </div>
+  </form>
+}

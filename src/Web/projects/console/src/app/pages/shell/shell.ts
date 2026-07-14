@@ -14,7 +14,15 @@ export class ShellPage {
   private readonly router = inject(Router);
   protected readonly transloco = inject(TranslocoService);
 
-  protected readonly sections = ['places', 'routes', 'addons', 'prices', 'drivers', 'audit'];
+  protected readonly sections = [
+    'bookings',
+    'places',
+    'routes',
+    'addons',
+    'prices',
+    'drivers',
+    'audit',
+  ];
 
   protected switchLanguage(): void {
     this.transloco.setActiveLang(this.transloco.getActiveLang() === 'ka' ? 'en' : 'ka');

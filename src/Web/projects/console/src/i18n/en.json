@@ -150,7 +150,118 @@
     "expires": "Link expires:",
     "error": "The link could not be created. Try again."
   },
+  "bookings": {
+    "title": "Bookings",
+    "description": "Track requests, driver responses, assignments, and cancellations.",
+    "createManual": "Create manual booking",
+    "statusLabel": "Status",
+    "allStatuses": "All statuses",
+    "dateFrom": "Travel date from",
+    "dateTo": "Travel date to",
+    "apply": "Apply filters",
+    "empty": "No bookings match these filters.",
+    "code": "Booking",
+    "trip": "Trip",
+    "traveler": "Traveler",
+    "driver": "Driver",
+    "total": "Total",
+    "unassigned": "Unassigned",
+    "count": "{{count}} bookings total",
+    "back": "Bookings",
+    "notFound": "The booking could not be found.",
+    "source": {
+      "web": "Web",
+      "manual": "Manual"
+    },
+    "status": {
+      "pending_payment": "Awaiting payment",
+      "pending_confirmation": "Awaiting confirmation",
+      "confirmed": "Confirmed",
+      "declined": "Declined",
+      "expired": "Expired",
+      "abandoned": "Abandoned",
+      "cancelled_by_traveler": "Cancelled by traveler",
+      "cancelled_by_driver": "Cancelled by driver",
+      "completed": "Completed"
+    },
+    "payment": {
+      "online": "Online payment",
+      "offline": "Offline payment"
+    },
+    "collectedBy": {
+      "platform": "Collected by platform",
+      "driver": "Collected by driver"
+    },
+    "tripDetails": "Trip details",
+    "date": "Travel date",
+    "pickupTime": "Pickup time",
+    "pickup": "Pickup location",
+    "dropoff": "Drop-off location",
+    "vehicleClass": "Vehicle class",
+    "passengers": "Passengers",
+    "flight": "Flight number",
+    "dispatchMode": "Dispatch mode",
+    "dispatch": {
+      "direct": "Direct",
+      "broadcast": "Broadcast"
+    },
+    "addOns": "Add-ons",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "notes": "Notes",
+    "travelerNotes": "Traveler notes",
+    "adminNotes": "Operations notes",
+    "actions": "Booking actions",
+    "reassignDriver": "Reassign to driver",
+    "reassignHint": "Confirm the new driver by phone before reassigning.",
+    "reassign": "Force reassign",
+    "reassignSuccess": "The booking was reassigned and the traveler update was queued.",
+    "cancelBooking": "Cancel booking",
+    "cancelCause": "Cancellation cause",
+    "cause": {
+      "traveler": "Traveler request",
+      "driver": "Driver-caused"
+    },
+    "cancelReason": "Reason",
+    "refundOverride": "Refund override (GEL, optional)",
+    "refundQuote": "Current matrix amount: {{amount}} ₾. Leave blank to use it.",
+    "invalidRefund": "Enter a valid refund amount in GEL.",
+    "confirmCancellation": "Confirm cancellation",
+    "cancelSuccess": "Booking cancelled. Authoritative refund: {{amount}} ₾.",
+    "offers": "Driver offers",
+    "sent": "Sent",
+    "response": "Response / note",
+    "offerStatus": {
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "declined": "Declined",
+      "superseded": "Superseded",
+      "expired": "Expired",
+      "send_failed": "Send failed"
+    },
+    "timeline": "Transition timeline",
+    "actor": {
+      "system": "System",
+      "traveler": "Traveler",
+      "driver": "Driver",
+      "admin": "Admin"
+    },
+    "refundRecorded": "Recorded refund: {{amount}} ₾"
+  },
+  "manualBooking": {
+    "title": "Create manual booking",
+    "description": "Record an offline order and dispatch it through the same driver workflow as a web request.",
+    "trip": "Trip and dispatch",
+    "route": "Route",
+    "multiSelectHint": "Hold Ctrl or Command to select more than one add-on.",
+    "directDriver": "Chosen driver",
+    "driverRequired": "Choose a driver for direct dispatch.",
+    "saving": "Creating…",
+    "create": "Create and dispatch"
+  },
   "nav": {
+    "bookings": "Bookings",
     "places": "Places",
     "routes": "Routes",
     "addons": "Add-ons",
@@ -170,6 +281,8 @@
     "yes": "Yes",
     "no": "No",
     "choose": "Choose…",
+    "previous": "Previous",
+    "next": "Next",
     "uploading": "Uploading…",
     "confirmDelete": "Delete \"{{name}}\"?"
   },

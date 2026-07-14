@@ -1,0 +1,123 @@
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h2 class="text-xl font-bold">{{ 'bookings.title' | transloco }}</h2>
+    <p class="mt-1 text-sm text-gray-500">{{ 'bookings.description' | transloco }}</p>
+  </div>
+  <a
+    routerLink="/bookings/new"
+    class="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white"
+  >
+    {{ 'bookings.createManual' | transloco }}
+  </a>
+</div>
+
+<div
+  class="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm"
+>
+  <label class="flex flex-col gap-1">
+    {{ 'bookings.statusLabel' | transloco }}
+    <select [(ngModel)]="status" class="rounded border border-gray-300 px-2 py-1.5">
+      <option value="">{{ 'bookings.allStatuses' | transloco }}</option>
+      @for (item of statuses; track item) {
+        <option [value]="item">{{ 'bookings.status.' + item | transloco }}</option>
+      }
+    </select>
+  </label>
+  <label class="flex flex-col gap-1">
+    {{ 'bookings.dateFrom' | transloco }}
+    <input type="date" [(ngModel)]="dateFrom" class="rounded border border-gray-300 px-2 py-1.5" />
+  </label>
+  <label class="flex flex-col gap-1">
+    {{ 'bookings.dateTo' | transloco }}
+    <input type="date" [(ngModel)]="dateTo" class="rounded border border-gray-300 px-2 py-1.5" />
+  </label>
+  <button
+    type="button"
+    (click)="applyFilters()"
+    class="rounded bg-gray-900 px-4 py-1.5 font-medium text-white"
+  >
+    {{ 'bookings.apply' | transloco }}
+  </button>
+</div>
+
+@if (error(); as message) {
+  <p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+}
+
+@if (loading()) {
+  <p class="text-gray-500">{{ 'common.loading' | transloco }}</p>
+} @else if (result(); as list) {
+  @if (list.items.length === 0) {
+    <p class="text-gray-500">{{ 'bookings.empty' | transloco }}</p>
+  } @else {
+    <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-gray-200 text-xs uppercase text-gray-500">
+          <tr>
+            <th class="px-4 py-3">{{ 'bookings.code' | transloco }}</th>
+            <th class="px-4 py-3">{{ 'bookings.trip' | transloco }}</th>
+            <th class="px-4 py-3">{{ 'bookings.traveler' | transloco }}</th>
+            <th class="px-4 py-3">{{ 'bookings.driver' | transloco }}</th>
+            <th class="px-4 py-3">{{ 'bookings.statusLabel' | transloco }}</th>
+            <th class="px-4 py-3 text-right">{{ 'bookings.total' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (booking of list.items; track booking.id) {
+            <tr class="border-b border-gray-100 last:border-0">
+              <td class="px-4 py-3">
+                <a [routerLink]="['/bookings', booking.id]" class="font-medium underline">
+                  {{ booking.publicCode }}
+                </a>
+                <div class="mt-1 text-xs text-gray-400">
+                  {{ 'bookings.source.' + booking.source | transloco }}
+                </div>
+              </td>
+              <td class="px-4 py-3">
+                <div>{{ booking.routeTitle }}</div>
+                <div class="text-xs text-gray-500">
+                  {{ formatDate(booking.travelDate) }} · {{ formatLocalTime(booking.pickupTime) }}
+                </div>
+              </td>
+              <td class="px-4 py-3">{{ booking.contactName }}</td>
+              <td class="px-4 py-3">
+                {{ booking.driverName ?? ('bookings.unassigned' | transloco) }}
+              </td>
+              <td class="px-4 py-3">
+                <span class="rounded bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">
+                  {{ 'bookings.status.' + booking.status | transloco }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right font-medium">
+                {{ formatGel(booking.totalTetri) }} ₾
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-4 flex items-center justify-between text-sm text-gray-600">
+      <span>{{ 'bookings.count' | transloco: { count: list.total } }}</span>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          [disabled]="page() <= 1"
+          (click)="goToPage(page() - 1)"
+          class="rounded border border-gray-300 px-3 py-1 disabled:opacity-40"
+        >
+          {{ 'common.previous' | transloco }}
+        </button>
+        <span>{{ page() }} / {{ totalPages() }}</span>
+        <button
+          type="button"
+          [disabled]="page() >= totalPages()"
+          (click)="goToPage(page() + 1)"
+          class="rounded border border-gray-300 px-3 py-1 disabled:opacity-40"
+        >
+          {{ 'common.next' | transloco }}
+        </button>
+      </div>
+    </div>
+  }
+}
