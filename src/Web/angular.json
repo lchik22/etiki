@@ -93,6 +93,7 @@
           "options": {
             "browser": "projects/console/src/main.ts",
             "tsConfig": "projects/console/tsconfig.app.json",
+            "allowedCommonJsDependencies": ["qrcode"],
             "assets": [
               {
                 "glob": "**/*",

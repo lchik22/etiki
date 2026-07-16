@@ -180,7 +180,10 @@
     "description": "Connect your private Telegram account to receive and answer new trip requests.",
     "generate": "Create one-time link",
     "generating": "Creating link…",
-    "ready": "Your link is ready. Open it with the Telegram account you will use for trip requests.",
+    "ready": "Your link is ready. Connect the Telegram account you will use for trip requests.",
+    "scanHint": "On a computer? Scan this code with your phone's camera and Telegram will open on your phone.",
+    "openHint": "Already on your phone? Open the link directly:",
+    "qrAlt": "QR code that opens the Telegram bot",
     "open": "Open in Telegram",
     "expires": "Link expires:",
     "error": "The link could not be created. Try again."
