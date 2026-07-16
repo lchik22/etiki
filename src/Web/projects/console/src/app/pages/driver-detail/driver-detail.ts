@@ -70,6 +70,11 @@ export class DriverDetailPage {
     commissionPctOverride: [''],
   });
 
+  protected readonly accountForm = inject(NonNullableFormBuilder).group({
+    email: ['', [Validators.required, Validators.email]],
+    phone: ['', Validators.required],
+  });
+
   protected readonly vehicleForm = inject(NonNullableFormBuilder).group({
     vehicleClassId: ['1', Validators.required],
     make: ['', Validators.required],
@@ -125,6 +130,25 @@ export class DriverDetailPage {
     } finally {
       input.value = '';
     }
+  }
+
+  protected async linkAccount(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.accountForm.invalid) {
+      this.accountForm.markAllAsTouched();
+      return;
+    }
+
+    const value = this.accountForm.getRawValue();
+    await this.run(async () => {
+      const detail = await this.api.linkAccount(this.driverId, value.email.trim(), value.phone.trim());
+      this.accountForm.reset();
+      return detail;
+    });
+  }
+
+  protected async unlinkAccount(): Promise<void> {
+    await this.run(() => this.api.unlinkAccount(this.driverId));
   }
 
   protected async changeStatus(status: DriverStatus): Promise<void> {

@@ -200,8 +200,8 @@ public static class IdentityEndpoints
         CancellationToken cancellationToken)
     {
         var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-        var baseUrl = (configuration["App:PublicBaseUrl"] ?? "http://localhost:4200").TrimEnd('/');
-        var link = $"{baseUrl}/en/verify-email?uid={user.Id}&token={Uri.EscapeDataString(token)}";
+        var baseUrl = (configuration["App:ConsoleBaseUrl"] ?? "http://localhost:4200").TrimEnd('/');
+        var link = $"{baseUrl}/verify-email?uid={user.Id}&token={Uri.EscapeDataString(token)}";
         await emailSender.SendAsync(AuthEmails.Verification(user.Email!, link), cancellationToken);
     }
 

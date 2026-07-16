@@ -67,6 +67,44 @@
     </form>
 
     <section class="rounded-lg border border-gray-200 bg-white p-5">
+      <h3 class="mb-3 font-semibold">{{ 'driverDetail.account' | transloco }}</h3>
+      @if (detail.userId) {
+        <dl class="flex flex-col gap-1 text-sm">
+          <div class="flex justify-between gap-2">
+            <dt class="text-gray-500">{{ 'driverDetail.accountEmail' | transloco }}</dt>
+            <dd>{{ detail.userEmail }}</dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-gray-500">{{ 'driverDetail.accountPhone' | transloco }}</dt>
+            <dd>{{ detail.userPhone }}</dd>
+          </div>
+        </dl>
+        <button type="button" (click)="unlinkAccount()" [disabled]="busy()"
+                class="mt-3 rounded border border-gray-300 px-3 py-1 text-xs font-medium disabled:opacity-50">
+          {{ 'driverDetail.unlinkAccount' | transloco }}
+        </button>
+      } @else {
+        <form (submit)="linkAccount($event)" class="flex flex-col gap-3">
+          <p class="text-xs text-gray-500">{{ 'driverDetail.accountHint' | transloco }}</p>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'driverDetail.accountEmail' | transloco }}
+            <input type="email" [formControl]="accountForm.controls.email"
+                   class="rounded border border-gray-300 px-2 py-1.5" />
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'driverDetail.accountPhone' | transloco }}
+            <input [formControl]="accountForm.controls.phone"
+                   class="rounded border border-gray-300 px-2 py-1.5" />
+          </label>
+          <button type="submit" [disabled]="busy()"
+                  class="self-end rounded bg-gray-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+            {{ 'driverDetail.linkAccount' | transloco }}
+          </button>
+        </form>
+      }
+    </section>
+
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
       <h3 class="mb-3 font-semibold">{{ 'driverDetail.checklist' | transloco }}</h3>
       <ul class="flex flex-col gap-2 text-sm">
         @for (item of checklistItems; track item) {

@@ -48,6 +48,24 @@ export class AuthService {
     this.apply(response);
   }
 
+  register(email: string, password: string): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>('/api/v1/auth/register', { email, password }),
+    );
+  }
+
+  verifyEmail(userId: number, token: string): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>('/api/v1/auth/verify-email', { userId, token }),
+    );
+  }
+
+  resendVerification(email: string): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>('/api/v1/auth/resend-verification', { email }),
+    );
+  }
+
   async logOut(): Promise<void> {
     try {
       await firstValueFrom(this.http.post<void>('/api/v1/auth/logout', {}));

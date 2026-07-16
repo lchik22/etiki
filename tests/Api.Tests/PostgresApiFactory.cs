@@ -92,6 +92,9 @@ public class PostgresApiFactory : ApiFactory, IAsyncLifetime
         builder.UseSetting("MIGRATE_ON_START", "true");
         builder.UseSetting("Admin:Email", AdminEmail);
         builder.UseSetting("Admin:Password", AdminPassword);
+        // Deep-link issuance needs a bot handle to build the URL; without one the
+        // driver console's linking step is unavailable.
+        builder.UseSetting("Telegram:BotUsername", "etiki_test_bot");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IEmailSender>();

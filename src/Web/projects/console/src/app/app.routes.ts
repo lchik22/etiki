@@ -9,6 +9,16 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login').then((m) => m.LoginPage),
   },
   {
+    path: 'register',
+    canActivate: [loginPageGuard],
+    loadComponent: () => import('./pages/register/register').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'verify-email',
+    loadComponent: () =>
+      import('./pages/verify-email/verify-email').then((m) => m.VerifyEmailPage),
+  },
+  {
     path: 'driver',
     canActivate: [driverGuard],
     loadComponent: () => import('./pages/driver-shell/driver-shell').then((m) => m.DriverShellPage),

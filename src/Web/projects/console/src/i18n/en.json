@@ -5,10 +5,36 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
+    "register": "Create an account",
     "error": {
       "invalid": "Wrong email or password.",
       "failed": "Sign-in failed. Try again in a moment."
     }
+  },
+  "register": {
+    "title": "Create an account",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters.",
+    "submit": "Register",
+    "submitting": "Registering…",
+    "backToLogin": "Back to sign in",
+    "checkEmailTitle": "Confirm your email",
+    "checkEmailBody": "We sent a confirmation link to {{email}}. Open it to finish setting up your account, then sign in.",
+    "error": {
+      "invalid": "Check the email and password. The password needs at least 8 characters, and the email may already be registered.",
+      "failed": "Registration failed. Try again in a moment."
+    }
+  },
+  "verifyEmail": {
+    "verifyingTitle": "Confirming your email",
+    "verifyingBody": "One moment while we confirm your address.",
+    "successTitle": "Email confirmed",
+    "successBody": "Your address is confirmed. You can sign in now.",
+    "goToLogin": "Go to sign in",
+    "errorTitle": "Link not valid",
+    "errorBody": "This confirmation link is invalid or has already been used. Sign in to request a new one.",
+    "backToLogin": "Back to sign in"
   },
   "shell": {
     "heading": "Management console",
@@ -387,6 +413,12 @@
     "commission": "Commission override (%)",
     "commissionDefault": "Platform default",
     "moveTo": "Move to {{status}}",
+    "account": "Console account",
+    "accountEmail": "Account email",
+    "accountPhone": "Contact phone",
+    "accountHint": "The driver registers and verifies their own account first. Linking it grants console access and supplies the phone number shown to travelers on confirmed bookings.",
+    "linkAccount": "Link account",
+    "unlinkAccount": "Unlink account",
     "checklist": "Vetting checklist",
     "checks": {
       "profilePhoto": "Profile photo",

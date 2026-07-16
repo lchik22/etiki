@@ -1,0 +1,3 @@
+from_slug,to_slug,minutes,km
+test-departure-hub,test-mountain-stop,120,100
+test-departure-hub,test-valley-stop,90,80

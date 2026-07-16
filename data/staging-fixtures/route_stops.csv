@@ -1,0 +1,3 @@
+route_slug,order,place_slug,stay_minutes,note_en
+test-day-trip,1,test-mountain-stop,60,Synthetic fixture stop.
+test-day-trip,2,test-valley-stop,45,Synthetic fixture stop.

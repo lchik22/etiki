@@ -3,6 +3,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Auditing;
 using Api.Infrastructure.Storage;
 using Api.Modules.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -64,6 +65,7 @@ public record AdminDriverDetailResponse(
     string Status,
     long? UserId,
     string? UserEmail,
+    string? UserPhone,
     IReadOnlyList<AdminVehicleResponse> Vehicles,
     IReadOnlyList<AdminDriverDocumentResponse> Documents,
     DriverChecklistResponse Checklist,
@@ -83,6 +85,9 @@ public static class AdminDriverEndpoints
         group.MapPut("/{id:long}", UpdateDriver).WithValidation<SaveDriverRequest>();
         group.MapPost("/{id:long}/status", ChangeStatus).WithValidation<ChangeDriverStatusRequest>();
         group.MapPut("/{id:long}/checks", SetChecks);
+
+        group.MapPost("/{id:long}/account", LinkAccount).WithValidation<LinkDriverAccountRequest>();
+        group.MapDelete("/{id:long}/account", UnlinkAccount);
 
         group.MapPost("/{id:long}/vehicles", AddVehicle).WithValidation<SaveVehicleRequest>();
         group.MapPut("/{id:long}/vehicles/{vehicleId:long}", UpdateVehicle)
@@ -340,6 +345,129 @@ public static class AdminDriverEndpoints
         return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
     }
 
+    // -- Console account -------------------------------------------------------
+
+    private static async Task<IResult> LinkAccount(
+        long id,
+        LinkDriverAccountRequest request,
+        AppDbContext db,
+        UserManager<AppUser> userManager,
+        CancellationToken cancellationToken)
+    {
+        var driver = await db.Drivers.SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (driver is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var user = await userManager.FindByEmailAsync(request.Email);
+        if (user is null)
+        {
+            return AccountProblem(
+                "No account with that email address.",
+                "The driver registers and verifies their own account first; the address must match it exactly.");
+        }
+
+        // Sign-in requires a confirmed address, so linking an unverified account
+        // would produce a driver who cannot reach the console.
+        if (!user.EmailConfirmed)
+        {
+            return AccountProblem(
+                "Account email is not verified.",
+                "The driver must complete the verification link sent at registration before being linked.");
+        }
+
+        if (await userManager.IsInRoleAsync(user, RoleNames.Admin))
+        {
+            return AccountProblem(
+                "Administrator accounts cannot drive.",
+                "Link an account that is not an administrator.");
+        }
+
+        if (driver.UserId != user.Id
+            && await db.Drivers.AnyAsync(d => d.UserId == user.Id, cancellationToken))
+        {
+            return AccountProblem(
+                "Account is already linked to another driver.",
+                "Unlink it from that driver record first.");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        user.PhoneNumber = request.Phone.Trim();
+        var updated = await userManager.UpdateAsync(user);
+        if (!updated.Succeeded)
+        {
+            return IdentityProblem(updated);
+        }
+
+        if (!await userManager.IsInRoleAsync(user, RoleNames.Driver))
+        {
+            var granted = await userManager.AddToRoleAsync(user, RoleNames.Driver);
+            if (!granted.Succeeded)
+            {
+                return IdentityProblem(granted);
+            }
+        }
+
+        driver.UserId = user.Id;
+        driver.UpdatedAtUtc = DateTime.UtcNow;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+        {
+            return AccountProblem(
+                "Account is already linked to another driver.",
+                "Unlink it from that driver record first.");
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
+    }
+
+    private static async Task<IResult> UnlinkAccount(
+        long id,
+        AppDbContext db,
+        UserManager<AppUser> userManager,
+        CancellationToken cancellationToken)
+    {
+        var driver = await db.Drivers
+            .Include(d => d.User)
+            .SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (driver is null)
+        {
+            return TypedResults.NotFound();
+        }
+        if (driver.User is null)
+        {
+            return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var user = driver.User;
+        if (await userManager.IsInRoleAsync(user, RoleNames.Driver))
+        {
+            var revoked = await userManager.RemoveFromRoleAsync(user, RoleNames.Driver);
+            if (!revoked.Succeeded)
+            {
+                return IdentityProblem(revoked);
+            }
+        }
+
+        // The Telegram chat authorized this pairing, not the record alone; an
+        // unlinked chat must not keep answering dispatch cards.
+        driver.TelegramChatId = null;
+        driver.UserId = null;
+        driver.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
+    }
+
     private static void Apply(SaveDriverRequest request, Driver driver)
     {
         driver.DisplayName = request.DisplayName;
@@ -582,6 +710,7 @@ public static class AdminDriverEndpoints
             StatusName(driver.Status),
             driver.UserId,
             driver.User?.Email,
+            driver.User?.PhoneNumber,
             driver.Vehicles
                 .Select(v => new AdminVehicleResponse(
                     v.Id, v.VehicleClassId, v.VehicleClass.Code, v.Make, v.Model, v.Year,
@@ -600,6 +729,14 @@ public static class AdminDriverEndpoints
                 driver.Photo, approvedTypes, driver.InterviewDoneAtUtc, driver.PriceMatrixSignedOffAtUtc),
             driver.UpdatedAtUtc);
     }
+
+    private static IResult AccountProblem(string title, string detail) => TypedResults.Problem(
+        title: title, detail: detail, statusCode: StatusCodes.Status409Conflict);
+
+    private static IResult IdentityProblem(IdentityResult result) => TypedResults.Problem(
+        title: "Account could not be updated.",
+        detail: string.Join("; ", result.Errors.Select(error => error.Description)),
+        statusCode: StatusCodes.Status409Conflict);
 
     private static IResult ActivePhotoRequired() => TypedResults.Problem(
         title: "Active driver requires a profile photo.",

@@ -181,6 +181,7 @@ export interface DriverDetail {
   status: DriverStatus;
   userId: number | null;
   userEmail: string | null;
+  userPhone: string | null;
   vehicles: DriverVehicle[];
   documents: DriverDocument[];
   checklist: DriverChecklist;

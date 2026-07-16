@@ -1,0 +1,25 @@
+<main class="flex min-h-screen items-center justify-center bg-gray-50 px-6">
+  <div class="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow">
+    @switch (state()) {
+      @case ('verifying') {
+        <h1 class="text-2xl font-bold">{{ 'verifyEmail.verifyingTitle' | transloco }}</h1>
+        <p class="text-sm text-gray-600">{{ 'verifyEmail.verifyingBody' | transloco }}</p>
+      }
+      @case ('success') {
+        <h1 class="text-2xl font-bold">{{ 'verifyEmail.successTitle' | transloco }}</h1>
+        <p class="text-sm text-gray-600">{{ 'verifyEmail.successBody' | transloco }}</p>
+        <a routerLink="/login"
+           class="rounded bg-gray-900 px-4 py-2 text-center font-medium text-white">
+          {{ 'verifyEmail.goToLogin' | transloco }}
+        </a>
+      }
+      @case ('error') {
+        <h1 class="text-2xl font-bold">{{ 'verifyEmail.errorTitle' | transloco }}</h1>
+        <p class="text-sm text-gray-600">{{ 'verifyEmail.errorBody' | transloco }}</p>
+        <a routerLink="/login" class="text-sm font-medium text-gray-900 underline">
+          {{ 'verifyEmail.backToLogin' | transloco }}
+        </a>
+      }
+    }
+  </div>
+</main>

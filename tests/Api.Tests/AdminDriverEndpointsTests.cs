@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Api.Domain;
 using Api.Infrastructure;
 using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         string Status,
         long? UserId,
         string? UserEmail,
+        string? UserPhone,
         List<VehicleDto> Vehicles,
         List<DocumentDto> Documents,
         ChecklistDto Checklist);
@@ -362,5 +364,163 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         var response = await client.GetAsync($"/api/v1/admin/drivers/{id}");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<DriverDetailDto>())!;
+    }
+
+    private const string DriverPassword = "Dr1ver#Integration1";
+
+    private async Task<string> RegisterAccountAsync(bool verified = true, string? role = null)
+    {
+        var email = $"driver-link-{Guid.NewGuid():n}@example.test";
+        await using var scope = factory.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = new AppUser { UserName = email, Email = email, EmailConfirmed = verified };
+        (await userManager.CreateAsync(user, DriverPassword)).Succeeded.Should().BeTrue();
+        (await userManager.AddToRoleAsync(user, role ?? RoleNames.Traveler)).Succeeded.Should().BeTrue();
+        return email;
+    }
+
+    private async Task<HttpClient> SignInAsync(string email)
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = DriverPassword });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var auth = (await login.Content.ReadFromJsonAsync<AuthResult>())!;
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        return client;
+    }
+
+    private static Task<HttpResponseMessage> LinkAccountAsync(
+        HttpClient client, long driverId, string email, string phone = "+995 555 000 001") =>
+        client.PostAsJsonAsync($"/api/v1/admin/drivers/{driverId}/account", new { email, phone });
+
+    [Fact]
+    public async Task LinkAccount_ShouldGrantDriverRoleAndPhone_WhenAccountIsVerified()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Linkable Driver");
+        var email = await RegisterAccountAsync();
+
+        var response = await LinkAccountAsync(client, driver.Id, email, "+995 555 123 456");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = (await response.Content.ReadFromJsonAsync<DriverDetailDto>())!;
+        detail.UserEmail.Should().Be(email);
+        detail.UserPhone.Should().Be("+995 555 123 456");
+        detail.UserId.Should().NotBeNull();
+
+        using var driverClient = await SignInAsync(email);
+        var me = await driverClient.GetAsync("/api/v1/auth/me");
+        var identity = (await me.Content.ReadFromJsonAsync<AuthUser>())!;
+        identity.Roles.Should().Contain(RoleNames.Driver);
+    }
+
+    [Fact]
+    public async Task LinkAccount_ShouldOpenConsoleAndTelegramLinking_ForTheDriver()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Dispatchable Driver");
+        var email = await RegisterAccountAsync();
+        (await LinkAccountAsync(client, driver.Id, email)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var driverClient = await SignInAsync(email);
+
+        // The dispatch loop needs both of these: the console to work the trip,
+        // and a link code to bind the Telegram chat that receives the card.
+        var profile = await driverClient.GetAsync("/api/v1/driver/profile");
+        profile.StatusCode.Should().Be(HttpStatusCode.OK);
+        var trips = await driverClient.GetAsync("/api/v1/driver/trips");
+        trips.StatusCode.Should().Be(HttpStatusCode.OK);
+        var link = await driverClient.PostAsync("/api/v1/driver/telegram-link", content: null);
+        link.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task LinkAccount_ShouldReject_WhenAccountEmailIsUnverified()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Unverified Link");
+        var email = await RegisterAccountAsync(verified: false);
+
+        var response = await LinkAccountAsync(client, driver.Id, email);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var detail = await GetDriverAsync(client, driver.Id);
+        detail.UserId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LinkAccount_ShouldReject_WhenAccountBelongsToAnotherDriver()
+    {
+        using var client = await CreateAdminClientAsync();
+        var first = await CreateDriverAsync(client, "First Claimant");
+        var second = await CreateDriverAsync(client, "Second Claimant");
+        var email = await RegisterAccountAsync();
+        (await LinkAccountAsync(client, first.Id, email)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await LinkAccountAsync(client, second.Id, email);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await GetDriverAsync(client, second.Id)).UserId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LinkAccount_ShouldReject_WhenAccountIsAdministrator()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Admin Link");
+
+        var response = await LinkAccountAsync(client, driver.Id, PostgresApiFactory.AdminEmail);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await GetDriverAsync(client, driver.Id)).UserId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LinkAccount_ShouldReject_WhenNoAccountIsRegistered()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Missing Account");
+
+        var response = await LinkAccountAsync(client, driver.Id, "nobody@example.test");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await GetDriverAsync(client, driver.Id)).UserId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UnlinkAccount_ShouldRevokeRoleAndClearTelegramChat()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Unlinkable Driver");
+        var email = await RegisterAccountAsync();
+        (await LinkAccountAsync(client, driver.Id, email)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Drivers.SingleAsync(d => d.Id == driver.Id);
+            row.TelegramChatId = Random.Shared.NextInt64(1_000_000, long.MaxValue);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.DeleteAsync($"/api/v1/admin/drivers/{driver.Id}/account");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = (await response.Content.ReadFromJsonAsync<DriverDetailDto>())!;
+        detail.UserId.Should().BeNull();
+
+        await using var check = factory.Services.CreateAsyncScope();
+        var context = check.ServiceProvider.GetRequiredService<AppDbContext>();
+        var unlinked = await context.Drivers.AsNoTracking().SingleAsync(d => d.Id == driver.Id);
+        unlinked.TelegramChatId.Should().BeNull();
+
+        using var driverClient = await SignInAsync(email);
+        var trips = await driverClient.GetAsync("/api/v1/driver/trips");
+        trips.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }

@@ -1,0 +1,7 @@
+route_slug,vehicle_class,price_gel
+test-day-trip,sedan,100
+test-day-trip,minivan,200
+test-day-trip,suv4x4,300
+test-transfer,sedan,50
+test-transfer,minivan,80
+test-transfer,suv4x4,120

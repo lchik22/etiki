@@ -44,6 +44,14 @@ export class DriversApi {
     );
   }
 
+  linkAccount(id: number, email: string, phone: string): Promise<DriverDetail> {
+    return firstValueFrom(this.http.post<DriverDetail>(`${BASE}/${id}/account`, { email, phone }));
+  }
+
+  unlinkAccount(id: number): Promise<DriverDetail> {
+    return firstValueFrom(this.http.delete<DriverDetail>(`${BASE}/${id}/account`));
+  }
+
   addVehicle(driverId: number, vehicle: SaveVehicle): Promise<DriverDetail> {
     return firstValueFrom(this.http.post<DriverDetail>(`${BASE}/${driverId}/vehicles`, vehicle));
   }

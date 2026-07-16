@@ -131,10 +131,33 @@ same-origin under `/api`, so no proxy or CORS is involved there.
 
 ## Booking and driver-loop dry run
 
-Before testing, import a published route with a real price, activate at least
-two drivers with matching vehicles and profile photos, link their console
-accounts to Telegram, and configure the Telegram webhook, operations chat, and
-Brevo sender. Use test contact details only.
+Before testing, configure `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`,
+`TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_OPS_CHAT_ID` and the Brevo sender, and
+import a published route with a price. Without the bot username the console
+cannot issue a Telegram deep link. Use test contact details only.
+
+Each driver needs a console account and a Telegram chat of their own. **A
+private Telegram chat authorizes exactly one driver**, so two drivers mean two
+Telegram accounts on two phone numbers — one account cannot answer for both.
+For each driver:
+
+1. The driver opens the console, chooses **Create an account**, registers, and
+   opens the verification link from their email; the link lands on the console
+   and sign-in requires a confirmed address.
+2. In **Drivers → the driver → Console account**, link that email and their
+   contact phone. This grants console access and supplies the phone shown to
+   travelers on confirmed bookings, so a confirmed booking cannot email the
+   traveler until it is set.
+3. Add a vehicle whose class matches the route price, upload the profile photo,
+   approve the six documents, mark the interview and price-matrix checks, then
+   move the driver **Applied → Vetting → Active**.
+4. The driver signs in to the console, opens **Telegram**, and follows the
+   deep link from their own Telegram account to bind their chat.
+
+Synthetic catalog records for this run live in `data/staging-fixtures/`
+(`dotnet run --project src/Api -- import data/staging-fixtures`).
+
+Then run the loop:
 
 1. Open `/en/book` on the public site, choose a pickup at least 24 hours away,
    request a fixed-price quote, complete Turnstile, and submit. Record the

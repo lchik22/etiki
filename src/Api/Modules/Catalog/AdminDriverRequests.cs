@@ -26,6 +26,22 @@ public record AddDriverDocumentRequest(string Type, string FileKey);
 
 public record ReviewDriverDocumentRequest(string Status);
 
+/// <summary>
+/// Binds a driver record to an account the driver registered and verified
+/// themselves. The platform never creates driver credentials, so this carries an
+/// existing address rather than a password.
+/// </summary>
+public record LinkDriverAccountRequest(string Email, string Phone);
+
+public sealed class LinkDriverAccountRequestValidator : AbstractValidator<LinkDriverAccountRequest>
+{
+    public LinkDriverAccountRequestValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.Phone).NotEmpty().MaximumLength(32);
+    }
+}
+
 public sealed class SaveDriverRequestValidator : AbstractValidator<SaveDriverRequest>
 {
     public SaveDriverRequestValidator()

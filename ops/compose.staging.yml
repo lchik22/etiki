@@ -56,6 +56,7 @@ services:
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-etiki};Username=${POSTGRES_USER:-etiki};Password=${POSTGRES_PASSWORD:?}
       MIGRATE_ON_START: "true"
       App__PublicBaseUrl: https://${WEB_HOST:?}
+      App__ConsoleBaseUrl: https://${CONSOLE_HOST:?}
       # Must match the pinned subnet above: forwarded client-IP headers are
       # honored only when they arrive from the front proxy's network.
       ForwardedHeaders__TrustedNetworks: 172.28.0.0/24
