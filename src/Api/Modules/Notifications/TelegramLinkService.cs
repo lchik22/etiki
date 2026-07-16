@@ -10,6 +10,8 @@ namespace Api.Modules.Notifications;
 
 public sealed record TelegramLinkIssueResult(string Url, DateTime ExpiresAtUtc);
 
+public sealed record TelegramLinkStatusResult(bool Linked);
+
 public enum TelegramLinkRedeemOutcome
 {
     Linked = 1,

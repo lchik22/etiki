@@ -44,6 +44,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         long? UserId,
         string? UserEmail,
         string? UserPhone,
+        bool TelegramLinked,
         List<VehicleDto> Vehicles,
         List<DocumentDto> Documents,
         ChecklistDto Checklist);
@@ -499,6 +500,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         var driver = await CreateDriverAsync(client, "Unlinkable Driver");
         var email = await RegisterAccountAsync();
         (await LinkAccountAsync(client, driver.Id, email)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetDriverAsync(client, driver.Id)).TelegramLinked.Should().BeFalse();
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -508,11 +510,14 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
             await db.SaveChangesAsync();
         }
 
+        (await GetDriverAsync(client, driver.Id)).TelegramLinked.Should().BeTrue();
+
         var response = await client.DeleteAsync($"/api/v1/admin/drivers/{driver.Id}/account");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var detail = (await response.Content.ReadFromJsonAsync<DriverDetailDto>())!;
         detail.UserId.Should().BeNull();
+        detail.TelegramLinked.Should().BeFalse();
 
         await using var check = factory.Services.CreateAsyncScope();
         var context = check.ServiceProvider.GetRequiredService<AppDbContext>();

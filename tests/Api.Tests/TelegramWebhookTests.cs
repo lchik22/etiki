@@ -98,6 +98,15 @@ public class TelegramWebhookTests(
         return (await response.Content.ReadFromJsonAsync<TelegramLinkIssueResult>())!;
     }
 
+    private async Task<bool> GetLinkStatusAsync(HttpClient client, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/driver/telegram-link");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<TelegramLinkStatusResult>())!.Linked;
+    }
+
     private static string StartParameter(TelegramLinkIssueResult link) =>
         QueryHelpers.ParseQuery(new Uri(link.Url).Query)["start"].ToString();
 
@@ -212,6 +221,22 @@ public class TelegramWebhookTests(
             (await db.TelegramLinkCodes.CountAsync(row => row.DriverId == account.DriverId)).Should().Be(1);
             return 0;
         });
+    }
+
+    [Fact]
+    public async Task LinkStatus_ShouldFlipToLinked_AfterRedeem()
+    {
+        var account = await CreateDriverAccountAsync();
+        using var client = CreateClient();
+
+        (await GetLinkStatusAsync(client, account.Token)).Should().BeFalse();
+
+        var link = await IssueLinkAsync(client, account.Token);
+        using var response = await SendWebhookAsync(
+            client, LinkUpdate(90, 70090, StartParameter(link)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetLinkStatusAsync(client, account.Token)).Should().BeTrue();
     }
 
     [Fact]

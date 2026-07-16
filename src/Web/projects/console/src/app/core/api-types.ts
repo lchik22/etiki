@@ -182,6 +182,7 @@ export interface DriverDetail {
   userId: number | null;
   userEmail: string | null;
   userPhone: string | null;
+  telegramLinked: boolean;
   vehicles: DriverVehicle[];
   documents: DriverDocument[];
   checklist: DriverChecklist;

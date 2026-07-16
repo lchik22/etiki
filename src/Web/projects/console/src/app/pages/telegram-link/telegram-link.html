@@ -4,6 +4,16 @@
     <p class="mt-2 text-sm text-gray-600">{{ 'telegramLink.description' | transloco }}</p>
   </div>
 
+  @if (linked() === true) {
+    <p class="rounded border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-900">
+      ✓ {{ 'telegramLink.statusLinked' | transloco }}
+    </p>
+  } @else if (linked() === false) {
+    <p class="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+      {{ 'telegramLink.statusNotLinked' | transloco }}
+    </p>
+  }
+
   <button type="button" (click)="issueLink()" [disabled]="loading()"
           class="w-fit rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50">
     {{ (loading() ? 'telegramLink.generating' : 'telegramLink.generate') | transloco }}

@@ -37,6 +37,17 @@
       </a>
     </nav>
   </header>
+  @if (telegram.linked() === false) {
+    <a routerLink="/driver/telegram"
+       class="block border-b border-amber-200 bg-amber-50 px-4 py-2.5 hover:bg-amber-100">
+      <span class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-sm text-amber-900">
+        {{ 'driverShell.telegramReminder' | transloco }}
+        <span class="shrink-0 font-semibold underline">
+          {{ 'driverShell.telegramReminderAction' | transloco }}
+        </span>
+      </span>
+    </a>
+  }
   <main class="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6">
     <router-outlet />
   </main>

@@ -49,7 +49,9 @@
     "logout": "Sign out"
   },
   "driverShell": {
-    "heading": "Driver console"
+    "heading": "Driver console",
+    "telegramReminder": "Trip requests are sent over Telegram — connect your account to start receiving them.",
+    "telegramReminderAction": "Connect Telegram"
   },
   "driverNav": {
     "label": "Driver navigation",
@@ -180,6 +182,8 @@
     "description": "Connect your private Telegram account to receive and answer new trip requests.",
     "generate": "Create one-time link",
     "generating": "Creating link…",
+    "statusLinked": "Telegram is connected. New trip requests will arrive there.",
+    "statusNotLinked": "Telegram is not connected yet.",
     "ready": "Your link is ready. Connect the Telegram account you will use for trip requests.",
     "scanHint": "On a computer? Scan this code with your phone's camera and Telegram will open on your phone.",
     "openHint": "Already on your phone? Open the link directly:",
@@ -428,6 +432,9 @@
     "account": "Console account",
     "accountEmail": "Account email",
     "accountPhone": "Contact phone",
+    "telegram": "Telegram",
+    "telegramLinked": "Connected",
+    "telegramNotLinked": "Not connected",
     "accountHint": "The driver registers and verifies their own account first. Linking it grants console access and supplies the phone number shown to travelers on confirmed bookings.",
     "linkAccount": "Link account",
     "unlinkAccount": "Unlink account",

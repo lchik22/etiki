@@ -26,4 +26,22 @@ describe('TelegramApi', () => {
     });
     http.verify();
   });
+
+  it('reports link status through the shared signal', async () => {
+    TestBed.configureTestingModule({
+      providers: [TelegramApi, provideHttpClient(), provideHttpClientTesting()],
+    });
+    const api = TestBed.inject(TelegramApi);
+    const http = TestBed.inject(HttpTestingController);
+    expect(api.linked()).toBeNull();
+
+    const result = api.refreshStatus();
+    const request = http.expectOne('/api/v1/driver/telegram-link');
+    expect(request.request.method).toBe('GET');
+    request.flush({ linked: true });
+
+    await expect(result).resolves.toBe(true);
+    expect(api.linked()).toBe(true);
+    http.verify();
+  });
 });

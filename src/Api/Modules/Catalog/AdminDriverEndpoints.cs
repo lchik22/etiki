@@ -66,6 +66,7 @@ public record AdminDriverDetailResponse(
     long? UserId,
     string? UserEmail,
     string? UserPhone,
+    bool TelegramLinked,
     IReadOnlyList<AdminVehicleResponse> Vehicles,
     IReadOnlyList<AdminDriverDocumentResponse> Documents,
     DriverChecklistResponse Checklist,
@@ -711,6 +712,7 @@ public static class AdminDriverEndpoints
             driver.UserId,
             driver.User?.Email,
             driver.User?.PhoneNumber,
+            driver.TelegramChatId is not null,
             driver.Vehicles
                 .Select(v => new AdminVehicleResponse(
                     v.Id, v.VehicleClassId, v.VehicleClass.Code, v.Make, v.Model, v.Year,

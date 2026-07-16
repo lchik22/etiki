@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+using Api.Infrastructure;
 using Api.Infrastructure.Auditing;
 using Api.Modules.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Api.Modules.Notifications;
@@ -11,6 +13,9 @@ public static class NotificationsEndpoints
     public static IEndpointRouteBuilder MapNotificationsEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/driver/telegram-link", IssueTelegramLink)
+            .RequireAuthorization(AuthPolicies.Driver);
+
+        app.MapGet("/api/v1/driver/telegram-link", GetTelegramLinkStatus)
             .RequireAuthorization(AuthPolicies.Driver);
 
         app.MapPost("/api/v1/telegram/webhook", HandleTelegramWebhook);
@@ -41,6 +46,28 @@ public static class NotificationsEndpoints
                 exception.Message,
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
+    }
+
+    private static async Task<IResult> GetTelegramLinkStatus(
+        HttpResponse response,
+        ICurrentActor actor,
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        if (actor.UserId is not { } userId)
+        {
+            return Results.Unauthorized();
+        }
+
+        var linked = await db.Drivers
+            .AsNoTracking()
+            .Where(driver => driver.UserId == userId)
+            .Select(driver => (bool?)(driver.TelegramChatId != null))
+            .SingleOrDefaultAsync(cancellationToken);
+        return linked is null
+            ? Results.NotFound()
+            : Results.Ok(new TelegramLinkStatusResult(linked.Value));
     }
 
     private static async Task<IResult> HandleTelegramWebhook(
