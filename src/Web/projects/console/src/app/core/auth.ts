@@ -30,6 +30,9 @@ export class AuthService {
   readonly homeUrl = computed(() => {
     if (this.isAdmin()) return '/';
     if (this.isDriver()) return '/driver/trips';
+    // A signed-in account without a console role is a driver awaiting an admin
+    // link; it has a holding page rather than any workspace.
+    if (this.userState() !== null) return '/pending';
     return '/login';
   });
 

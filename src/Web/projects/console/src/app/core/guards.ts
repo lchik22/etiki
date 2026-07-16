@@ -45,3 +45,22 @@ export const loginPageGuard: CanActivateFn = async () => {
   await auth.ensureSession();
   return auth.user() === null ? true : router.createUrlTree([auth.homeUrl()]);
 };
+
+/**
+ * Holding page for a signed-in account with no console role — a driver who has
+ * registered but not yet been linked by an admin. Sends privileged accounts on
+ * to their workspace and unauthenticated visitors to login, so no role loops.
+ */
+export const pendingGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  await auth.ensureSession();
+  if (auth.isAdmin()) {
+    return router.createUrlTree(['/']);
+  }
+  if (auth.isDriver()) {
+    return router.createUrlTree(['/driver/trips']);
+  }
+  return auth.user() !== null ? true : router.createUrlTree(['/login']);
+};

@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { adminGuard, driverGuard, loginPageGuard } from './core/guards';
+import { adminGuard, driverGuard, loginPageGuard, pendingGuard } from './core/guards';
 
 export const routes: Routes = [
   {
@@ -17,6 +17,11 @@ export const routes: Routes = [
     path: 'verify-email',
     loadComponent: () =>
       import('./pages/verify-email/verify-email').then((m) => m.VerifyEmailPage),
+  },
+  {
+    path: 'pending',
+    canActivate: [pendingGuard],
+    loadComponent: () => import('./pages/pending/pending').then((m) => m.PendingPage),
   },
   {
     path: 'driver',

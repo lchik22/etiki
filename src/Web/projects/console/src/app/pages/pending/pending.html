@@ -1,0 +1,17 @@
+<main class="flex min-h-screen items-center justify-center bg-gray-50 px-6">
+  <div class="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow">
+    <h1 class="text-2xl font-bold">{{ 'pending.title' | transloco }}</h1>
+    <p class="text-sm text-gray-600">{{ 'pending.body' | transloco }}</p>
+    @if (email) {
+      <p class="text-sm text-gray-500">{{ 'pending.signedInAs' | transloco: { email } }}</p>
+    }
+    <button type="button" (click)="recheck()" [disabled]="checking()"
+            class="rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50">
+      {{ (checking() ? 'pending.checking' : 'pending.recheck') | transloco }}
+    </button>
+    <button type="button" (click)="signOut()"
+            class="text-sm text-gray-600 underline">
+      {{ 'pending.signOut' | transloco }}
+    </button>
+  </div>
+</main>

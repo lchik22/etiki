@@ -11,6 +11,14 @@
       "failed": "Sign-in failed. Try again in a moment."
     }
   },
+  "pending": {
+    "title": "Account awaiting activation",
+    "body": "Your email is confirmed. An administrator still needs to link your account to your driver profile before you can use the console. This usually happens during onboarding.",
+    "signedInAs": "Signed in as {{email}}.",
+    "recheck": "Check again",
+    "checking": "Checking…",
+    "signOut": "Sign out"
+  },
   "register": {
     "title": "Create an account",
     "email": "Email",
