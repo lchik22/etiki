@@ -58,6 +58,7 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
 
     private sealed record Earning(
         long BookingId,
+        string Status,
         string CollectedBy,
         decimal CommissionPct,
         int GrossTetri,
@@ -315,6 +316,67 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task Earnings_ShouldEarnOnRetainedRevenue_ForPenalisedCancellations()
+    {
+        var driver = await CreateDriverAsync(commissionPct: 10m);
+        var routeId = await CreateRouteAsync();
+        var baseDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-30);
+
+        // A completed trip earns on its full price.
+        var completed = await CreateConfirmedBookingAsync(
+            driver.DriverId, routeId, baseDate, PaymentMethod.Online, 10_000, complete: true);
+        // A traveler cancellation earns on the non-refunded remainder.
+        var partiallyCancelled = await CreateConfirmedBookingAsync(
+            driver.DriverId, routeId, baseDate.AddDays(1), PaymentMethod.Online, 10_000);
+        await CancelByTravelerAsync(partiallyCancelled, refundTetri: 4_000);
+        // An offline cancellation retains the commission as a negative net.
+        var offlineCancelled = await CreateConfirmedBookingAsync(
+            driver.DriverId, routeId, baseDate.AddDays(2), PaymentMethod.Offline, 10_000);
+        await CancelByTravelerAsync(offlineCancelled, refundTetri: 4_000);
+        // A fully refunded cancellation retains nothing and is excluded.
+        var fullyRefunded = await CreateConfirmedBookingAsync(
+            driver.DriverId, routeId, baseDate.AddDays(3), PaymentMethod.Online, 10_000);
+        await CancelByTravelerAsync(fullyRefunded, refundTetri: 10_000);
+
+        using var client = await CreateDriverClientAsync(driver);
+
+        var response = await client.GetAsync("/api/v1/driver/earnings?page=1&pageSize=20");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var earnings = (await response.Content.ReadFromJsonAsync<Earnings>())!;
+        earnings.Items.Should().NotContain(item => item.BookingId == fullyRefunded);
+        earnings.Total.Should().Be(3);
+        earnings.Items.Single(item => item.BookingId == completed).Should().BeEquivalentTo(new
+        {
+            Status = "completed",
+            CollectedBy = "platform",
+            GrossTetri = 10_000,
+            CommissionTetri = 1_000,
+            NetTetri = 9_000,
+        });
+        earnings.Items.Single(item => item.BookingId == partiallyCancelled).Should().BeEquivalentTo(new
+        {
+            Status = "cancelled_by_traveler",
+            CollectedBy = "platform",
+            GrossTetri = 6_000,
+            CommissionTetri = 600,
+            NetTetri = 5_400,
+        });
+        earnings.Items.Single(item => item.BookingId == offlineCancelled).Should().BeEquivalentTo(new
+        {
+            Status = "cancelled_by_traveler",
+            CollectedBy = "driver",
+            GrossTetri = 6_000,
+            CommissionTetri = 600,
+            NetTetri = -600,
+        });
+        // Summary totals sum the visible lines (D-041).
+        earnings.TotalGrossTetri.Should().Be(22_000);
+        earnings.TotalCommissionTetri.Should().Be(2_200);
+        earnings.TotalNetTetri.Should().Be(13_800);
+    }
+
+    [Fact]
     public async Task DriverEndpoints_ShouldRequireDriverRole()
     {
         using var anonymous = CreateClient();
@@ -436,6 +498,19 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
         }
 
         return bookingId;
+    }
+
+    private async Task CancelByTravelerAsync(long bookingId, int refundTetri)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var machine = scope.ServiceProvider.GetRequiredService<IBookingStateMachine>();
+        // An admin override fixes the refund so the retained remainder is deterministic.
+        var result = await machine.CancelByTravelerAsync(
+            bookingId,
+            BookingActor.ForAdmin(1),
+            note: "test",
+            refundOverrideTetri: refundTetri);
+        result.Outcome.Should().Be(BookingCancelOutcome.Cancelled);
     }
 
     private async Task<long> CreateBookingAsync(

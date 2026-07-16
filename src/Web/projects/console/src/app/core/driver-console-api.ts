@@ -87,6 +87,7 @@ export interface DriverEarning {
   publicCode: string;
   routeTitle: string;
   travelDate: string;
+  status: string;
   collectedBy: 'platform' | 'driver';
   commissionPct: number;
   grossTetri: number;

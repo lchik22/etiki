@@ -74,6 +74,7 @@ public sealed record DriverEarningResponse(
     string PublicCode,
     string RouteTitle,
     DateOnly TravelDate,
+    string Status,
     string CollectedBy,
     decimal CommissionPct,
     int GrossTetri,
@@ -469,10 +470,15 @@ public static class DriverConsoleEndpoints
             return TypedResults.NotFound();
         }
 
+        // A completed trip earns on its full price; a traveler cancellation
+        // earns on whatever the penalty left with the platform after the refund.
+        // Both carry a committed driver and a commission snapshot; every other
+        // status either has no driver or retained no money for the driver.
         var rows = await db.Bookings
             .AsNoTracking()
             .Where(booking => booking.DriverId == driverId
-                && booking.Status == BookingStatus.Completed)
+                && (booking.Status == BookingStatus.Completed
+                    || booking.Status == BookingStatus.CancelledByTraveler))
             .OrderByDescending(booking => booking.TravelDate)
             .ThenByDescending(booking => booking.Id)
             .Select(booking => new
@@ -481,32 +487,55 @@ public static class DriverConsoleEndpoints
                 booking.PublicCode,
                 RouteTitle = booking.RouteProduct.TitleEn,
                 booking.TravelDate,
+                booking.Status,
                 booking.CollectedBy,
                 booking.CommissionPct,
                 booking.TotalTetri,
+                // Authoritative refund from the cancellation transition; null for
+                // completed trips and for legacy cancellations written before the
+                // refund column existed.
+                RefundTetri = db.BookingStateTransitions
+                    .Where(transition => transition.BookingId == booking.Id
+                        && transition.ToStatus == BookingStatus.CancelledByTraveler)
+                    .OrderByDescending(transition => transition.Id)
+                    .Select(transition => transition.RefundTetri)
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
-        var calculated = rows.Select(row =>
+        var calculated = new List<DriverEarningResponse>();
+        foreach (var row in rows)
         {
+            // Revenue the platform kept for this booking: the full price for a
+            // completed trip, or the non-refunded remainder of a cancellation.
+            // An unknown refund is treated as a full refund, so nothing is earned.
+            var grossTetri = row.Status == BookingStatus.Completed
+                ? row.TotalTetri
+                : row.TotalTetri - (row.RefundTetri ?? row.TotalTetri);
+            if (grossTetri <= 0)
+            {
+                continue;
+            }
+
             var commissionPct = row.CommissionPct
                 ?? throw new InvalidOperationException(
-                    $"Completed booking {row.Id} has no commission snapshot.");
+                    $"Booking {row.Id} has no commission snapshot.");
             var amounts = DriverEarningsCalculator.Calculate(
-                row.TotalTetri,
+                grossTetri,
                 commissionPct,
                 row.CollectedBy);
-            return new DriverEarningResponse(
+            calculated.Add(new DriverEarningResponse(
                 row.Id,
                 row.PublicCode,
                 row.RouteTitle,
                 row.TravelDate,
+                StatusValue(row.Status),
                 CollectedByValue(row.CollectedBy),
                 commissionPct,
                 amounts.GrossTetri,
                 amounts.CommissionTetri,
-                amounts.NetTetri);
-        }).ToList();
+                amounts.NetTetri));
+        }
         var items = calculated
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
