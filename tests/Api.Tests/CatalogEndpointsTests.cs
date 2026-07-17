@@ -95,6 +95,36 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task ListRoutes_ShouldFilterByTag_OnStopsAndDeparture()
+    {
+        await SeedCatalogAsync();
+        using var client = factory.CreateClient();
+
+        // "history" tags a stop; "test-city" tags the departure place.
+        var byStopTag = (await client.GetFromJsonAsync<List<RouteSummaryResponse>>(
+            "/api/v1/routes?tag=history"))!;
+        byStopTag.Should().Contain(r => r.Slug == PublishedRouteSlug);
+
+        var byDepartureTag = (await client.GetFromJsonAsync<List<RouteSummaryResponse>>(
+            "/api/v1/routes?tag=test-city"))!;
+        byDepartureTag.Should().Contain(r => r.Slug == PublishedRouteSlug);
+        // The draft route shares the departure place; publishing still gates the list.
+        byDepartureTag.Should().NotContain(r => r.Slug == UnpublishedRouteSlug);
+    }
+
+    [Fact]
+    public async Task ListRoutes_ShouldReturnNothing_WhenTagMatchesNoPlace()
+    {
+        await SeedCatalogAsync();
+        using var client = factory.CreateClient();
+
+        var routes = (await client.GetFromJsonAsync<List<RouteSummaryResponse>>(
+            "/api/v1/routes?tag=test-no-such-tag"))!;
+
+        routes.Should().NotContain(r => r.Slug == PublishedRouteSlug);
+    }
+
+    [Fact]
     public async Task ListAddOns_ShouldReturnOnlyActiveAddOns_WithGelPrices()
     {
         await SeedAddOnsAsync();
@@ -183,7 +213,13 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
             return;
         }
 
-        var departure = new Place { Slug = "test-capital", NameEn = "Test Capital", Region = "Test Region" };
+        var departure = new Place
+        {
+            Slug = "test-capital",
+            NameEn = "Test Capital",
+            Region = "Test Region",
+            Tags = ["test-city"],
+        };
         var fortress = new Place
         {
             Slug = "test-fortress",

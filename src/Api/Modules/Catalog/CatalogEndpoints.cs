@@ -102,11 +102,26 @@ public static class CatalogEndpoints
         return TypedResults.Ok(response);
     }
 
-    private static async Task<IResult> ListRoutes(AppDbContext db, CancellationToken cancellationToken)
+    /// <summary>
+    /// Lists published routes, optionally narrowed to a theme. A route carries a
+    /// theme when its departure or any of its stops is tagged with it, so themes
+    /// come from the place vocabulary rather than a separate route taxonomy.
+    /// </summary>
+    private static async Task<IResult> ListRoutes(
+        string? tag, AppDbContext db, CancellationToken cancellationToken)
     {
-        var routes = await db.RouteProducts
+        var query = db.RouteProducts
             .AsNoTracking()
-            .Where(r => r.Published)
+            .Where(r => r.Published);
+
+        if (!string.IsNullOrWhiteSpace(tag))
+        {
+            query = query.Where(r =>
+                r.DeparturePlace.Tags.Contains(tag) ||
+                r.Stops.Any(s => s.Place.Tags.Contains(tag)));
+        }
+
+        var routes = await query
             .OrderBy(r => r.TitleEn)
             .Select(r => new
             {

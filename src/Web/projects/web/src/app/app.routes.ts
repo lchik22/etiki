@@ -33,6 +33,8 @@ export const routes: Routes = [
         path: 'routes',
         loadComponent: () => import('./pages/routes/routes').then((m) => m.RoutesPage),
         resolve: { routes: routesResolver },
+        // Theme switching only changes ?tag=, which must re-run the resolver.
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
       },
       {
         path: 'routes/:slug',

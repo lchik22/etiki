@@ -10,6 +10,18 @@ import { SiteHeader } from '../../shared/site-header/site-header';
 
 const FEATURED_LIMIT = 4;
 
+/**
+ * Themed shortcuts into the route list. Each `tag` is matched against the place
+ * catalog's tag vocabulary, so these values must exist in the imported places
+ * for the link to return anything.
+ * TODO(lasha): confirm these tag values against data/seeds/places.csv.
+ */
+const NICHE_ENTRY_POINTS: readonly { tag: string; titleKey: string; bodyKey: string }[] = [
+  { tag: 'wine', titleKey: 'home.niche.wineTitle', bodyKey: 'home.niche.wineBody' },
+  { tag: 'mountains', titleKey: 'home.niche.mountainsTitle', bodyKey: 'home.niche.mountainsBody' },
+  { tag: 'orthodox', titleKey: 'home.niche.orthodoxTitle', bodyKey: 'home.niche.orthodoxBody' },
+];
+
 @Component({
   selector: 'app-home',
   imports: [RouterLink, TranslocoPipe, SiteHeader],
@@ -22,6 +34,7 @@ export class HomePage {
   ).slice(0, FEATURED_LIMIT);
   protected readonly routesPath = `/${DEFAULT_LOCALE}/routes`;
   protected readonly bookPath = `/${DEFAULT_LOCALE}/book`;
+  protected readonly niches = NICHE_ENTRY_POINTS;
 
   constructor() {
     inject(SeoService).apply({

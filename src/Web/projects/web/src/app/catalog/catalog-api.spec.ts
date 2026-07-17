@@ -26,6 +26,13 @@ describe('CatalogApi', () => {
     await expect(result).resolves.toEqual([]);
   });
 
+  it('narrows the list to a theme tag when given one', () => {
+    void api.routes('wine');
+    const call = http.expectOne((r) => r.url === '/api/v1/routes');
+    expect(call.request.params.get('tag')).toBe('wine');
+    call.flush([]);
+  });
+
   it('requests a route by url-encoded slug', () => {
     void api.route('kazbegi day');
     const call = http.expectOne('/api/v1/routes/kazbegi%20day');

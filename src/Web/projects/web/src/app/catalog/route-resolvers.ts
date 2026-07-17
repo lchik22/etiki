@@ -9,9 +9,12 @@ import { CatalogApi, RouteDetail, RouteSummary } from './catalog-api';
  * markup). A catalog outage degrades to an empty list rather than a failed
  * navigation.
  */
-export const routesResolver: ResolveFn<RouteSummary[]> = async () => {
+export const routesResolver: ResolveFn<RouteSummary[]> = async (
+  snapshot: ActivatedRouteSnapshot,
+) => {
+  const tag = snapshot.queryParamMap.get('tag') ?? undefined;
   try {
-    return await inject(CatalogApi).routes();
+    return await inject(CatalogApi).routes(tag);
   } catch {
     return [];
   }

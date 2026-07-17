@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -85,8 +85,10 @@ export interface PublicDriver {
 export class CatalogApi {
   private readonly http = inject(HttpClient);
 
-  routes(): Promise<RouteSummary[]> {
-    return firstValueFrom(this.http.get<RouteSummary[]>('/api/v1/routes'));
+  /** Published routes, optionally narrowed to a place-tag theme. */
+  routes(tag?: string): Promise<RouteSummary[]> {
+    const params = tag ? new HttpParams().set('tag', tag) : undefined;
+    return firstValueFrom(this.http.get<RouteSummary[]>('/api/v1/routes', { params }));
   }
 
   route(slug: string): Promise<RouteDetail> {

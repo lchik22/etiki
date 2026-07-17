@@ -6,11 +6,22 @@
       {{ 'routes.title' | transloco }}
     </h1>
     <p class="mt-2 max-w-prose text-gray-600">{{ 'routes.intro' | transloco }}</p>
+
+    @if (activeTag(); as tag) {
+      <p class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+        <span class="rounded-full bg-gray-900 px-3 py-1 font-medium text-white">
+          {{ 'routes.filteredBy' | transloco: { tag } }}
+        </span>
+        <a [routerLink]="routesPath" class="font-semibold text-gray-900 underline">
+          {{ 'routes.clearFilter' | transloco }}
+        </a>
+      </p>
+    }
   </header>
 
-  @if (routes.length) {
+  @if (routes().length) {
     <ul class="grid gap-6 sm:grid-cols-2">
-      @for (route of routes; track route.slug) {
+      @for (route of routes(); track route.slug) {
         <li>
           <a
             [routerLink]="detailPath(route.slug)"
@@ -45,7 +56,11 @@
     </ul>
   } @else {
     <p class="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
-      {{ 'routes.empty' | transloco }}
+      @if (activeTag()) {
+        {{ 'routes.emptyForTag' | transloco }}
+      } @else {
+        {{ 'routes.empty' | transloco }}
+      }
     </p>
   }
 </main>

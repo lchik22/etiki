@@ -17,9 +17,26 @@
       "step1Title": "Pick a route",
       "step1Body": "Choose a curated day trip or transfer with a fixed, per-vehicle price.",
       "step2Title": "Request a trip",
-      "step2Body": "Tell us your date, pickup, and passengers. No payment to hold a request.",
+      "step2Body": "Tell us your date, pickup, and passengers — it takes a minute.",
       "step3Title": "Confirmed within the hour",
       "step3Body": "A vetted local driver confirms, and we email you their details."
+    },
+    "trust": {
+      "vettedTitle": "Vetted local drivers",
+      "vettedBody": "We check every driver's licence, insurance, and vehicle documents before they take a trip.",
+      "priceTitle": "One fixed price",
+      "priceBody": "The price you see covers the whole vehicle for the whole trip. Nothing is metered.",
+      "currencyTitle": "Clear totals in GEL",
+      "currencyBody": "You see the full total before you send a request, and you are always charged in GEL."
+    },
+    "niche": {
+      "title": "Where do you want to go?",
+      "wineTitle": "Wine country",
+      "wineBody": "Cellars, tastings, and the vineyards of Georgia's wine regions.",
+      "mountainsTitle": "Mountains",
+      "mountainsBody": "High passes and peaks, with a driver who knows the roads.",
+      "orthodoxTitle": "Orthodox heritage",
+      "orthodoxBody": "Cathedrals, cave monasteries, and centuries-old churches."
     },
     "featuredTitle": "Popular routes",
     "viewAllRoutes": "View all routes"
@@ -40,7 +57,10 @@
     "metaDescription": "Browse fixed-price day trips and transfers departing Tbilisi with a vetted local driver.",
     "title": "Routes and day trips",
     "intro": "Curated trips departing Tbilisi at fixed, per-vehicle prices. Pick one to see the itinerary and request a driver.",
-    "empty": "Routes are not available right now. Please check back shortly."
+    "filteredBy": "Theme: {{tag}}",
+    "clearFilter": "Show all routes",
+    "empty": "Routes are not available right now. Please check back shortly.",
+    "emptyForTag": "No routes match this theme yet. Browse all routes instead."
   },
   "routeDetail": {
     "departsFrom": "Departs {{place}}",
