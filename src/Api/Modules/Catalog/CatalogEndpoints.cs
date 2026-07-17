@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Api.Domain;
 using Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +83,7 @@ public static class CatalogEndpoints
         group.MapGet("/routes/{slug}", GetRoute);
         group.MapGet("/addons", ListAddOns);
         group.MapGet("/drivers", ListDrivers);
+        group.MapGet("/drivers/{id:long}", GetDriver);
 
         return app;
     }
@@ -194,34 +196,58 @@ public static class CatalogEndpoints
         return TypedResults.Ok(response);
     }
 
+    /// <summary>
+    /// The only shape in which a driver is exposed publicly: display fields
+    /// only. Plate, contact and dispatch data, commission, and vetting state
+    /// must never appear here. Both public driver endpoints share it so the two
+    /// can never drift apart.
+    /// </summary>
+    private static readonly Expression<Func<Driver, PublicDriverResponse>> ToPublicDriver =
+        d => new PublicDriverResponse(
+            d.Id,
+            d.DisplayName,
+            d.BioEn,
+            d.Languages,
+            d.Photo,
+            d.Vehicles
+                .OrderBy(v => v.Id)
+                .Select(v => new PublicVehicleResponse(
+                    v.VehicleClass.Code,
+                    v.VehicleClass.NameEn,
+                    v.Make,
+                    v.Model,
+                    v.Year,
+                    v.Seats,
+                    v.Photos))
+                .ToList());
+
     private static async Task<IResult> ListDrivers(AppDbContext db, CancellationToken cancellationToken)
     {
-        // Public projection: display fields only. Plate, contact and dispatch data,
-        // commission, and vetting state must never appear here.
         var drivers = await db.Drivers
             .AsNoTracking()
             .Where(d => d.Status == DriverStatus.Active)
             .OrderBy(d => d.DisplayName)
-            .Select(d => new PublicDriverResponse(
-                d.Id,
-                d.DisplayName,
-                d.BioEn,
-                d.Languages,
-                d.Photo,
-                d.Vehicles
-                    .OrderBy(v => v.Id)
-                    .Select(v => new PublicVehicleResponse(
-                        v.VehicleClass.Code,
-                        v.VehicleClass.NameEn,
-                        v.Make,
-                        v.Model,
-                        v.Year,
-                        v.Seats,
-                        v.Photos))
-                    .ToList()))
+            .Select(ToPublicDriver)
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok(drivers);
+    }
+
+    /// <summary>
+    /// A single driver's public profile. Only active drivers are addressable:
+    /// applicants and suspended drivers answer 404 rather than revealing that
+    /// the record exists.
+    /// </summary>
+    private static async Task<IResult> GetDriver(
+        long id, AppDbContext db, CancellationToken cancellationToken)
+    {
+        var driver = await db.Drivers
+            .AsNoTracking()
+            .Where(d => d.Id == id && d.Status == DriverStatus.Active)
+            .Select(ToPublicDriver)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return driver is null ? TypedResults.NotFound() : TypedResults.Ok(driver);
     }
 
     private static PlaceResponse ToPlaceResponse(Place place) => new(

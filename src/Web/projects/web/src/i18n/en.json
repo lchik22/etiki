@@ -4,7 +4,28 @@
   },
   "nav": {
     "routes": "Routes",
+    "drivers": "Drivers",
     "book": "Request a trip"
+  },
+  "drivers": {
+    "metaTitle": "Our drivers in Georgia — ETIKI",
+    "metaDescription": "Meet the vetted local drivers who run ETIKI trips: languages spoken, vehicles, and experience.",
+    "title": "Our drivers",
+    "intro": "Every driver is vetted before their first trip. Here is who you travel with.",
+    "speaks": "Speaks {{languages}}",
+    "empty": "Driver profiles are not available right now. Please check back shortly."
+  },
+  "driverProfile": {
+    "metaFallback": "{{name}} is a vetted local driver running fixed-price trips across Georgia with ETIKI.",
+    "about": "About",
+    "vehicles": "Vehicles",
+    "seats": "{{seats}} seats",
+    "reviews": "Reviews",
+    "reviewsEmpty": "No reviews yet. Reviews appear here once travellers have completed trips with this driver.",
+    "bookCta": "Request a trip",
+    "notFoundTitle": "Driver not found",
+    "notFoundBody": "This driver profile is not available. Browse the drivers currently taking trips.",
+    "backToDrivers": "Back to all drivers"
   },
   "home": {
     "title": "ETIKI",

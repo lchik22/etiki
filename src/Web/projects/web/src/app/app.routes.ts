@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Route, Routes, UrlSegment } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 
+import { driverResolver, driversResolver } from './catalog/driver-resolvers';
 import { routeDetailResolver, routesResolver } from './catalog/route-resolvers';
 import { DEFAULT_LOCALE, isSupportedLocale } from './locales';
 
@@ -41,6 +42,17 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/route-detail/route-detail').then((m) => m.RouteDetailPage),
         resolve: { routeDetail: routeDetailResolver },
+      },
+      {
+        path: 'drivers',
+        loadComponent: () => import('./pages/drivers/drivers').then((m) => m.DriversPage),
+        resolve: { drivers: driversResolver },
+      },
+      {
+        path: 'drivers/:id',
+        loadComponent: () =>
+          import('./pages/driver-profile/driver-profile').then((m) => m.DriverProfilePage),
+        resolve: { driver: driverResolver },
       },
       {
         path: 'book',

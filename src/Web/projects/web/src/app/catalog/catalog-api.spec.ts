@@ -44,4 +44,13 @@ describe('CatalogApi', () => {
     void api.drivers();
     http.expectOne('/api/v1/drivers').flush([]);
   });
+
+  it('requests a single driver profile by id', async () => {
+    const result = api.driver(42);
+    const call = http.expectOne('/api/v1/drivers/42');
+    expect(call.request.method).toBe('GET');
+    call.flush({ id: 42, displayName: 'Giorgi', vehicles: [] });
+
+    await expect(result).resolves.toMatchObject({ id: 42, displayName: 'Giorgi' });
+  });
 });

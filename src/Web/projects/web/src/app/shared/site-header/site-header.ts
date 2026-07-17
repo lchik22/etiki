@@ -14,5 +14,6 @@ import { DEFAULT_LOCALE } from '../../locales';
 export class SiteHeader {
   protected readonly homePath = `/${DEFAULT_LOCALE}`;
   protected readonly routesPath = `/${DEFAULT_LOCALE}/routes`;
+  protected readonly driversPath = `/${DEFAULT_LOCALE}/drivers`;
   protected readonly bookPath = `/${DEFAULT_LOCALE}/book`;
 }

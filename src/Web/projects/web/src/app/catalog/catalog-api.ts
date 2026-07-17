@@ -98,4 +98,8 @@ export class CatalogApi {
   drivers(): Promise<PublicDriver[]> {
     return firstValueFrom(this.http.get<PublicDriver[]>('/api/v1/drivers'));
   }
+
+  driver(id: number): Promise<PublicDriver> {
+    return firstValueFrom(this.http.get<PublicDriver>(`/api/v1/drivers/${id}`));
+  }
 }

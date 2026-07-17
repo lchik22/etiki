@@ -157,6 +157,63 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task GetDriver_ShouldReturnTheActiveDriversPublicProfile()
+    {
+        await SeedCatalogAsync();
+        using var client = factory.CreateClient();
+        var id = await ActiveDriverIdAsync();
+
+        var driver = (await client.GetFromJsonAsync<PublicDriverResponse>($"/api/v1/drivers/{id}"))!;
+
+        driver.DisplayName.Should().Be("Test Active Driver");
+        driver.BioEn.Should().Be("Test bio.");
+        driver.Languages.Should().Equal("en", "ka");
+        driver.Vehicles.Should().ContainSingle().Which.Make.Should().Be("TestMake");
+    }
+
+    [Fact]
+    public async Task GetDriver_ShouldReturnNotFound_WhenDriverIsNotActive()
+    {
+        await SeedCatalogAsync();
+        using var client = factory.CreateClient();
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var vettingId = await db.Drivers
+            .Where(d => d.DisplayName == "Test Vetting Driver")
+            .Select(d => d.Id)
+            .FirstAsync();
+
+        // A driver under vetting must not be addressable, and the 404 must not
+        // distinguish "exists but hidden" from "never existed".
+        var response = await client.GetAsync($"/api/v1/drivers/{vettingId}");
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task GetDriver_ShouldReturnNotFound_WhenDriverIsUnknown()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/v1/drivers/999999999");
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task GetDriver_ShouldNotExposeInternalFields()
+    {
+        await SeedCatalogAsync();
+        using var client = factory.CreateClient();
+        var id = await ActiveDriverIdAsync();
+
+        var json = await client.GetStringAsync($"/api/v1/drivers/{id}");
+
+        json.Should().NotContain(ActiveDriverPlate);
+        json.Should().NotContain(ActiveDriverTelegramChatId.ToString());
+        json.Should().NotContainAny("plate", "telegramChatId", "commissionPctOverride", "userId", "status");
+    }
+
+    [Fact]
     public async Task ListDrivers_ShouldNotExposeInternalFields()
     {
         await SeedCatalogAsync();
@@ -167,6 +224,16 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
         json.Should().NotContain(ActiveDriverPlate);
         json.Should().NotContain(ActiveDriverTelegramChatId.ToString());
         json.Should().NotContainAny("plate", "telegramChatId", "commissionPctOverride", "userId", "status");
+    }
+
+    private async Task<long> ActiveDriverIdAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Drivers
+            .Where(d => d.DisplayName == "Test Active Driver")
+            .Select(d => d.Id)
+            .FirstAsync();
     }
 
     /// <summary>
