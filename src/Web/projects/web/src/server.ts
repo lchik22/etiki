@@ -32,6 +32,20 @@ app.get('/sitemap.xml', async (_req, res) => {
 });
 
 /**
+ * robots.txt must carry the sitemap's absolute URL, which depends on the host
+ * the site is served from, so it is generated per request rather than shipped
+ * as a static asset. The front proxy passes the public Host header through.
+ */
+app.get('/robots.txt', (req, res) => {
+  const host = req.headers.host ?? 'localhost';
+  const scheme = host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https';
+  res
+    .status(200)
+    .type('text/plain')
+    .send(`User-agent: *\nAllow: /\n\nSitemap: ${scheme}://${host}/sitemap.xml\n`);
+});
+
+/**
  * Serve static files from /browser
  */
 app.use(

@@ -10,7 +10,7 @@ public class ImageVariantServiceTests
     private readonly ImageVariantService _service = new();
 
     [Fact]
-    public async Task CreateVariants_ShouldClampTargetWidthsToSourceWidth()
+    public async Task CreateVariants_ShouldServeEveryBreakpoint_AndClampContentToSourceWidth()
     {
         using var source = await CreatePngAsync(1200, 800);
 
@@ -18,12 +18,19 @@ public class ImageVariantServiceTests
 
         try
         {
-            variants.Select(v => v.Width).Should().Equal(400, 800, 1200);
+            // Breakpoint names are stable regardless of the source's pixel
+            // width; the content of a breakpoint the source cannot fill is
+            // the source-width rendition, never an upscale.
+            variants.Select(v => v.Width).Should().Equal(400, 800, 1600);
+            var pixelWidths = new List<int>();
             foreach (var variant in variants)
             {
                 var info = await Image.IdentifyAsync(variant.Content);
-                info.Width.Should().Be(variant.Width);
+                variant.Content.Position = 0;
+                pixelWidths.Add(info.Width);
             }
+
+            pixelWidths.Should().Equal(400, 800, 1200);
         }
         finally
         {
@@ -32,7 +39,7 @@ public class ImageVariantServiceTests
     }
 
     [Fact]
-    public async Task CreateVariants_ShouldProduceSingleVariant_WhenSourceIsSmallerThanAllTargets()
+    public async Task CreateVariants_ShouldServeEveryBreakpoint_WhenSourceIsSmallerThanAllTargets()
     {
         using var source = await CreatePngAsync(300, 200);
 
@@ -40,7 +47,13 @@ public class ImageVariantServiceTests
 
         try
         {
-            variants.Select(v => v.Width).Should().Equal(300);
+            variants.Select(v => v.Width).Should().Equal(400, 800, 1600);
+            foreach (var variant in variants)
+            {
+                var info = await Image.IdentifyAsync(variant.Content);
+                variant.Content.Position = 0;
+                info.Width.Should().Be(300);
+            }
         }
         finally
         {

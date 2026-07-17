@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideTransloco, TranslocoService } from '@jsverse/transloco';
 import { of } from 'rxjs';
 
+import { environment } from '../environments/environment';
 import { SeoService } from './seo.service';
 
 class StubLoader {
@@ -26,10 +27,15 @@ describe('SeoService', () => {
     TestBed.inject(TranslocoService).setActiveLang('en');
     seo = TestBed.inject(SeoService);
     document.getElementById('page-jsonld')?.remove();
+    document.getElementById('org-jsonld')?.remove();
   });
 
   function jsonLdElement(): HTMLScriptElement | null {
     return document.getElementById('page-jsonld') as HTMLScriptElement | null;
+  }
+
+  function metaContent(selector: string): string | null {
+    return document.querySelector(`meta[${selector}]`)?.getAttribute('content') ?? null;
   }
 
   it('publishes structured data as a parseable script', () => {
@@ -75,5 +81,63 @@ describe('SeoService', () => {
 
     expect(document.querySelectorAll('script[type="application/ld+json"]').length).toBe(1);
     expect(JSON.parse(jsonLdElement()!.textContent!).headline).toBe('Second');
+  });
+
+  it('sets the social-share tags alongside the basic metadata', () => {
+    seo.apply({
+      title: 'Kazbegi Day Trip',
+      description: 'A day in the mountains.',
+      path: 'routes/kazbegi',
+    });
+
+    expect(metaContent('property="og:title"')).toBe('Kazbegi Day Trip');
+    expect(metaContent('property="og:description"')).toBe('A day in the mountains.');
+    expect(metaContent('property="og:type"')).toBe('website');
+    expect(metaContent('property="og:url"')).toBe(
+      `${environment.publicBaseUrl}/en/routes/kazbegi`,
+    );
+    expect(metaContent('name="twitter:card"')).toBe('summary');
+    expect(metaContent('name="twitter:title"')).toBe('Kazbegi Day Trip');
+  });
+
+  it('marks editorial articles as such', () => {
+    seo.apply({ title: 'Money and ATMs', path: 'guides/money', type: 'article' });
+
+    expect(metaContent('property="og:type"')).toBe('article');
+  });
+
+  it('absolutizes a root-relative share image and drops it for the next page', () => {
+    seo.apply({ title: 'Driver', path: 'drivers/1', image: '/media/images/a/800.webp' });
+
+    expect(metaContent('property="og:image"')).toBe(
+      `${environment.publicBaseUrl}/media/images/a/800.webp`,
+    );
+    expect(metaContent('name="twitter:image"')).toBe(
+      `${environment.publicBaseUrl}/media/images/a/800.webp`,
+    );
+
+    seo.apply({ title: 'Drivers', path: 'drivers' });
+
+    expect(metaContent('property="og:image"')).toBeNull();
+    expect(metaContent('name="twitter:image"')).toBeNull();
+  });
+
+  it('resets page structured data on apply, so pages without any cannot inherit', () => {
+    seo.setJsonLd({ '@type': 'Article', headline: 'Left behind' });
+
+    seo.apply({ title: 'Drivers', path: 'drivers' });
+
+    expect(jsonLdElement()).toBeNull();
+  });
+
+  it('keeps the organization identity separate from page structured data', () => {
+    seo.setOrganizationJsonLd();
+    seo.apply({ title: 'Drivers', path: 'drivers' });
+
+    const org = document.getElementById('org-jsonld') as HTMLScriptElement;
+    expect(org).not.toBeNull();
+    const data = JSON.parse(org.textContent!);
+    expect(data['@type']).toBe('Organization');
+    expect(data.url).toBe(environment.publicBaseUrl);
   });
 });

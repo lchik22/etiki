@@ -45,6 +45,14 @@
 	}
 }
 
+# The www alias answers only with a permanent redirect, so the site has one
+# canonical host. Cloudflare terminates public TLS for the alias; the origin
+# certificate pair covers one label under the apex, which www is.
+www.{$WEB_HOST} {
+	tls /certs/origin.crt /certs/origin.key
+	redir https://{$WEB_HOST}{uri} permanent
+}
+
 {$CONSOLE_HOST} {
 	tls /certs/origin.crt /certs/origin.key
 	import security_headers

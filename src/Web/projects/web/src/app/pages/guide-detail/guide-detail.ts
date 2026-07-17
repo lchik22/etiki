@@ -28,7 +28,6 @@ export class GuideDetailPage {
         path: '',
         robots: 'noindex,follow',
       });
-      seo.setJsonLd(null);
       markNotFound();
       return;
     }
@@ -37,6 +36,7 @@ export class GuideDetailPage {
       title: guide.seoTitle ?? guide.title,
       description: guide.seoDescription ?? '',
       path: `guides/${guide.slug}`,
+      type: 'article',
     });
     seo.setJsonLd({
       '@context': 'https://schema.org',

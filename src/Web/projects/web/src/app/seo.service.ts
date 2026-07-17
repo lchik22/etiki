@@ -31,11 +31,16 @@ export interface PageSeo {
   path: string;
   /** Indexing directive; private/account-like pages set noindex explicitly. */
   robots?: string;
+  /** Open Graph object type; editorial articles say so, everything else is a page. */
+  type?: 'website' | 'article';
+  /** Share image, absolute or root-relative; pages without one share none. */
+  image?: string;
 }
 
 /**
- * Sets per-page title, meta description, canonical, and hreflang alternates.
- * Runs during server rendering so the tags are present in the initial HTML.
+ * Sets per-page title, meta description, social-share (Open Graph/Twitter)
+ * tags, canonical, and hreflang alternates. Runs during server rendering so
+ * the tags are present in the initial HTML.
  */
 @Injectable({ providedIn: 'root' })
 export class SeoService {
@@ -44,7 +49,14 @@ export class SeoService {
   private readonly transloco = inject(TranslocoService);
   private readonly document = inject(DOCUMENT);
 
+  /**
+   * Applies the page's metadata and resets its structured data: a page that
+   * publishes JSON-LD calls `setJsonLd` after this, and one that does not
+   * cannot inherit the previous page's during client-side navigation.
+   */
   apply(seo: PageSeo): void {
+    this.setJsonLd(null);
+
     const title = seo.title ?? (seo.titleKey ? this.transloco.translate(seo.titleKey) : '');
     const description =
       seo.description ?? (seo.descriptionKey ? this.transloco.translate(seo.descriptionKey) : '');
@@ -53,7 +65,33 @@ export class SeoService {
     this.meta.updateTag({ name: 'robots', content: seo.robots ?? 'index,follow' });
 
     const suffix = seo.path ? `/${seo.path}` : '';
-    this.setLink('canonical', undefined, this.absoluteUrl(this.transloco.getActiveLang(), suffix));
+    const pageUrl = this.absoluteUrl(this.transloco.getActiveLang(), suffix);
+
+    this.meta.updateTag({ property: 'og:title', content: title ?? '' });
+    this.meta.updateTag({ property: 'og:description', content: description ?? '' });
+    this.meta.updateTag({ property: 'og:type', content: seo.type ?? 'website' });
+    this.meta.updateTag({ property: 'og:url', content: pageUrl });
+    this.meta.updateTag({
+      property: 'og:site_name',
+      content: this.transloco.translate('brand.name') ?? '',
+    });
+    this.meta.updateTag({ name: 'twitter:card', content: 'summary' });
+    this.meta.updateTag({ name: 'twitter:title', content: title ?? '' });
+    this.meta.updateTag({ name: 'twitter:description', content: description ?? '' });
+
+    const image =
+      seo.image && seo.image.startsWith('/')
+        ? `${environment.publicBaseUrl}${seo.image}`
+        : seo.image;
+    if (image) {
+      this.meta.updateTag({ property: 'og:image', content: image });
+      this.meta.updateTag({ name: 'twitter:image', content: image });
+    } else {
+      this.meta.removeTag('property="og:image"');
+      this.meta.removeTag('name="twitter:image"');
+    }
+
+    this.setLink('canonical', undefined, pageUrl);
     for (const locale of SUPPORTED_LOCALES) {
       this.setLink('alternate', locale, this.absoluteUrl(locale, suffix));
     }
@@ -63,11 +101,32 @@ export class SeoService {
 
   /**
    * Publishes structured data for the current page, replacing whatever the
-   * previous page left behind. Passing null clears it, so a page without
-   * structured data cannot inherit the last page's.
+   * previous page left behind. `apply` clears it, so call this after `apply`.
    */
   setJsonLd(data: object | null): void {
-    const id = 'page-jsonld';
+    this.setJsonLdScript('page-jsonld', data);
+  }
+
+  /**
+   * Publishes the sitewide Organization identity in its own script element,
+   * separate from per-page structured data so page navigation never removes
+   * it. Called once from the app root.
+   */
+  setOrganizationJsonLd(): void {
+    this.setJsonLdScript('org-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: this.transloco.translate('brand.name'),
+      url: environment.publicBaseUrl,
+      ...(environment.contactEmail ? { email: environment.contactEmail } : {}),
+    });
+  }
+
+  absoluteUrlFor(path: string): string {
+    return this.absoluteUrl(this.transloco.getActiveLang(), path ? `/${path}` : '');
+  }
+
+  private setJsonLdScript(id: string, data: object | null): void {
     this.document.getElementById(id)?.remove();
     if (data === null) {
       return;
@@ -78,10 +137,6 @@ export class SeoService {
     script.type = 'application/ld+json';
     script.textContent = serializeJsonLd(data);
     this.document.head.appendChild(script);
-  }
-
-  absoluteUrlFor(path: string): string {
-    return this.absoluteUrl(this.transloco.getActiveLang(), path ? `/${path}` : '');
   }
 
   private absoluteUrl(locale: string, suffix: string): string {

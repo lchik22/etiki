@@ -42,6 +42,5 @@ export class ContentPageComponent {
       });
       markNotFound();
     }
-    seo.setJsonLd(null);
   }
 }

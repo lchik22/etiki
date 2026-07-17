@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { PublicDriver } from '../../catalog/catalog-api';
-import { mediaUrl } from '../../core/media-url';
+import { mediaSrcset, mediaVariantUrl } from '../../core/media-url';
 import { markNotFound } from '../../core/not-found-response';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
@@ -32,6 +32,7 @@ export class DriverProfilePage {
           this.driver.bioEn ??
           transloco.translate('driverProfile.metaFallback', { name: this.driver.displayName }),
         path: `drivers/${this.driver.id}`,
+        ...(this.driver.photo ? { image: mediaVariantUrl(this.driver.photo, 800) } : {}),
       });
     } else {
       seo.apply({
@@ -45,6 +46,10 @@ export class DriverProfilePage {
   }
 
   protected photoUrl(key: string): string {
-    return mediaUrl(key);
+    return mediaVariantUrl(key, 400);
+  }
+
+  protected photoSrcset(key: string): string | null {
+    return mediaSrcset(key);
   }
 }

@@ -3,7 +3,12 @@ using SixLabors.ImageSharp.Processing;
 
 namespace Api.Modules.Ops;
 
-/// <summary>One webp rendition of an uploaded image; the stream is positioned at 0.</summary>
+/// <summary>
+/// One webp rendition of an uploaded image; the stream is positioned at 0.
+/// <see cref="Width"/> is the breakpoint the rendition serves, which becomes
+/// part of its storage key; the encoded image can be narrower when the source
+/// could not fill the breakpoint.
+/// </summary>
 public sealed record ImageVariant(int Width, MemoryStream Content) : IDisposable
 {
     public void Dispose() => Content.Dispose();
@@ -11,8 +16,11 @@ public sealed record ImageVariant(int Width, MemoryStream Content) : IDisposable
 
 /// <summary>
 /// Re-encodes an uploaded image as webp at standard display widths (srcset
-/// breakpoints). Images are never upscaled: target widths are clamped to the
-/// source width. Orientation is baked in and metadata is dropped — EXIF from a
+/// breakpoints). Every breakpoint is always produced so variant keys are the
+/// same for every image set — consumers derive srcset URLs from the original
+/// key by naming rule alone. Images are never upscaled: a breakpoint the
+/// source cannot fill carries the source-width rendition, encoded once and
+/// reused. Orientation is baked in and metadata is dropped — EXIF from a
 /// phone camera can carry GPS coordinates.
 /// </summary>
 public sealed class ImageVariantService
@@ -29,20 +37,22 @@ public sealed class ImageVariantService
         image.Metadata.XmpProfile = null;
         image.Metadata.IptcProfile = null;
 
-        var widths = TargetWidths
-            .Select(width => Math.Min(width, image.Width))
-            .Distinct()
-            .OrderBy(width => width);
-
+        var encodedByPixelWidth = new Dictionary<int, byte[]>();
         var variants = new List<ImageVariant>();
-        foreach (var width in widths)
+        foreach (var target in TargetWidths)
         {
-            // Height 0 = derive from the aspect ratio.
-            using var scaled = image.Clone(x => x.Resize(width, 0));
-            var content = new MemoryStream();
-            await scaled.SaveAsWebpAsync(content, cancellationToken);
-            content.Position = 0;
-            variants.Add(new ImageVariant(width, content));
+            var pixelWidth = Math.Min(target, image.Width);
+            if (!encodedByPixelWidth.TryGetValue(pixelWidth, out var encoded))
+            {
+                // Height 0 = derive from the aspect ratio.
+                using var scaled = image.Clone(x => x.Resize(pixelWidth, 0));
+                var content = new MemoryStream();
+                await scaled.SaveAsWebpAsync(content, cancellationToken);
+                encoded = content.ToArray();
+                encodedByPixelWidth[pixelWidth] = encoded;
+            }
+
+            variants.Add(new ImageVariant(target, new MemoryStream(encoded)));
         }
 
         return variants;

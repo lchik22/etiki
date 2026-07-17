@@ -19,6 +19,8 @@
             @if (driver.photo) {
               <img
                 [src]="photoUrl(driver.photo)"
+                [attr.srcset]="photoSrcset(driver.photo)"
+                sizes="96px"
                 [alt]="driver.displayName"
                 loading="lazy"
                 decoding="async"

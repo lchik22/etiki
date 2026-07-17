@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { PublicDriver } from '../../catalog/catalog-api';
-import { mediaUrl } from '../../core/media-url';
+import { mediaSrcset, mediaVariantUrl } from '../../core/media-url';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
@@ -32,7 +32,11 @@ export class DriversPage {
   }
 
   protected photoUrl(key: string): string {
-    return mediaUrl(key);
+    return mediaVariantUrl(key, 400);
+  }
+
+  protected photoSrcset(key: string): string | null {
+    return mediaSrcset(key);
   }
 
   /** Distinct vehicle classes the driver can serve, for the directory card. */

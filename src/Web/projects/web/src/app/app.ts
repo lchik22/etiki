@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+
+import { SeoService } from './seo.service';
 
 @Component({
   selector: 'app-root',
@@ -7,4 +9,9 @@ import { RouterOutlet } from '@angular/router';
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
-export class App {}
+export class App {
+  constructor() {
+    // Sitewide structured data lives with the shell, not any one page.
+    inject(SeoService).setOrganizationJsonLd();
+  }
+}

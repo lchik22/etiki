@@ -29,7 +29,13 @@ public class MediaEndpointsTests(MinioApiFactory factory)
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var upload = (await response.Content.ReadFromJsonAsync<ImageUploadResponse>())!;
 
-        upload.Variants.Select(v => v.Width).Should().Equal(400, 800, 1200);
+        // Variant keys are the fixed breakpoint names, so consumers can derive
+        // them from the original key alone; the 1600 breakpoint of this
+        // 1200-pixel source carries the source-width rendition.
+        upload.Variants.Select(v => v.Width).Should().Equal(400, 800, 1600);
+        var imageSetPrefix = upload.OriginalKey[..(upload.OriginalKey.LastIndexOf('/') + 1)];
+        upload.Variants.Select(v => v.Key).Should().Equal(
+            $"{imageSetPrefix}400.webp", $"{imageSetPrefix}800.webp", $"{imageSetPrefix}1600.webp");
 
         // Media objects are public web assets: no credentials, no signing.
         using var anonymous = new HttpClient();

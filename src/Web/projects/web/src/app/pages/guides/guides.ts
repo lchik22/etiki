@@ -23,6 +23,5 @@ export class GuidesPage {
       descriptionKey: 'guides.metaDescription',
       path: 'guides',
     });
-    seo.setJsonLd(null);
   }
 }

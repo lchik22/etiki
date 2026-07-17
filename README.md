@@ -201,7 +201,9 @@ For both configuration checks, recreate the API with:
 docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml up -d api
 ```
 
-To exercise the real SSR server (server-rendered HTML, /sitemap.xml proxied from the API):
+To exercise the real SSR server (server-rendered HTML, /sitemap.xml proxied
+from the API, /robots.txt generated per request so its Sitemap line carries the
+serving host):
 
 ```bash
 cd src/Web && npm run build && npm run serve:ssr:web   # http://localhost:4000
