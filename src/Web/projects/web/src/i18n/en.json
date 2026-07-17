@@ -5,6 +5,7 @@
   "nav": {
     "routes": "Routes",
     "drivers": "Drivers",
+    "guides": "Guides",
     "customTrip": "Custom trip",
     "driveWithUs": "Drive with us",
     "book": "Request a trip"
@@ -206,6 +207,15 @@
       "completed": "Completed",
       "unknown": "Status unavailable"
     }
+  },
+  "guides": {
+    "metaTitle": "Practical guides for travelling in Georgia — ETIKI",
+    "metaDescription": "Straight answers on money, SIM cards, getting around, etiquette, and what to pack for a trip to Georgia.",
+    "title": "Practical guides",
+    "intro": "What we tell our own travellers before they arrive.",
+    "empty": "Guides are on their way. Check back shortly.",
+    "backToGuides": "All guides",
+    "notFoundBody": "This guide is not available. Browse the guides we have published."
   },
   "customTrip": {
     "metaTitle": "Plan a custom trip in Georgia — ETIKI",

@@ -4,6 +4,7 @@ import { TranslocoService } from '@jsverse/transloco';
 
 import { driverResolver, driversResolver } from './catalog/driver-resolvers';
 import { routeDetailResolver, routesResolver } from './catalog/route-resolvers';
+import { contentPageResolver, guidesResolver } from './content/content-resolvers';
 import { DEFAULT_LOCALE, isSupportedLocale } from './locales';
 
 /**
@@ -73,6 +74,27 @@ export const routes: Routes = [
         path: 'drive-with-us',
         loadComponent: () =>
           import('./pages/drive-with-us/drive-with-us').then((m) => m.DriveWithUsPage),
+      },
+      {
+        path: 'guides',
+        loadComponent: () => import('./pages/guides/guides').then((m) => m.GuidesPage),
+        resolve: { guides: guidesResolver },
+      },
+      {
+        path: 'guides/:slug',
+        loadComponent: () =>
+          import('./pages/guide-detail/guide-detail').then((m) => m.GuideDetailPage),
+        resolve: { guide: contentPageResolver('guide') },
+      },
+      {
+        // Editorial pages own the bare locale path, so legal text and the
+        // insurance rules read as /en/<slug> rather than a nested prefix. It
+        // must stay last: every route above it is a real page, and this one
+        // would otherwise swallow them. An unknown slug renders not-found.
+        path: ':slug',
+        loadComponent: () =>
+          import('./pages/content-page/content-page').then((m) => m.ContentPageComponent),
+        resolve: { page: contentPageResolver('page') },
       },
     ],
   },

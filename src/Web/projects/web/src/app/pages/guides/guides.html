@@ -1,0 +1,23 @@
+<app-site-header />
+
+<main class="mx-auto max-w-3xl px-6 py-10">
+  <h1 class="text-3xl font-bold">{{ 'guides.title' | transloco }}</h1>
+  <p class="mt-2 text-gray-600">{{ 'guides.intro' | transloco }}</p>
+
+  @if (guides().length === 0) {
+    <p class="mt-8 text-gray-500">{{ 'guides.empty' | transloco }}</p>
+  } @else {
+    <ul class="mt-8 space-y-4">
+      @for (guide of guides(); track guide.slug) {
+        <li class="rounded-xl border border-gray-200 bg-white p-5">
+          <a [routerLink]="['/en/guides', guide.slug]" class="text-lg font-semibold underline">
+            {{ guide.title }}
+          </a>
+          @if (guide.seoDescription; as summary) {
+            <p class="mt-1 text-sm text-gray-600">{{ summary }}</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+</main>

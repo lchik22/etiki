@@ -5,6 +5,19 @@ import { TranslocoService } from '@jsverse/transloco';
 import { environment } from '../environments/environment';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from './locales';
 
+/**
+ * Serializes structured data for embedding in a script element.
+ *
+ * JSON escaping alone is not enough here: a title containing a closing script
+ * tag would end the element and turn the rest of the value into markup once the
+ * document is serialized. Escaping every "<" to its unicode form prevents that,
+ * and JSON parsers read the escape straight back as "<", so consumers of the
+ * structured data see the original text.
+ */
+function serializeJsonLd(data: object): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 export interface PageSeo {
   /** Translation key for the document title; ignored when `title` is set. */
   titleKey?: string;
@@ -46,6 +59,29 @@ export class SeoService {
     }
     // Search engines fall back to x-default for locales the site does not serve.
     this.setLink('alternate', 'x-default', this.absoluteUrl(DEFAULT_LOCALE, suffix));
+  }
+
+  /**
+   * Publishes structured data for the current page, replacing whatever the
+   * previous page left behind. Passing null clears it, so a page without
+   * structured data cannot inherit the last page's.
+   */
+  setJsonLd(data: object | null): void {
+    const id = 'page-jsonld';
+    this.document.getElementById(id)?.remove();
+    if (data === null) {
+      return;
+    }
+
+    const script = this.document.createElement('script');
+    script.id = id;
+    script.type = 'application/ld+json';
+    script.textContent = serializeJsonLd(data);
+    this.document.head.appendChild(script);
+  }
+
+  absoluteUrlFor(path: string): string {
+    return this.absoluteUrl(this.transloco.getActiveLang(), path ? `/${path}` : '');
   }
 
   private absoluteUrl(locale: string, suffix: string): string {

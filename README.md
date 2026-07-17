@@ -265,9 +265,17 @@ the public page uses, so it cannot show something the published page would not.
 A draft answers 404 publicly, exactly as an unknown slug does, so an unpublished
 page cannot be found by guessing its URL.
 
+Published content appears on the public site immediately: guides at
+`/en/guides/<slug>` with a guide index at `/en/guides`, and editorial pages at
+`/en/<slug>`. The bare-slug route is matched last so it cannot shadow a real
+route, and each page answers on exactly one URL — a guide requested at
+`/en/<slug>`, or a page at `/en/guides/<slug>`, renders not-found and is marked
+`noindex`, so two URLs never compete for the same content.
+
 ```bash
 curl -s http://localhost:5080/api/v1/content/insurance-2026 | head -c 200  # published page
 curl -s http://localhost:5080/api/v1/guides                                # published guides
+curl -s http://localhost:4000/en/guides/money-and-atms | grep ld+json      # Article metadata
 ```
 
 ## Database migrations

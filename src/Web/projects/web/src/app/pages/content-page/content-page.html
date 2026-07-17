@@ -1,0 +1,19 @@
+<app-site-header />
+
+@if (page(); as content) {
+  <main class="mx-auto max-w-3xl px-6 py-10">
+    <article>
+      <h1 class="text-3xl font-bold">{{ content.title }}</h1>
+      <!-- Sanitized by the API, and again by Angular on binding. -->
+      <div class="prose mt-6 max-w-none" [innerHTML]="content.bodyHtml"></div>
+    </article>
+  </main>
+} @else {
+  <main class="mx-auto max-w-3xl px-6 py-16 text-center">
+    <h1 class="text-3xl font-bold">{{ 'notFound.title' | transloco }}</h1>
+    <p class="mt-3 text-gray-600">{{ 'notFound.body' | transloco }}</p>
+    <a routerLink="/en" class="mt-6 inline-block underline">{{
+      'notFound.backHome' | transloco
+    }}</a>
+  </main>
+}
