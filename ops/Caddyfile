@@ -30,6 +30,16 @@
 	handle /health/* {
 		reverse_proxy api:8080
 	}
+	# Public web assets (driver, place, and vehicle photos). The bucket is named
+	# "media", so this path maps straight onto the object store's path-style URL.
+	# Serving it from the site's own origin keeps it inside img-src 'self' and
+	# lets Cloudflare cache it as an ordinary site asset. Read-only: uploads go
+	# through the API's authenticated endpoints, never this route.
+	handle /media/* {
+		@write not method GET HEAD
+		respond @write 405
+		reverse_proxy minio:9000
+	}
 	handle {
 		reverse_proxy web:4000
 	}

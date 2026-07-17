@@ -213,6 +213,20 @@ render process calls for catalog data so route pages arrive fully server-rendere
 and `NG_ALLOWED_HOSTS` (Host-header allowlist; defaults to `localhost`, deployment
 sets the site host).
 
+### Public media
+
+Driver, place, and vehicle photos live in the world-readable `media` bucket and are
+referenced by object key. The public site serves them from its own origin at
+`/media/<key>`: Caddy proxies that path to the object store (read-only — anything
+other than `GET`/`HEAD` gets a 405), and `ng serve` proxies it locally via
+`proxy.conf.json`. Pages therefore use root-relative URLs and need no media origin
+configured. Nothing private may be written to `media`; private files belong in the
+`docs` bucket, which is reachable only through short-lived signed URLs.
+
+```bash
+curl -sI http://localhost:4200/media/<key> | head -1   # 200 via the dev proxy
+```
+
 ## Database migrations
 
 EF Core migrations live in `src/Api/Infrastructure/Migrations`. The API applies the
