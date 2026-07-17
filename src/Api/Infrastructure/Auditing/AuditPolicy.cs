@@ -37,6 +37,9 @@ public static class AuditPolicy
         [typeof(Driver)] = [nameof(Driver.TelegramChatId)],
         // The row id identifies a document; the storage key stays out of the trail.
         [typeof(DriverDocument)] = [nameof(DriverDocument.FileKey)],
+        // The trail records that the body changed, not a copy of every revision:
+        // a full document per edit would make the audit log a second content store.
+        [typeof(ContentPage)] = [nameof(ContentPage.BodyMarkdown)],
     };
 
     private static readonly HashSet<Type> AuditedTypes =
@@ -53,6 +56,7 @@ public static class AuditPolicy
         typeof(DriverApplication),
         typeof(CustomTripRequest),
         typeof(DriverAvailabilityBlock),
+        typeof(ContentPage),
     ];
 
     public static bool IsAudited(Type entityType) => AuditedTypes.Contains(entityType);

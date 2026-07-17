@@ -109,6 +109,7 @@ try
     builder.Services.AddOutbox(builder.Configuration);
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
+    builder.Services.AddContentModule();
     builder.Services.AddOpsModule();
 
     var jobsEnabled = !runningImport && builder.Configuration.GetValue("Jobs:Enabled", true);
@@ -167,6 +168,7 @@ try
     app.MapPaymentsEndpoints();
     app.MapNotificationsEndpoints();
     app.MapContentEndpoints();
+    app.MapAdminContentEndpoints();
     app.MapOpsEndpoints();
     app.MapLeadEndpoints();
     app.MapMediaEndpoints();

@@ -347,3 +347,34 @@ export interface CreateManualBooking {
   dispatchMode: 'direct' | 'broadcast';
   directDriverId: number | null;
 }
+
+export type ContentPageKind = 'page' | 'guide';
+
+export type ContentPageStatus = 'draft' | 'published';
+
+export interface AdminContentPageSummary {
+  id: number;
+  slug: string;
+  locale: string;
+  kind: ContentPageKind;
+  title: string;
+  status: ContentPageStatus;
+  publishedAtUtc: string | null;
+  updatedAtUtc: string;
+}
+
+export interface AdminContentPage extends AdminContentPageSummary {
+  bodyMarkdown: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+}
+
+export interface SaveContentPage {
+  slug: string;
+  locale: string;
+  kind: ContentPageKind;
+  title: string;
+  bodyMarkdown: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+}

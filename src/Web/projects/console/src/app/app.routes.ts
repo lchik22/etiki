@@ -117,6 +117,21 @@ export const routes: Routes = [
           import('./pages/driver-detail/driver-detail').then((m) => m.DriverDetailPage),
       },
       {
+        path: 'content',
+        loadComponent: () => import('./pages/content/content').then((m) => m.ContentPage),
+      },
+      {
+        // 'new' is matched before the :id route, so it cannot be read as an id.
+        path: 'content/new',
+        loadComponent: () =>
+          import('./pages/content-detail/content-detail').then((m) => m.ContentDetailPage),
+      },
+      {
+        path: 'content/:id',
+        loadComponent: () =>
+          import('./pages/content-detail/content-detail').then((m) => m.ContentDetailPage),
+      },
+      {
         path: 'audit',
         loadComponent: () => import('./pages/audit/audit').then((m) => m.AuditPage),
       },

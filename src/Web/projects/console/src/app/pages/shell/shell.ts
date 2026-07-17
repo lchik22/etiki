@@ -21,6 +21,7 @@ export class ShellPage {
     'addons',
     'prices',
     'drivers',
+    'content',
     'audit',
   ];
 

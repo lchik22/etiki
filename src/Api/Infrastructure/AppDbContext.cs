@@ -40,6 +40,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<CustomTripRequest> CustomTripRequests => Set<CustomTripRequest>();
 
+    public DbSet<ContentPage> ContentPages => Set<ContentPage>();
+
     public DbSet<DriverAvailabilityBlock> DriverAvailabilityBlocks => Set<DriverAvailabilityBlock>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
@@ -395,6 +397,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.VehicleDesc).HasMaxLength(512);
             entity.Property(x => x.Languages).HasMaxLength(256);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<ContentPage>(entity =>
+        {
+            entity.Property(x => x.Slug).HasMaxLength(128);
+            entity.Property(x => x.Locale).HasMaxLength(8);
+            entity.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.Title).HasMaxLength(256);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.SeoTitle).HasMaxLength(256);
+            entity.Property(x => x.SeoDescription).HasMaxLength(512);
+            // One page per slug per language; the same slug is republished per locale.
+            entity.HasIndex(x => new { x.Slug, x.Locale }).IsUnique();
+            // The public guide list and page lookups filter on exactly these.
+            entity.HasIndex(x => new { x.Kind, x.Locale, x.Status });
         });
 
         modelBuilder.Entity<CustomTripRequest>(entity =>

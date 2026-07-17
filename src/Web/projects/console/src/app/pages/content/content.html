@@ -1,0 +1,83 @@
+<section class="mx-auto max-w-5xl">
+  <div class="flex items-center justify-between">
+    <h2 class="text-xl font-bold">{{ 'content.title' | transloco }}</h2>
+    <a
+      routerLink="/content/new"
+      class="rounded bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
+    >
+      {{ 'content.create' | transloco }}
+    </a>
+  </div>
+
+  @if (error(); as message) {
+    <p class="mt-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="mt-6 text-gray-500">{{ 'common.loading' | transloco }}</p>
+  } @else {
+    @for (group of [{ key: 'guides', rows: guides() }, { key: 'pages', rows: staticPages() }]; track group.key) {
+      <h3 class="mt-8 font-semibold">{{ 'content.' + group.key | transloco }}</h3>
+      @if (group.rows.length === 0) {
+        <p class="mt-2 text-sm text-gray-500">{{ 'content.empty' | transloco }}</p>
+      } @else {
+        <table class="mt-2 w-full border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-gray-200 text-left text-gray-500">
+              <th class="py-2">{{ 'content.pageTitle' | transloco }}</th>
+              <th class="py-2">{{ 'content.slug' | transloco }}</th>
+              <th class="py-2">{{ 'content.locale' | transloco }}</th>
+              <th class="py-2">{{ 'content.status' | transloco }}</th>
+              <th class="py-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (page of group.rows; track page.id) {
+              <tr class="border-b border-gray-100">
+                <td class="py-2">
+                  <a [routerLink]="['/content', page.id]" class="font-medium underline">
+                    {{ page.title }}
+                  </a>
+                </td>
+                <td class="py-2 text-gray-600">{{ page.slug }}</td>
+                <td class="py-2 uppercase text-gray-600">{{ page.locale }}</td>
+                <td class="py-2">
+                  <span
+                    class="rounded px-2 py-0.5 text-xs font-semibold"
+                    [class]="
+                      page.status === 'published'
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-gray-100 text-gray-600'
+                    "
+                  >
+                    {{ 'content.statusValue.' + page.status | transloco }}
+                  </span>
+                </td>
+                <td class="py-2 text-right">
+                  <button
+                    type="button"
+                    [disabled]="working() !== null"
+                    (click)="togglePublished(page)"
+                    class="text-sm text-gray-700 underline disabled:opacity-40"
+                  >
+                    {{
+                      (page.status === 'published' ? 'content.unpublish' : 'content.publish')
+                        | transloco
+                    }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="remove(page)"
+                    class="ml-3 text-sm text-red-700 underline"
+                  >
+                    {{ 'common.delete' | transloco }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+  }
+</section>

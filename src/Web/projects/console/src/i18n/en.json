@@ -309,7 +309,8 @@
     "addons": "Add-ons",
     "prices": "Prices",
     "drivers": "Drivers",
-    "audit": "Audit"
+    "audit": "Audit",
+    "content": "Content"
   },
   "common": {
     "loading": "Loading…",
@@ -326,7 +327,8 @@
     "previous": "Previous",
     "next": "Next",
     "uploading": "Uploading…",
-    "confirmDelete": "Delete \"{{name}}\"?"
+    "confirmDelete": "Delete \"{{name}}\"?",
+    "saving": "Saving…"
   },
   "places": {
     "title": "Places",
@@ -505,5 +507,40 @@
     "hide": "Hide",
     "total": "{{count}} entries",
     "system": "system"
+  },
+  "content": {
+    "title": "Content",
+    "create": "New page",
+    "createTitle": "New page",
+    "editTitle": "Edit page",
+    "backToList": "All content",
+    "guides": "Guides",
+    "pages": "Pages",
+    "empty": "Nothing here yet.",
+    "pageTitle": "Title",
+    "slug": "Slug",
+    "slugHint": "Lowercase words separated by hyphens; this becomes the page URL.",
+    "kind": "Kind",
+    "kindValue": {
+      "page": "Page",
+      "guide": "Guide"
+    },
+    "locale": "Language",
+    "status": "Status",
+    "statusValue": {
+      "draft": "Draft",
+      "published": "Published"
+    },
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "body": "Body",
+    "bodyHint": "Markdown. HTML is not rendered — it is shown as text.",
+    "preview": "Preview",
+    "previewing": "Rendering…",
+    "previewHeading": "Preview",
+    "seo": "Search engines",
+    "seoTitle": "Search title",
+    "seoTitleHint": "Used instead of the page title in search results and the browser tab.",
+    "seoDescription": "Search description"
   }
 }

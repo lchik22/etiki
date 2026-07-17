@@ -1,0 +1,130 @@
+<section class="mx-auto max-w-5xl">
+  <a routerLink="/content" class="text-sm text-gray-600 underline"
+    >← {{ 'content.backToList' | transloco }}</a
+  >
+
+  @if (loading()) {
+    <p class="mt-6 text-gray-500">{{ 'common.loading' | transloco }}</p>
+  } @else {
+    <div class="mt-4 flex items-center justify-between">
+      <h2 class="text-xl font-bold">
+        {{ (page() ? 'content.editTitle' : 'content.createTitle') | transloco }}
+      </h2>
+      @if (page(); as existing) {
+        <div class="flex items-center gap-3">
+          <span
+            class="rounded px-2 py-0.5 text-xs font-semibold"
+            [class]="
+              existing.status === 'published'
+                ? 'bg-green-100 text-green-800'
+                : 'bg-gray-100 text-gray-600'
+            "
+          >
+            {{ 'content.statusValue.' + existing.status | transloco }}
+          </span>
+          <button
+            type="button"
+            [disabled]="saving()"
+            (click)="togglePublished()"
+            class="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+          >
+            {{
+              (existing.status === 'published' ? 'content.unpublish' : 'content.publish')
+                | transloco
+            }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (error(); as message) {
+      <p class="mt-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+        {{ message }}
+      </p>
+    }
+
+    <form [formGroup]="form" (submit)="save($event)" class="mt-6 space-y-6">
+      <div class="rounded-xl border border-gray-200 bg-white p-6">
+        <div class="grid gap-4 md:grid-cols-2">
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'content.pageTitle' | transloco }}
+            <input formControlName="title" class="rounded border border-gray-300 px-3 py-2" />
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'content.slug' | transloco }}
+            <input formControlName="slug" class="rounded border border-gray-300 px-3 py-2" />
+            <span class="text-xs text-gray-500">{{ 'content.slugHint' | transloco }}</span>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'content.kind' | transloco }}
+            <select formControlName="kind" class="rounded border border-gray-300 px-3 py-2">
+              <option value="page">{{ 'content.kindValue.page' | transloco }}</option>
+              <option value="guide">{{ 'content.kindValue.guide' | transloco }}</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'content.locale' | transloco }}
+            <select formControlName="locale" class="rounded border border-gray-300 px-3 py-2">
+              <option value="en">EN</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-gray-200 bg-white p-6">
+        <div class="flex items-center justify-between">
+          <h3 class="font-semibold">{{ 'content.body' | transloco }}</h3>
+          <button
+            type="button"
+            [disabled]="previewing()"
+            (click)="preview()"
+            class="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+          >
+            {{ (previewing() ? 'content.previewing' : 'content.preview') | transloco }}
+          </button>
+        </div>
+        <textarea
+          formControlName="bodyMarkdown"
+          rows="20"
+          class="mt-3 w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm"
+        ></textarea>
+        <p class="mt-2 text-xs text-gray-500">{{ 'content.bodyHint' | transloco }}</p>
+
+        @if (previewHtml(); as html) {
+          <h4 class="mt-6 text-sm font-semibold text-gray-500">
+            {{ 'content.previewHeading' | transloco }}
+          </h4>
+          <!-- Rendered by the same path the public page uses. -->
+          <div class="prose mt-2 max-w-none rounded border border-gray-200 p-4" [innerHTML]="html"></div>
+        }
+      </div>
+
+      <div class="rounded-xl border border-gray-200 bg-white p-6">
+        <h3 class="font-semibold">{{ 'content.seo' | transloco }}</h3>
+        <div class="mt-4 grid gap-4">
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'content.seoTitle' | transloco }}
+            <input formControlName="seoTitle" class="rounded border border-gray-300 px-3 py-2" />
+            <span class="text-xs text-gray-500">{{ 'content.seoTitleHint' | transloco }}</span>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            {{ 'content.seoDescription' | transloco }}
+            <textarea
+              formControlName="seoDescription"
+              rows="2"
+              class="rounded border border-gray-300 px-3 py-2"
+            ></textarea>
+          </label>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        [disabled]="saving()"
+        class="rounded bg-gray-900 px-5 py-2.5 font-semibold text-white disabled:opacity-40"
+      >
+        {{ (saving() ? 'common.saving' : 'common.save') | transloco }}
+      </button>
+    </form>
+  }
+</section>

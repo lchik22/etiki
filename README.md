@@ -248,6 +248,28 @@ curl -s -X POST http://localhost:5080/api/v1/driver-applications \
        "vehicleDesc":"Sedan, 4 seats","languages":"English","turnstileToken":"dev"}' -i | head -1
 ```
 
+### Content pages
+
+Guides and static pages (legal text, the insurance rules) are authored in the
+console under **Content**, in markdown, and published from there — correcting a
+live page is an edit, not a deploy. Each row is one page in one language; the
+same slug is republished per locale.
+
+The API stores markdown and serves rendered HTML, so no markdown code ships to
+the browser. The renderer is also the sanitizer: raw HTML in a page body is
+escaped to visible text, and link targets are limited to `http`, `https`,
+`mailto`, or no scheme at all — a `javascript:` or `data:` target is dropped and
+the author's text kept. The editor's preview calls the same rendering endpoint
+the public page uses, so it cannot show something the published page would not.
+
+A draft answers 404 publicly, exactly as an unknown slug does, so an unpublished
+page cannot be found by guessing its URL.
+
+```bash
+curl -s http://localhost:5080/api/v1/content/insurance-2026 | head -c 200  # published page
+curl -s http://localhost:5080/api/v1/guides                                # published guides
+```
+
 ## Database migrations
 
 EF Core migrations live in `src/Api/Infrastructure/Migrations`. The API applies the
