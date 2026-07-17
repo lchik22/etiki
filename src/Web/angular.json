@@ -18,13 +18,14 @@
           "options": {
             "browser": "projects/web/src/main.ts",
             "tsConfig": "projects/web/tsconfig.app.json",
+            "allowedCommonJsDependencies": ["leaflet"],
             "assets": [
               {
                 "glob": "**/*",
                 "input": "projects/web/public"
               }
             ],
-            "styles": ["projects/web/src/styles.css"],
+            "styles": ["node_modules/leaflet/dist/leaflet.css", "projects/web/src/styles.css"],
             "server": "projects/web/src/main.server.ts",
             "outputMode": "server",
             "security": {

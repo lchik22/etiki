@@ -71,6 +71,21 @@
       }
     </section>
 
+    <!-- Route map (departure + geocoded stops) -->
+    @if (points.length) {
+      <section class="mt-10">
+        <h2 class="text-xl font-semibold text-gray-900">
+          {{ 'routeDetail.mapTitle' | transloco }}
+        </h2>
+        <div class="mt-4">
+          <app-route-map
+            [points]="points"
+            [label]="'routeDetail.mapAria' | transloco: { departure: route.departurePlace.nameEn }"
+          />
+        </div>
+      </section>
+    }
+
     <!-- Itinerary stops -->
     @if (route.stops.length) {
       <section class="mt-10">

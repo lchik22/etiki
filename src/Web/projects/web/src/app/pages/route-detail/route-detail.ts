@@ -3,14 +3,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { RouteDetail } from '../../catalog/catalog-api';
-import { routeTypeKey, seasonMonths } from '../../catalog/route-format';
+import { MapPoint, mapPoints, routeTypeKey, seasonMonths } from '../../catalog/route-format';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { RouteMap } from '../../shared/route-map/route-map';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-route-detail',
-  imports: [RouterLink, TranslocoPipe, SiteHeader],
+  imports: [RouterLink, TranslocoPipe, SiteHeader, RouteMap],
   templateUrl: './route-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -26,6 +27,7 @@ export class RouteDetailPage {
   protected readonly vehicleClasses = this.route
     ? this.route.prices.map((p) => p.vehicleClassNameEn).join(', ')
     : '';
+  protected readonly points: MapPoint[] = this.route ? mapPoints(this.route) : [];
 
   constructor() {
     const seo = inject(SeoService);

@@ -52,6 +52,8 @@
     "paxRange": "{{min}}–{{max}}",
     "priceNote": "Prices are per vehicle for the whole trip. You are always charged in GEL.",
     "pricesPending": "Pricing for this route is being finalised.",
+    "mapTitle": "Route map",
+    "mapAria": "Map of the route departing {{departure}} and its stops",
     "itineraryTitle": "Itinerary",
     "stayMinutes": "About {{minutes}} min here",
     "fourWd": "4×4 required",
