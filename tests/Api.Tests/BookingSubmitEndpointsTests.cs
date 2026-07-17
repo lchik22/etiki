@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Api.Domain;
 using Api.Infrastructure;
+using Api.Infrastructure.Turnstile;
 using Api.Modules.Booking;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;

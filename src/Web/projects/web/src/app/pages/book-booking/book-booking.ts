@@ -14,19 +14,20 @@ import {
   PublicRouteDetail,
   PublicRouteSummary,
 } from '../../booking/booking-api';
-import { BookingTurnstile } from '../../booking/turnstile/booking-turnstile';
 import { SeoService } from '../../seo.service';
+import { TURNSTILE_ACTIONS } from '../../shared/turnstile/turnstile-api';
+import { Turnstile } from '../../shared/turnstile/turnstile';
 
 @Component({
   selector: 'app-book-booking',
-  imports: [BookingTurnstile, ReactiveFormsModule, RouterLink, TranslocoPipe],
+  imports: [ReactiveFormsModule, RouterLink, Turnstile, TranslocoPipe],
   templateUrl: './book-booking.html',
 })
 export class BookBookingPage {
   private readonly api = inject(BookingApi);
   private readonly transloco = inject(TranslocoService);
   private readonly activatedRoute = inject(ActivatedRoute);
-  private readonly turnstile = viewChild(BookingTurnstile);
+  private readonly turnstile = viewChild(Turnstile);
 
   protected readonly routes = signal<PublicRouteSummary[]>([]);
   protected readonly route = signal<PublicRouteDetail | null>(null);
@@ -39,6 +40,7 @@ export class BookBookingPage {
   protected readonly error = signal<string | null>(null);
   protected readonly quote = signal<BookingQuote | null>(null);
   protected readonly submitted = signal<BookingSubmitResult | null>(null);
+  protected readonly turnstileAction = TURNSTILE_ACTIONS.bookingSubmit;
   protected turnstileToken = '';
 
   protected readonly form = inject(NonNullableFormBuilder).group({

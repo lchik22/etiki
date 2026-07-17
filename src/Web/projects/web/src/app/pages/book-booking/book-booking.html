@@ -236,7 +236,8 @@
             </div>
 
             <div class="mt-5">
-              <app-booking-turnstile
+              <app-turnstile
+                [action]="turnstileAction"
                 (tokenChange)="turnstileToken = $event"
                 (unavailable)="turnstileUnavailable()"
               />

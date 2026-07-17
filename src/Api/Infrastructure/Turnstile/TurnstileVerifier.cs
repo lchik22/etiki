@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
-namespace Api.Modules.Booking;
+namespace Api.Infrastructure.Turnstile;
 
 public enum TurnstileVerificationResult
 {
@@ -14,17 +14,34 @@ public enum TurnstileVerificationResult
 
 public interface ITurnstileVerifier
 {
+    /// <summary>
+    /// Verifies a widget token against the action the calling endpoint expects.
+    /// A token minted for a different form, or for another hostname, is rejected.
+    /// </summary>
     Task<TurnstileVerificationResult> VerifyAsync(
         string token,
+        string expectedAction,
         string? remoteIp,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// The action each public form declares on its widget. Verification requires the
+/// token's action to match the endpoint that received it, so a token minted on
+/// one form cannot be spent on another.
+/// </summary>
+public static class TurnstileActions
+{
+    public const string BookingSubmit = "booking_submit";
+
+    public const string CustomTripSubmit = "custom_trip_submit";
+
+    public const string DriverApplicationSubmit = "driver_application_submit";
 }
 
 public sealed class TurnstileOptions
 {
     public const string SectionName = "Turnstile";
-
-    public const string BookingSubmitAction = "booking_submit";
 
     public string SecretKey { get; set; } = string.Empty;
 
@@ -71,6 +88,7 @@ public sealed class DevelopmentTurnstileVerifier : ITurnstileVerifier
 {
     public Task<TurnstileVerificationResult> VerifyAsync(
         string token,
+        string expectedAction,
         string? remoteIp,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(TurnstileVerificationResult.Verified);
@@ -83,6 +101,7 @@ public sealed class TurnstileVerifier(
 {
     public async Task<TurnstileVerificationResult> VerifyAsync(
         string token,
+        string expectedAction,
         string? remoteIp,
         CancellationToken cancellationToken = default)
     {
@@ -114,7 +133,7 @@ public sealed class TurnstileVerifier(
 
             var contextMatches = string.Equals(
                     result.Action,
-                    TurnstileOptions.BookingSubmitAction,
+                    expectedAction,
                     StringComparison.Ordinal)
                 && string.Equals(
                     result.Hostname,

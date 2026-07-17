@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Api.Infrastructure.Outbox;
-using Api.Modules.Booking;
+using Api.Infrastructure.Turnstile;
 using Api.Modules.Notifications;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -40,20 +40,26 @@ public sealed class StubTurnstileVerifier : ITurnstileVerifier
 
     public string? LastRemoteIp { get; private set; }
 
+    /// <summary>The action the endpoint under test asked to verify against.</summary>
+    public string? LastAction { get; private set; }
+
     public void Reset(TurnstileVerificationResult result = TurnstileVerificationResult.Verified)
     {
         Result = result;
         CallCount = 0;
         LastRemoteIp = null;
+        LastAction = null;
     }
 
     public Task<TurnstileVerificationResult> VerifyAsync(
         string token,
+        string expectedAction,
         string? remoteIp,
         CancellationToken cancellationToken = default)
     {
         CallCount++;
         LastRemoteIp = remoteIp;
+        LastAction = expectedAction;
         return Task.FromResult(Result);
     }
 }

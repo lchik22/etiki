@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Api.Modules.Booking;
+using Api.Infrastructure.Turnstile;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -21,7 +21,10 @@ public class TurnstileVerifierTests
                 """);
         });
 
-        var result = await verifier.VerifyAsync("test-token", "203.0.113.10");
+        var result = await verifier.VerifyAsync(
+            "test-token",
+            TurnstileActions.BookingSubmit,
+            "203.0.113.10");
 
         result.Should().Be(TurnstileVerificationResult.Verified);
         using var body = JsonDocument.Parse(requestJson!);
@@ -43,9 +46,46 @@ public class TurnstileVerifierTests
             HttpStatusCode.OK,
             $$"""{"success":{{success.ToString().ToLowerInvariant()}},"action":"{{action}}","hostname":"{{hostname}}"}""")));
 
-        var result = await verifier.VerifyAsync("test-token", "203.0.113.10");
+        var result = await verifier.VerifyAsync(
+            "test-token",
+            TurnstileActions.BookingSubmit,
+            "203.0.113.10");
 
         result.Should().Be(TurnstileVerificationResult.Rejected);
+    }
+
+    /// <summary>
+    /// Each public form declares its own action, so a token minted on one form
+    /// must not be spendable on another.
+    /// </summary>
+    [Fact]
+    public async Task Verify_ShouldRejectTokenMintedForAnotherForm()
+    {
+        var verifier = CreateVerifier((_, _) => Task.FromResult(JsonResponse(
+            HttpStatusCode.OK,
+            """{"success":true,"action":"custom_trip_submit","hostname":"staging.etiki.ge"}""")));
+
+        var result = await verifier.VerifyAsync(
+            "test-token",
+            TurnstileActions.BookingSubmit,
+            "203.0.113.10");
+
+        result.Should().Be(TurnstileVerificationResult.Rejected);
+    }
+
+    [Theory]
+    [InlineData(TurnstileActions.BookingSubmit)]
+    [InlineData(TurnstileActions.CustomTripSubmit)]
+    [InlineData(TurnstileActions.DriverApplicationSubmit)]
+    public async Task Verify_ShouldAcceptEachFormAction_WhenTheTokenMatches(string action)
+    {
+        var verifier = CreateVerifier((_, _) => Task.FromResult(JsonResponse(
+            HttpStatusCode.OK,
+            $$"""{"success":true,"action":"{{action}}","hostname":"staging.etiki.ge"}""")));
+
+        var result = await verifier.VerifyAsync("test-token", action, "203.0.113.10");
+
+        result.Should().Be(TurnstileVerificationResult.Verified);
     }
 
     [Fact]
@@ -54,7 +94,7 @@ public class TurnstileVerifierTests
         var verifier = CreateVerifier((_, _) =>
             Task.FromResult(JsonResponse(HttpStatusCode.ServiceUnavailable, "{}")));
 
-        var result = await verifier.VerifyAsync("test-token", null);
+        var result = await verifier.VerifyAsync("test-token", TurnstileActions.BookingSubmit, null);
 
         result.Should().Be(TurnstileVerificationResult.Unavailable);
     }
@@ -69,7 +109,7 @@ public class TurnstileVerifierTests
             Options.Create(new TurnstileOptions()),
             NullLogger<TurnstileVerifier>.Instance);
 
-        var result = await verifier.VerifyAsync("test-token", null);
+        var result = await verifier.VerifyAsync("test-token", TurnstileActions.BookingSubmit, null);
 
         result.Should().Be(TurnstileVerificationResult.Unavailable);
     }

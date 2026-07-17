@@ -11,19 +11,20 @@ import {
 } from '@angular/core';
 
 import { environment } from '../../../environments/environment';
-import {
-  BOOKING_SUBMIT_TURNSTILE_ACTION,
-  TurnstileApi,
-  TurnstileRenderOptions,
-} from './turnstile-api';
+import { TurnstileAction, TurnstileApi, TurnstileRenderOptions } from './turnstile-api';
 import { TurnstileLoader } from './turnstile-loader';
 
+/**
+ * Renders the verification challenge for one public form. Each form passes its
+ * own action, which the API checks against the endpoint receiving the token.
+ */
 @Component({
-  selector: 'app-booking-turnstile',
+  selector: 'app-turnstile',
   template: '<div #container></div>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BookingTurnstile implements OnDestroy {
+export class Turnstile implements OnDestroy {
+  readonly action = input.required<TurnstileAction>();
   readonly siteKey = input(environment.turnstileSiteKey);
   readonly tokenChange = output<string>();
   readonly unavailable = output<void>();
@@ -67,7 +68,7 @@ export class BookingTurnstile implements OnDestroy {
       const clearToken = () => this.tokenChange.emit('');
       const options: TurnstileRenderOptions = {
         sitekey: this.siteKey(),
-        action: BOOKING_SUBMIT_TURNSTILE_ACTION,
+        action: this.action(),
         callback: (token) => this.tokenChange.emit(token),
         'expired-callback': clearToken,
         'timeout-callback': clearToken,

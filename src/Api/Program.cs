@@ -3,6 +3,7 @@ using Api.Infrastructure.Auditing;
 using Api.Infrastructure.Jobs;
 using Api.Infrastructure.Outbox;
 using Api.Infrastructure.Storage;
+using Api.Infrastructure.Turnstile;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
 using Api.Modules.Catalog.Import;
@@ -102,8 +103,9 @@ try
 
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
     builder.Services.AddObjectStorage();
+    builder.Services.AddTurnstile(builder.Configuration, builder.Environment);
     builder.Services.AddCatalogModule();
-    builder.Services.AddBookingModule(builder.Configuration, builder.Environment);
+    builder.Services.AddBookingModule(builder.Configuration);
     builder.Services.AddOutbox(builder.Configuration);
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);

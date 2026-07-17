@@ -1,6 +1,7 @@
 using Api.Domain;
 using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
+using Api.Infrastructure.Turnstile;
 
 namespace Api.Modules.Booking;
 
@@ -72,6 +73,7 @@ public sealed class BookingSubmissionService(
 
         var verification = await turnstileVerifier.VerifyAsync(
             request.TurnstileToken,
+            TurnstileActions.BookingSubmit,
             remoteIp,
             cancellationToken);
         if (verification != TurnstileVerificationResult.Verified)

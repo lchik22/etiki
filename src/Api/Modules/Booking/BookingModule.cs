@@ -6,8 +6,7 @@ public static class BookingModule
 {
     public static IServiceCollection AddBookingModule(
         this IServiceCollection services,
-        IConfiguration configuration,
-        IHostEnvironment environment)
+        IConfiguration configuration)
     {
         services.AddOptions<BookingOptions>()
             .Bind(configuration.GetSection(BookingOptions.SectionName))
@@ -43,7 +42,6 @@ public static class BookingModule
         services.AddSingleton<BookingPickupWindow>();
         services.AddSingleton<BookingRefundCalculator>();
         services.AddSingleton<IBookingManageLinkService, BookingManageLinkService>();
-        services.AddTurnstile(configuration, environment);
         services.AddScoped<IBookingQuoteService, BookingQuoteService>();
         services.AddScoped<IBookingSubmissionService, BookingSubmissionService>();
         services.AddScoped<IBookingStateMachine, BookingStateMachine>();
