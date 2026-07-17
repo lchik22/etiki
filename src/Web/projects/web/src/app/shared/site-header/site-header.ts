@@ -15,5 +15,7 @@ export class SiteHeader {
   protected readonly homePath = `/${DEFAULT_LOCALE}`;
   protected readonly routesPath = `/${DEFAULT_LOCALE}/routes`;
   protected readonly driversPath = `/${DEFAULT_LOCALE}/drivers`;
+  protected readonly customTripPath = `/${DEFAULT_LOCALE}/custom-trip`;
+  protected readonly driveWithUsPath = `/${DEFAULT_LOCALE}/drive-with-us`;
   protected readonly bookPath = `/${DEFAULT_LOCALE}/book`;
 }

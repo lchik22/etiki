@@ -168,6 +168,7 @@ try
     app.MapNotificationsEndpoints();
     app.MapContentEndpoints();
     app.MapOpsEndpoints();
+    app.MapLeadEndpoints();
     app.MapMediaEndpoints();
     app.MapAuditEndpoints();
 

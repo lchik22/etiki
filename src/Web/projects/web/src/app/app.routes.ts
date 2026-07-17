@@ -64,6 +64,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/manage-booking/manage-booking').then((m) => m.ManageBookingPage),
       },
+      {
+        path: 'custom-trip',
+        loadComponent: () =>
+          import('./pages/custom-trip/custom-trip').then((m) => m.CustomTripPage),
+      },
+      {
+        path: 'drive-with-us',
+        loadComponent: () =>
+          import('./pages/drive-with-us/drive-with-us').then((m) => m.DriveWithUsPage),
+      },
     ],
   },
   {

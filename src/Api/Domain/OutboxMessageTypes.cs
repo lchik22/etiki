@@ -46,6 +46,12 @@ public static class OutboxMessageTypes
 
     /// <summary>Ops channel notification. Payload: kind (see <see cref="OpsAlertKinds"/>), bookingId, optional offerId.</summary>
     public const string OpsAlert = "ops.alert";
+
+    /// <summary>Ops channel: a traveler asked for a trip outside the catalog. Payload: requestId.</summary>
+    public const string OpsCustomTripRequest = "ops.custom-trip-request";
+
+    /// <summary>Ops channel: someone applied to drive. Payload: applicationId.</summary>
+    public const string OpsDriverApplication = "ops.driver-application";
 }
 
 /// <summary>Discriminates ops-channel alerts within the single ops.alert message type.</summary>

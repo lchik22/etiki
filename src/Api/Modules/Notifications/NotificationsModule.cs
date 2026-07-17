@@ -48,6 +48,8 @@ public static class NotificationsModule
         services.AddScoped<IOutboxMessageHandler, TelegramOfferStatusHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramTripReminderHandler>();
         services.AddScoped<IOutboxMessageHandler, TelegramOpsAlertHandler>();
+        services.AddScoped<IOutboxMessageHandler, TelegramCustomTripRequestHandler>();
+        services.AddScoped<IOutboxMessageHandler, TelegramDriverApplicationHandler>();
         foreach (var messageType in BookingEmailOutboxHandler.MessageTypes)
         {
             services.AddScoped<IOutboxMessageHandler>(provider =>

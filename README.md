@@ -227,6 +227,27 @@ configured. Nothing private may be written to `media`; private files belong in t
 curl -sI http://localhost:4200/media/<key> | head -1   # 200 via the dev proxy
 ```
 
+### Public lead forms
+
+`/en/custom-trip` and `/en/drive-with-us` record a `CustomTripRequest` or a
+`DriverApplication` and raise an ops alert in the same transaction; both are
+worked from the ops Telegram channel, so the alert carries the submitter's
+contact details. With no `TELEGRAM_OPS_CHAT_ID` configured the alert only reaches
+the application log, and the record is still written.
+
+Each public form declares its own Turnstile action (`booking_submit`,
+`custom_trip_submit`, `driver_application_submit`) and the API verifies the token
+against the action its own endpoint expects, so a token solved on one form is
+rejected by another. Local development uses an in-process verifier that accepts
+any non-empty token; the widget uses Cloudflare's always-passing test site key.
+
+```bash
+curl -s -X POST http://localhost:5080/api/v1/driver-applications \
+  -H 'content-type: application/json' \
+  -d '{"name":"Test","email":"t@example.test","phone":"+995500000000","city":"Tbilisi",
+       "vehicleDesc":"Sedan, 4 seats","languages":"English","turnstileToken":"dev"}' -i | head -1
+```
+
 ## Database migrations
 
 EF Core migrations live in `src/Api/Infrastructure/Migrations`. The API applies the

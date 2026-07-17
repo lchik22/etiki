@@ -38,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<DriverApplication> DriverApplications => Set<DriverApplication>();
 
+    public DbSet<CustomTripRequest> CustomTripRequests => Set<CustomTripRequest>();
+
     public DbSet<DriverAvailabilityBlock> DriverAvailabilityBlocks => Set<DriverAvailabilityBlock>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
@@ -393,6 +395,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.VehicleDesc).HasMaxLength(512);
             entity.Property(x => x.Languages).HasMaxLength(256);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<CustomTripRequest>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(128);
+            // 320 is the maximum length of an email address (64 local + @ + 255 domain).
+            entity.Property(x => x.Email).HasMaxLength(320);
+            entity.Property(x => x.Phone).HasMaxLength(32);
+            entity.Property(x => x.Description).HasMaxLength(4000);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            // A submitted range must run forwards; either end may be absent when
+            // the traveler has no firm dates yet.
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_CustomTripRequests_DateRangeOrdered",
+                "\"DateFrom\" IS NULL OR \"DateTo\" IS NULL OR \"DateTo\" >= \"DateFrom\""));
         });
 
         modelBuilder.Entity<DriverAvailabilityBlock>(entity =>

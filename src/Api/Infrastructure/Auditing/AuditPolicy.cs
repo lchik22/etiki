@@ -31,6 +31,8 @@ public static class AuditPolicy
     {
         // Applicant contact details are PII from an unauthenticated public form.
         [typeof(DriverApplication)] = [nameof(DriverApplication.Name), nameof(DriverApplication.Phone), nameof(DriverApplication.Email)],
+        // As above: contact details from an unauthenticated public form.
+        [typeof(CustomTripRequest)] = [nameof(CustomTripRequest.Name), nameof(CustomTripRequest.Phone), nameof(CustomTripRequest.Email)],
         // The chat id is the driver's private dispatch channel.
         [typeof(Driver)] = [nameof(Driver.TelegramChatId)],
         // The row id identifies a document; the storage key stays out of the trail.
@@ -49,6 +51,7 @@ public static class AuditPolicy
         typeof(Vehicle),
         typeof(DriverDocument),
         typeof(DriverApplication),
+        typeof(CustomTripRequest),
         typeof(DriverAvailabilityBlock),
     ];
 
