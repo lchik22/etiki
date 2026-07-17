@@ -1,6 +1,6 @@
 import { afterNextRender, Component, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import {
@@ -23,6 +23,7 @@ import { SeoService } from '../../seo.service';
 export class BookBookingPage {
   private readonly api = inject(BookingApi);
   private readonly transloco = inject(TranslocoService);
+  private readonly activatedRoute = inject(ActivatedRoute);
   private readonly turnstile = viewChild(BookingTurnstile);
 
   protected readonly routes = signal<PublicRouteSummary[]>([]);
@@ -163,6 +164,13 @@ export class BookBookingPage {
       const [routes, drivers] = await Promise.all([this.api.routes(), this.api.drivers()]);
       this.routes.set(routes);
       this.drivers.set(drivers);
+
+      // Preselect the route when arriving from a route page CTA (?route=slug).
+      const preselected = this.activatedRoute.snapshot.queryParamMap.get('route');
+      if (preselected && routes.some((r) => r.slug === preselected)) {
+        this.form.controls.routeSlug.setValue(preselected);
+        await this.routeChanged();
+      }
     } catch {
       this.error.set(this.transloco.translate('booking.loadError'));
     } finally {

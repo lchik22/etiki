@@ -1,0 +1,18 @@
+<header class="border-b border-gray-200 bg-white">
+  <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+    <a [routerLink]="homePath" class="text-lg font-bold tracking-tight text-gray-900">
+      {{ 'brand.name' | transloco }}
+    </a>
+    <div class="flex items-center gap-6 text-sm font-medium">
+      <a [routerLink]="routesPath" class="text-gray-700 hover:text-gray-900">
+        {{ 'nav.routes' | transloco }}
+      </a>
+      <a
+        [routerLink]="bookPath"
+        class="rounded bg-gray-900 px-4 py-2 font-semibold text-white hover:bg-gray-800"
+      >
+        {{ 'nav.book' | transloco }}
+      </a>
+    </div>
+  </nav>
+</header>

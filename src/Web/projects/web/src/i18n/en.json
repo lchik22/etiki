@@ -1,11 +1,75 @@
 {
+  "brand": {
+    "name": "ETIKI"
+  },
+  "nav": {
+    "routes": "Routes",
+    "book": "Request a trip"
+  },
   "home": {
     "title": "ETIKI",
     "tagline": "Private drivers and day trips across Georgia",
     "intro": "Fixed prices, vetted local drivers, and curated routes departing Tbilisi.",
     "book": "Request a trip",
     "metaTitle": "ETIKI — Private drivers and day trips in Georgia",
-    "metaDescription": "Book vetted local drivers in Georgia at fixed prices: airport transfers and day trips departing Tbilisi."
+    "metaDescription": "Book vetted local drivers in Georgia at fixed prices: airport transfers and day trips departing Tbilisi.",
+    "how": {
+      "step1Title": "Pick a route",
+      "step1Body": "Choose a curated day trip or transfer with a fixed, per-vehicle price.",
+      "step2Title": "Request a trip",
+      "step2Body": "Tell us your date, pickup, and passengers. No payment to hold a request.",
+      "step3Title": "Confirmed within the hour",
+      "step3Body": "A vetted local driver confirms, and we email you their details."
+    },
+    "featuredTitle": "Popular routes",
+    "viewAllRoutes": "View all routes"
+  },
+  "routeType": {
+    "transfer": "Transfer",
+    "dayTrip": "Day trip"
+  },
+  "route": {
+    "durationHours": "{{hours}} h",
+    "season": "Available {{range}}",
+    "yearRound": "Available year-round",
+    "priceFrom": "from ₾{{price}}",
+    "priceExact": "₾{{price}}"
+  },
+  "routes": {
+    "metaTitle": "Routes and day trips in Georgia — ETIKI",
+    "metaDescription": "Browse fixed-price day trips and transfers departing Tbilisi with a vetted local driver.",
+    "title": "Routes and day trips",
+    "intro": "Curated trips departing Tbilisi at fixed, per-vehicle prices. Pick one to see the itinerary and request a driver.",
+    "empty": "Routes are not available right now. Please check back shortly."
+  },
+  "routeDetail": {
+    "departsFrom": "Departs {{place}}",
+    "bookCta": "Request this trip",
+    "pricesTitle": "Fixed prices",
+    "vehicleClass": "Vehicle",
+    "capacity": "Passengers",
+    "price": "Fixed price",
+    "paxRange": "{{min}}–{{max}}",
+    "priceNote": "Prices are per vehicle for the whole trip. You are always charged in GEL.",
+    "pricesPending": "Pricing for this route is being finalised.",
+    "itineraryTitle": "Itinerary",
+    "stayMinutes": "About {{minutes}} min here",
+    "fourWd": "4×4 required",
+    "faqTitle": "Good to know",
+    "faq": {
+      "durationQ": "How long does this trip take?",
+      "durationA": "Plan for about {{hours}} hours door to door, depending on stops and traffic.",
+      "vehiclesQ": "Which vehicles are available?",
+      "vehiclesA": "This route can be booked with: {{classes}}.",
+      "seasonQ": "When can I take this trip?",
+      "seasonA": "This route runs {{range}}.",
+      "seasonYearRound": "This route runs year-round.",
+      "bookingQ": "How does booking work?",
+      "bookingA": "Send a request with your date and pickup — no payment needed to hold it. A vetted local driver confirms within one hour and we email you their details."
+    },
+    "notFoundTitle": "Route not found",
+    "notFoundBody": "This route is not available. Browse the routes we currently offer.",
+    "backToRoutes": "Back to all routes"
   },
   "booking": {
     "metaTitle": "Request a private driver in Georgia — ETIKI",

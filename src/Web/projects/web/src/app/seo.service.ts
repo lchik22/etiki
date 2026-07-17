@@ -6,10 +6,14 @@ import { environment } from '../environments/environment';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from './locales';
 
 export interface PageSeo {
-  /** Translation key for the document title. */
-  titleKey: string;
-  /** Translation key for the meta description. */
-  descriptionKey: string;
+  /** Translation key for the document title; ignored when `title` is set. */
+  titleKey?: string;
+  /** Literal document title for data-driven pages (e.g. a route name). */
+  title?: string;
+  /** Translation key for the meta description; ignored when `description` is set. */
+  descriptionKey?: string;
+  /** Literal meta description for data-driven pages (e.g. a route summary). */
+  description?: string;
   /** Locale-relative path of the page ('' for home, 'routes/kazbegi', ...). */
   path: string;
   /** Indexing directive; private/account-like pages set noindex explicitly. */
@@ -28,11 +32,11 @@ export class SeoService {
   private readonly document = inject(DOCUMENT);
 
   apply(seo: PageSeo): void {
-    this.title.setTitle(this.transloco.translate(seo.titleKey) ?? '');
-    this.meta.updateTag({
-      name: 'description',
-      content: this.transloco.translate(seo.descriptionKey) ?? '',
-    });
+    const title = seo.title ?? (seo.titleKey ? this.transloco.translate(seo.titleKey) : '');
+    const description =
+      seo.description ?? (seo.descriptionKey ? this.transloco.translate(seo.descriptionKey) : '');
+    this.title.setTitle(title ?? '');
+    this.meta.updateTag({ name: 'description', content: description ?? '' });
     this.meta.updateTag({ name: 'robots', content: seo.robots ?? 'index,follow' });
 
     const suffix = seo.path ? `/${seo.path}` : '';

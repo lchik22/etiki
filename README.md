@@ -208,8 +208,10 @@ cd src/Web && npm run build && npm run serve:ssr:web   # http://localhost:4000
 curl -s http://localhost:4000/en | grep "Private drivers"  # proves server rendering
 ```
 
-The SSR server reads `API_BASE_URL` (sitemap proxy target) and `NG_ALLOWED_HOSTS`
-(Host-header allowlist; defaults to `localhost`, deployment sets the site host).
+The SSR server reads `API_BASE_URL` (sitemap proxy target, and the origin the
+render process calls for catalog data so route pages arrive fully server-rendered)
+and `NG_ALLOWED_HOSTS` (Host-header allowlist; defaults to `localhost`, deployment
+sets the site host).
 
 ## Database migrations
 

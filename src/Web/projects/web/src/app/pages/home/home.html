@@ -1,8 +1,69 @@
-<main class="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-  <h1 class="text-4xl font-bold tracking-tight">{{ 'home.title' | transloco }}</h1>
-  <p class="text-xl text-gray-800">{{ 'home.tagline' | transloco }}</p>
-  <p class="max-w-prose text-gray-600">{{ 'home.intro' | transloco }}</p>
-  <a routerLink="/en/book" class="mt-2 rounded bg-gray-900 px-5 py-3 font-semibold text-white">
-    {{ 'home.book' | transloco }}
-  </a>
+<app-site-header />
+
+<main>
+  <!-- Hero -->
+  <section class="mx-auto flex max-w-5xl flex-col items-center gap-4 px-6 py-16 text-center">
+    <h1 class="text-4xl font-bold tracking-tight text-gray-900">{{ 'home.title' | transloco }}</h1>
+    <p class="text-xl text-gray-800">{{ 'home.tagline' | transloco }}</p>
+    <p class="max-w-prose text-gray-600">{{ 'home.intro' | transloco }}</p>
+    <a
+      [routerLink]="bookPath"
+      class="mt-2 rounded bg-gray-900 px-6 py-3 font-semibold text-white hover:bg-gray-800"
+    >
+      {{ 'home.book' | transloco }}
+    </a>
+  </section>
+
+  <!-- How it works -->
+  <section class="border-y border-gray-200 bg-gray-50">
+    <div class="mx-auto grid max-w-5xl gap-8 px-6 py-12 sm:grid-cols-3">
+      <div>
+        <h2 class="font-semibold text-gray-900">{{ 'home.how.step1Title' | transloco }}</h2>
+        <p class="mt-1 text-sm text-gray-600">{{ 'home.how.step1Body' | transloco }}</p>
+      </div>
+      <div>
+        <h2 class="font-semibold text-gray-900">{{ 'home.how.step2Title' | transloco }}</h2>
+        <p class="mt-1 text-sm text-gray-600">{{ 'home.how.step2Body' | transloco }}</p>
+      </div>
+      <div>
+        <h2 class="font-semibold text-gray-900">{{ 'home.how.step3Title' | transloco }}</h2>
+        <p class="mt-1 text-sm text-gray-600">{{ 'home.how.step3Body' | transloco }}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured routes -->
+  @if (featured.length) {
+    <section class="mx-auto max-w-5xl px-6 py-14">
+      <div class="mb-6 flex items-end justify-between">
+        <h2 class="text-2xl font-bold tracking-tight text-gray-900">
+          {{ 'home.featuredTitle' | transloco }}
+        </h2>
+        <a [routerLink]="routesPath" class="text-sm font-semibold text-gray-900 hover:underline">
+          {{ 'home.viewAllRoutes' | transloco }}
+        </a>
+      </div>
+      <ul class="grid gap-6 sm:grid-cols-2">
+        @for (route of featured; track route.slug) {
+          <li>
+            <a
+              [routerLink]="detailPath(route.slug)"
+              class="flex h-full flex-col rounded-lg border border-gray-200 p-5 transition hover:border-gray-400 hover:shadow-sm"
+            >
+              <span class="text-xs font-medium uppercase tracking-wide text-gray-500">
+                {{ typeKey(route) | transloco }}
+              </span>
+              <h3 class="mt-2 text-lg font-semibold text-gray-900">{{ route.titleEn }}</h3>
+              <p class="mt-1 flex-1 text-sm text-gray-600">{{ route.summaryEn }}</p>
+              @if (route.priceFromGel) {
+                <span class="mt-4 text-sm font-semibold text-gray-900">
+                  {{ 'route.priceFrom' | transloco: { price: route.priceFromGel } }}
+                </span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
 </main>

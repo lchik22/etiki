@@ -1,0 +1,51 @@
+<app-site-header />
+
+<main class="mx-auto max-w-5xl px-6 py-10">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight text-gray-900">
+      {{ 'routes.title' | transloco }}
+    </h1>
+    <p class="mt-2 max-w-prose text-gray-600">{{ 'routes.intro' | transloco }}</p>
+  </header>
+
+  @if (routes.length) {
+    <ul class="grid gap-6 sm:grid-cols-2">
+      @for (route of routes; track route.slug) {
+        <li>
+          <a
+            [routerLink]="detailPath(route.slug)"
+            class="flex h-full flex-col rounded-lg border border-gray-200 p-5 transition hover:border-gray-400 hover:shadow-sm"
+          >
+            <div
+              class="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-gray-500"
+            >
+              <span>{{ typeKey(route.type) | transloco }}</span>
+              <span aria-hidden="true">·</span>
+              <span>{{ 'route.durationHours' | transloco: { hours: route.durationHours } }}</span>
+            </div>
+            <h2 class="mt-2 text-xl font-semibold text-gray-900">{{ route.titleEn }}</h2>
+            <p class="mt-1 flex-1 text-sm text-gray-600">{{ route.summaryEn }}</p>
+            <div class="mt-4 flex items-end justify-between">
+              <span class="text-sm text-gray-500">
+                @if (season(route); as range) {
+                  {{ 'route.season' | transloco: { range } }}
+                } @else {
+                  {{ 'route.yearRound' | transloco }}
+                }
+              </span>
+              @if (route.priceFromGel) {
+                <span class="text-base font-semibold text-gray-900">
+                  {{ 'route.priceFrom' | transloco: { price: route.priceFromGel } }}
+                </span>
+              }
+            </div>
+          </a>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500">
+      {{ 'routes.empty' | transloco }}
+    </p>
+  }
+</main>

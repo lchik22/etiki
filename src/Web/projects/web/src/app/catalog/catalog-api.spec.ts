@@ -1,0 +1,40 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { CatalogApi } from './catalog-api';
+
+describe('CatalogApi', () => {
+  let api: CatalogApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [CatalogApi, provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(CatalogApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('lists published routes', async () => {
+    const result = api.routes();
+    const call = http.expectOne('/api/v1/routes');
+    expect(call.request.method).toBe('GET');
+    call.flush([]);
+    await expect(result).resolves.toEqual([]);
+  });
+
+  it('requests a route by url-encoded slug', () => {
+    void api.route('kazbegi day');
+    const call = http.expectOne('/api/v1/routes/kazbegi%20day');
+    expect(call.request.method).toBe('GET');
+    call.flush(null);
+  });
+
+  it('lists active drivers', () => {
+    void api.drivers();
+    http.expectOne('/api/v1/drivers').flush([]);
+  });
+});
