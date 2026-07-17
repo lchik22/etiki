@@ -15,6 +15,22 @@ public sealed class BookingPickupWindow(
     IOptions<BookingOptions> options,
     TimeProvider timeProvider)
 {
+    /// <summary>
+    /// Travel dates a traveler may select, in Georgian local time: the date of
+    /// the earliest legal pickup through the date of the furthest one. The
+    /// earliest date is only partly selectable — pickup times before the lead
+    /// time still fail <see cref="Evaluate"/>, which stays authoritative.
+    /// </summary>
+    public (DateOnly Earliest, DateOnly Latest) SelectableDates()
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var earliest = TimeZoneInfo.ConvertTimeFromUtc(
+            now.AddHours(options.Value.MinLeadTimeHours), TbilisiTime.Zone);
+        var latest = TimeZoneInfo.ConvertTimeFromUtc(
+            now.AddDays(options.Value.MaxBookingHorizonDays), TbilisiTime.Zone);
+        return (DateOnly.FromDateTime(earliest), DateOnly.FromDateTime(latest));
+    }
+
     public PickupWindowResult Evaluate(DateOnly travelDate, TimeOnly pickupTime)
     {
         if (travelDate == default)

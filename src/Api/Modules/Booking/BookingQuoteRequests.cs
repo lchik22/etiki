@@ -59,6 +59,17 @@ public sealed class BookingQuoteRequestValidator : AbstractValidator<BookingQuot
     }
 }
 
+/// <summary>
+/// Booking bounds the public date picker mirrors so travelers are not offered
+/// dates the server will reject. The submitted pickup instant is re-validated
+/// against the same constants, which remain authoritative.
+/// </summary>
+public sealed record BookingOptionsResponse(
+    int MinLeadTimeHours,
+    int MaxBookingHorizonDays,
+    DateOnly EarliestTravelDate,
+    DateOnly LatestTravelDate);
+
 public sealed record BookingQuoteAddOnResponse(string Code, string NameEn, int PriceTetri);
 
 public sealed record BookingQuoteResponse(

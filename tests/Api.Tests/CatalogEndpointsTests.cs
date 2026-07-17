@@ -14,6 +14,8 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
 {
     private const string PublishedRouteSlug = "test-mountain-day-trip";
     private const string UnpublishedRouteSlug = "test-draft-transfer";
+    private const string ActiveAddOnCode = "test-catalog-child-seat";
+    private const string RetiredAddOnCode = "test-catalog-retired-extra";
 
     // Deliberately distinctive values so leak assertions cannot match by accident.
     private const string ActiveDriverPlate = "TT-777-TT";
@@ -93,6 +95,22 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task ListAddOns_ShouldReturnOnlyActiveAddOns_WithGelPrices()
+    {
+        await SeedAddOnsAsync();
+        using var client = factory.CreateClient();
+
+        var addOns = (await client.GetFromJsonAsync<List<AddOnResponse>>("/api/v1/addons"))!;
+
+        addOns.Should().NotContain(a => a.Code == RetiredAddOnCode);
+
+        var addOn = addOns.Should().ContainSingle(a => a.Code == ActiveAddOnCode).Subject;
+        addOn.NameEn.Should().Be("Test Child Seat");
+        addOn.PriceTetri.Should().Be(2550);
+        addOn.PriceGel.Should().Be("25.50");
+    }
+
+    [Fact]
     public async Task ListDrivers_ShouldReturnOnlyActiveDrivers()
     {
         await SeedCatalogAsync();
@@ -119,6 +137,37 @@ public class CatalogEndpointsTests(PostgresApiFactory factory)
         json.Should().NotContain(ActiveDriverPlate);
         json.Should().NotContain(ActiveDriverTelegramChatId.ToString());
         json.Should().NotContainAny("plate", "telegramChatId", "commissionPctOverride", "userId", "status");
+    }
+
+    /// <summary>
+    /// Seeds one active and one retired add-on. Other suites in the collection may
+    /// add their own, so assertions match these codes rather than the whole list.
+    /// </summary>
+    private async Task SeedAddOnsAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.AddOns.AnyAsync(a => a.Code == ActiveAddOnCode))
+        {
+            return;
+        }
+
+        db.AddRange(
+            new AddOn
+            {
+                Code = ActiveAddOnCode,
+                NameEn = "Test Child Seat",
+                PriceTetri = 2550,
+                Active = true,
+            },
+            new AddOn
+            {
+                Code = RetiredAddOnCode,
+                NameEn = "Test Retired Extra",
+                PriceTetri = 1000,
+                Active = false,
+            });
+        await db.SaveChangesAsync();
     }
 
     /// <summary>

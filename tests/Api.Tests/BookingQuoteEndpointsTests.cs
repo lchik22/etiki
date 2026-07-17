@@ -18,6 +18,21 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
     private const string InactiveAddOnCode = "booking_quote_test_inactive";
 
     [Fact]
+    public async Task GetOptions_ShouldPublishTheConfiguredBookingWindow()
+    {
+        using var client = factory.CreateClient();
+
+        var options = (await client.GetFromJsonAsync<BookingOptionsResponse>(
+            "/api/v1/bookings/options"))!;
+
+        options.MinLeadTimeHours.Should().Be(24);
+        options.MaxBookingHorizonDays.Should().Be(180);
+        options.EarliestTravelDate.Should().BeOnOrAfter(
+            DateOnly.FromDateTime(DateTime.UtcNow));
+        options.LatestTravelDate.Should().BeAfter(options.EarliestTravelDate);
+    }
+
+    [Fact]
     public async Task Quote_ShouldReturnPriceMatrixBreakdown_WithActiveAddOns()
     {
         await SeedQuoteCatalogAsync();

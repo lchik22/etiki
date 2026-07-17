@@ -1,6 +1,7 @@
 using Api.Domain;
 using Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Api.Modules.Booking;
 
@@ -8,6 +9,7 @@ public static class BookingEndpoints
 {
     public static IEndpointRouteBuilder MapBookingEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/v1/bookings/options", GetOptions);
         app.MapPost("/api/v1/bookings/quote", Quote)
             .WithValidation<BookingQuoteRequest>();
         app.MapPost("/api/v1/bookings", Submit)
@@ -18,6 +20,24 @@ public static class BookingEndpoints
             .WithValidation<BookingManageTokenRequest>();
 
         return app;
+    }
+
+    /// <summary>
+    /// Publishes the selectable travel-date range, derived from the same lead
+    /// time and horizon the submit path enforces.
+    /// </summary>
+    private static IResult GetOptions(
+        IOptions<BookingOptions> options,
+        BookingPickupWindow pickupWindow)
+    {
+        var settings = options.Value;
+        var (earliest, latest) = pickupWindow.SelectableDates();
+
+        return TypedResults.Ok(new BookingOptionsResponse(
+            settings.MinLeadTimeHours,
+            settings.MaxBookingHorizonDays,
+            earliest,
+            latest));
     }
 
     private static async Task<IResult> View(

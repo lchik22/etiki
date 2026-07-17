@@ -53,6 +53,8 @@ public record RouteDetailResponse(
     IReadOnlyList<RouteStopResponse> Stops,
     IReadOnlyList<RoutePriceResponse> Prices);
 
+public record AddOnResponse(string Code, string NameEn, int PriceTetri, string PriceGel);
+
 public record PublicVehicleResponse(
     string VehicleClassCode,
     string VehicleClassNameEn,
@@ -78,9 +80,26 @@ public static class CatalogEndpoints
 
         group.MapGet("/routes", ListRoutes);
         group.MapGet("/routes/{slug}", GetRoute);
+        group.MapGet("/addons", ListAddOns);
         group.MapGet("/drivers", ListDrivers);
 
         return app;
+    }
+
+    private static async Task<IResult> ListAddOns(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var addOns = await db.AddOns
+            .AsNoTracking()
+            .Where(a => a.Active)
+            .OrderBy(a => a.NameEn)
+            .Select(a => new { a.Code, a.NameEn, a.PriceTetri })
+            .ToListAsync(cancellationToken);
+
+        var response = addOns
+            .Select(a => new AddOnResponse(a.Code, a.NameEn, a.PriceTetri, FormatGel(a.PriceTetri)))
+            .ToList();
+
+        return TypedResults.Ok(response);
     }
 
     private static async Task<IResult> ListRoutes(AppDbContext db, CancellationToken cancellationToken)
