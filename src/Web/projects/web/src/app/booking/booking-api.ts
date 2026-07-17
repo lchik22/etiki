@@ -27,10 +27,32 @@ export interface PublicDriver {
   vehicles: { vehicleClassCode: string }[];
 }
 
+export interface PublicAddOn {
+  code: string;
+  nameEn: string;
+  priceTetri: number;
+  priceGel: string;
+}
+
+/** Booking bounds published by the API; the server re-validates on submit. */
+export interface BookingWindow {
+  minLeadTimeHours: number;
+  maxBookingHorizonDays: number;
+  earliestTravelDate: string;
+  latestTravelDate: string;
+}
+
+export interface BookingQuoteAddOn {
+  code: string;
+  nameEn: string;
+  priceTetri: number;
+}
+
 export interface BookingQuote {
   routeTitleEn: string;
   vehicleClassNameEn: string;
   routePriceTetri: number;
+  addOns: BookingQuoteAddOn[];
   totalTetri: number;
 }
 
@@ -75,6 +97,14 @@ export class BookingApi {
 
   drivers(): Promise<PublicDriver[]> {
     return firstValueFrom(this.http.get<PublicDriver[]>('/api/v1/drivers'));
+  }
+
+  addOns(): Promise<PublicAddOn[]> {
+    return firstValueFrom(this.http.get<PublicAddOn[]>('/api/v1/addons'));
+  }
+
+  bookingWindow(): Promise<BookingWindow> {
+    return firstValueFrom(this.http.get<BookingWindow>('/api/v1/bookings/options'));
   }
 
   quote(request: BookingRequest): Promise<BookingQuote> {

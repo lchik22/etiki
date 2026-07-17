@@ -41,6 +41,28 @@
               </select>
             </label>
             <label class="flex flex-col gap-1 text-sm">
+              {{ 'booking.date' | transloco }}
+              <input
+                type="date"
+                formControlName="travelDate"
+                [min]="bookingWindow()?.earliestTravelDate"
+                [max]="bookingWindow()?.latestTravelDate"
+                class="rounded border border-gray-300 px-3 py-2"
+              />
+              @if (bookingWindow(); as window) {
+                <span class="text-xs text-gray-500">
+                  {{ 'booking.dateHint' | transloco: { hours: window.minLeadTimeHours } }}
+                </span>
+              }
+            </label>
+            <label class="flex flex-col gap-1 text-sm"
+              >{{ 'booking.time' | transloco
+              }}<input
+                type="time"
+                formControlName="pickupTime"
+                class="rounded border border-gray-300 px-3 py-2"
+            /></label>
+            <label class="flex flex-col gap-1 text-sm">
               {{ 'booking.vehicleClass' | transloco }}
               <select
                 formControlName="vehicleClassCode"
@@ -55,17 +77,11 @@
               </select>
             </label>
             <label class="flex flex-col gap-1 text-sm"
-              >{{ 'booking.date' | transloco
+              >{{ 'booking.passengers' | transloco
               }}<input
-                type="date"
-                formControlName="travelDate"
-                class="rounded border border-gray-300 px-3 py-2"
-            /></label>
-            <label class="flex flex-col gap-1 text-sm"
-              >{{ 'booking.time' | transloco
-              }}<input
-                type="time"
-                formControlName="pickupTime"
+                type="number"
+                min="1"
+                formControlName="pax"
                 class="rounded border border-gray-300 px-3 py-2"
             /></label>
             <label class="flex flex-col gap-1 text-sm"
@@ -78,14 +94,6 @@
               >{{ 'booking.dropoff' | transloco
               }}<input
                 formControlName="dropoffText"
-                class="rounded border border-gray-300 px-3 py-2"
-            /></label>
-            <label class="flex flex-col gap-1 text-sm"
-              >{{ 'booking.passengers' | transloco
-              }}<input
-                type="number"
-                min="1"
-                formControlName="pax"
                 class="rounded border border-gray-300 px-3 py-2"
             /></label>
             <label class="flex flex-col gap-1 text-sm"
@@ -129,6 +137,31 @@
           </div>
         </section>
 
+        @if (addOns().length) {
+          <section class="rounded-xl border border-gray-200 bg-white p-6">
+            <h2 class="font-semibold">{{ 'booking.addOns' | transloco }}</h2>
+            <p class="mt-1 text-sm text-gray-500">{{ 'booking.addOnsHint' | transloco }}</p>
+            <div class="mt-4 grid gap-3 md:grid-cols-2">
+              @for (addOn of addOns(); track addOn.code) {
+                <label
+                  class="flex items-center justify-between gap-3 rounded border border-gray-200 px-3 py-2 text-sm"
+                >
+                  <span class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      [checked]="isAddOnSelected(addOn.code)"
+                      (change)="toggleAddOn(addOn.code)"
+                      class="h-4 w-4"
+                    />
+                    {{ addOn.nameEn }}
+                  </span>
+                  <span class="font-medium text-gray-900">{{ addOn.priceGel }} ₾</span>
+                </label>
+              }
+            </div>
+          </section>
+        }
+
         <section class="rounded-xl border border-gray-200 bg-white p-6">
           <h2 class="font-semibold">{{ 'booking.contact' | transloco }}</h2>
           <div class="mt-4 grid gap-4 md:grid-cols-3">
@@ -156,15 +189,52 @@
 
         @if (quote(); as price) {
           <section class="rounded-xl border border-gray-200 bg-gray-50 p-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="font-semibold">{{ 'booking.fixedPrice' | transloco }}</h2>
-                <p class="text-sm text-gray-500">
-                  {{ price.routeTitleEn }} · {{ price.vehicleClassNameEn }}
-                </p>
+            <h2 class="font-semibold">{{ 'booking.reviewTitle' | transloco }}</h2>
+            <p class="mt-1 text-sm text-gray-500">{{ 'booking.reviewHint' | transloco }}</p>
+
+            <dl class="mt-4 divide-y divide-gray-200 text-sm">
+              <div class="flex justify-between gap-4 py-2">
+                <dt class="text-gray-500">{{ 'booking.route' | transloco }}</dt>
+                <dd class="text-right font-medium">{{ price.routeTitleEn }}</dd>
               </div>
-              <div class="text-2xl font-bold">{{ formatGel(price.totalTetri) }} ₾</div>
+              <div class="flex justify-between gap-4 py-2">
+                <dt class="text-gray-500">{{ 'booking.date' | transloco }}</dt>
+                <dd class="text-right font-medium">
+                  {{ form.controls.travelDate.value }} · {{ form.controls.pickupTime.value }}
+                </dd>
+              </div>
+              <div class="flex justify-between gap-4 py-2">
+                <dt class="text-gray-500">{{ 'booking.vehicleClass' | transloco }}</dt>
+                <dd class="text-right font-medium">{{ price.vehicleClassNameEn }}</dd>
+              </div>
+              <div class="flex justify-between gap-4 py-2">
+                <dt class="text-gray-500">{{ 'booking.passengers' | transloco }}</dt>
+                <dd class="text-right font-medium">{{ form.controls.pax.value }}</dd>
+              </div>
+              <div class="flex justify-between gap-4 py-2">
+                <dt class="text-gray-500">{{ 'booking.pickup' | transloco }}</dt>
+                <dd class="text-right font-medium">{{ form.controls.pickupText.value }}</dd>
+              </div>
+            </dl>
+
+            <div class="mt-5 border-t border-gray-300 pt-4 text-sm">
+              <div class="flex justify-between gap-4 py-1">
+                <span class="text-gray-600">{{ price.vehicleClassNameEn }}</span>
+                <span>{{ formatGel(price.routePriceTetri) }} ₾</span>
+              </div>
+              @for (addOn of price.addOns; track addOn.code) {
+                <div class="flex justify-between gap-4 py-1">
+                  <span class="text-gray-600">{{ addOn.nameEn }}</span>
+                  <span>{{ formatGel(addOn.priceTetri) }} ₾</span>
+                </div>
+              }
+              <div class="mt-3 flex items-center justify-between border-t border-gray-300 pt-3">
+                <span class="font-semibold">{{ 'booking.fixedPrice' | transloco }}</span>
+                <span class="text-2xl font-bold">{{ formatGel(price.totalTetri) }} ₾</span>
+              </div>
+              <p class="mt-2 text-xs text-gray-500">{{ 'booking.chargedInGel' | transloco }}</p>
             </div>
+
             <div class="mt-5">
               <app-booking-turnstile
                 (tokenChange)="turnstileToken = $event"

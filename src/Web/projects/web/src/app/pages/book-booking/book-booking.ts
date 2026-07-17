@@ -8,6 +8,8 @@ import {
   BookingQuote,
   BookingRequest,
   BookingSubmitResult,
+  BookingWindow,
+  PublicAddOn,
   PublicDriver,
   PublicRouteDetail,
   PublicRouteSummary,
@@ -29,6 +31,9 @@ export class BookBookingPage {
   protected readonly routes = signal<PublicRouteSummary[]>([]);
   protected readonly route = signal<PublicRouteDetail | null>(null);
   protected readonly drivers = signal<PublicDriver[]>([]);
+  protected readonly addOns = signal<PublicAddOn[]>([]);
+  protected readonly selectedAddOns = signal<string[]>([]);
+  protected readonly bookingWindow = signal<BookingWindow | null>(null);
   protected readonly loading = signal(true);
   protected readonly working = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -65,6 +70,21 @@ export class BookBookingPage {
 
   protected formatGel(tetri: number): string {
     return (tetri / 100).toFixed(2);
+  }
+
+  protected isAddOnSelected(code: string): boolean {
+    return this.selectedAddOns().includes(code);
+  }
+
+  /**
+   * Add-ons live outside the reactive form, so changing one must invalidate the
+   * quote the same way a form edit does — the priced total depends on them.
+   */
+  protected toggleAddOn(code: string): void {
+    this.selectedAddOns.update((codes) =>
+      codes.includes(code) ? codes.filter((c) => c !== code) : [...codes, code],
+    );
+    this.quote.set(null);
   }
 
   protected matchingDrivers(): PublicDriver[] {
@@ -146,7 +166,7 @@ export class BookBookingPage {
       dropoffText: value.dropoffText.trim() || null,
       vehicleClassCode: value.vehicleClassCode,
       pax: value.pax,
-      addOnCodes: [],
+      addOnCodes: this.selectedAddOns(),
       flightNumber: value.flightNumber.trim() || null,
       notes: value.notes.trim() || null,
       contactName: value.contactName.trim(),
@@ -161,9 +181,16 @@ export class BookBookingPage {
 
   private async loadOptions(): Promise<void> {
     try {
-      const [routes, drivers] = await Promise.all([this.api.routes(), this.api.drivers()]);
+      const [routes, drivers, addOns, bookingWindow] = await Promise.all([
+        this.api.routes(),
+        this.api.drivers(),
+        this.api.addOns(),
+        this.api.bookingWindow(),
+      ]);
       this.routes.set(routes);
       this.drivers.set(drivers);
+      this.addOns.set(addOns);
+      this.bookingWindow.set(bookingWindow);
 
       // Preselect the route when arriving from a route page CTA (?route=slug).
       const preselected = this.activatedRoute.snapshot.queryParamMap.get('route');
