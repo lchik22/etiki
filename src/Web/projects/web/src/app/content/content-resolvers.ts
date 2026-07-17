@@ -14,10 +14,16 @@ import { ContentApi, ContentPage, ContentPageKind, GuideSummary } from './conten
  *
  * A draft, an unknown slug, or an API failure all resolve to null, which the
  * page renders as not-found rather than failing navigation.
+ *
+ * Routes with a `:slug` parameter leave `fixedSlug` unset. A route at a fixed
+ * path passes the slug its content is authored under.
  */
-export function contentPageResolver(expectedKind: ContentPageKind): ResolveFn<ContentPage | null> {
+export function contentPageResolver(
+  expectedKind: ContentPageKind,
+  fixedSlug?: string,
+): ResolveFn<ContentPage | null> {
   return async (snapshot: ActivatedRouteSnapshot) => {
-    const slug = snapshot.paramMap.get('slug');
+    const slug = fixedSlug ?? snapshot.paramMap.get('slug');
     if (!slug) {
       return null;
     }

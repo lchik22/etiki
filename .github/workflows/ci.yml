@@ -118,6 +118,9 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
           WEB_SENTRY_DSN: ${{ secrets.WEB_SENTRY_DSN }}
           CONSOLE_SENTRY_DSN: ${{ secrets.CONSOLE_SENTRY_DSN }}
+          # Public contact channels; an unset value ships no button rather than a dead link.
+          WHATSAPP_NUMBER: ${{ vars.STAGING_WHATSAPP_NUMBER }}
+          CONTACT_EMAIL: ${{ vars.STAGING_CONTACT_EMAIL }}
           # Compile-time license check inside the API image build; passed as a
           # BuildKit secret so it never lands in an image layer.
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
@@ -131,6 +134,8 @@ jobs:
             --build-arg TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" \
             --build-arg SENTRY_DSN="$WEB_SENTRY_DSN" \
             --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
+            --build-arg WHATSAPP_NUMBER="$WHATSAPP_NUMBER" \
+            --build-arg CONTACT_EMAIL="$CONTACT_EMAIL" \
             -t "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA" src/Web
           docker build -f src/Web/docker/console.Dockerfile \
             --build-arg SENTRY_DSN="$CONSOLE_SENTRY_DSN" \

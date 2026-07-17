@@ -32,6 +32,49 @@ public class BookingQuoteEndpointsTests(PostgresApiFactory factory)
         options.LatestTravelDate.Should().BeAfter(options.EarliestTravelDate);
     }
 
+    /// <summary>
+    /// The public cancellation page states these tiers, so a tier that does not
+    /// describe what the calculator pays is a refund promise the platform does
+    /// not honour. Asserting the two against each other is what keeps the page
+    /// and the calculator from drifting apart.
+    /// </summary>
+    [Fact]
+    public async Task GetOptions_ShouldPublishTheCancellationTiers_TheRefundCalculatorApplies()
+    {
+        using var client = factory.CreateClient();
+
+        var policy = (await client.GetFromJsonAsync<BookingOptionsResponse>(
+            "/api/v1/bookings/options"))!.CancellationPolicy;
+
+        using var scope = factory.Services.CreateScope();
+        var calculator = scope.ServiceProvider.GetRequiredService<BookingRefundCalculator>();
+        const int total = 10_000;
+        var pickupAtUtc = DateTime.UtcNow.AddDays(30);
+
+        int RefundWithNotice(TimeSpan notice) => calculator.Calculate(
+            total,
+            BookingStatus.Confirmed,
+            pickupAtUtc,
+            pickupAtUtc - notice,
+            BookingCancellationCause.Traveler);
+
+        RefundWithNotice(TimeSpan.FromHours(policy.FullRefundHours))
+            .Should().Be(total);
+        RefundWithNotice(TimeSpan.FromHours(policy.PartialRefundHours))
+            .Should().Be(total * policy.PartialRefundPct / 100);
+        RefundWithNotice(TimeSpan.FromHours(policy.PartialRefundHours) - TimeSpan.FromMinutes(1))
+            .Should().Be(0);
+
+        // The page states this rule beside the table as an unconditional promise.
+        calculator.Calculate(
+                total,
+                BookingStatus.PendingConfirmation,
+                pickupAtUtc,
+                pickupAtUtc.AddMinutes(-1),
+                BookingCancellationCause.Traveler)
+            .Should().Be(total);
+    }
+
     [Fact]
     public async Task Quote_ShouldReturnPriceMatrixBreakdown_WithActiveAddOns()
     {

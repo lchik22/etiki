@@ -10,13 +10,16 @@ COPY . .
 
 # Browser bundles can only receive configuration at build time, so deployment
 # values are baked into the production environment file here. Empty strings
-# leave the corresponding integration disabled.
+# leave the corresponding integration disabled or hide the affordance that
+# would use it (an unset contact channel renders no link).
 ARG PUBLIC_BASE_URL=http://localhost:4000
 ARG SENTRY_DSN=
 ARG SENTRY_RELEASE=
 ARG TURNSTILE_SITE_KEY=
-RUN printf "export const environment = {\n  production: true,\n  publicBaseUrl: '%s',\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n};\n" \
-      "$PUBLIC_BASE_URL" "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" \
+ARG WHATSAPP_NUMBER=
+ARG CONTACT_EMAIL=
+RUN printf "export const environment = {\n  production: true,\n  publicBaseUrl: '%s',\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n  whatsappNumber: '%s',\n  contactEmail: '%s',\n};\n" \
+      "$PUBLIC_BASE_URL" "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" "$WHATSAPP_NUMBER" "$CONTACT_EMAIL" \
       > projects/web/src/environments/environment.ts
 RUN npx ng build web
 

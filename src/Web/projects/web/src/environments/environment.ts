@@ -1,6 +1,7 @@
 /**
  * Production build values. Deployment injects real values (Sentry DSN, release,
- * public base URL) at image build time; empty strings disable the integration.
+ * public base URL, contact channels) at image build time; empty strings disable
+ * the integration or hide the affordance that would use it.
  */
 export const environment = {
   production: true,
@@ -8,4 +9,6 @@ export const environment = {
   sentryDsn: '',
   sentryRelease: '',
   turnstileSiteKey: '',
+  whatsappNumber: '',
+  contactEmail: '',
 };

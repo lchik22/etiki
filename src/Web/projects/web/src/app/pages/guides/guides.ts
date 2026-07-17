@@ -4,11 +4,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GuideSummary } from '../../content/content-api';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-guides',
-  imports: [RouterLink, SiteHeader, TranslocoPipe],
+  imports: [RouterLink, SiteFooter, SiteHeader, TranslocoPipe],
   templateUrl: './guides.html',
 })
 export class GuidesPage {

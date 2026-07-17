@@ -3,7 +3,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ContentPage } from '../../content/content-api';
+import { markNotFound } from '../../core/not-found-response';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 /**
@@ -13,7 +15,7 @@ import { SiteHeader } from '../../shared/site-header/site-header';
  */
 @Component({
   selector: 'app-content-page',
-  imports: [RouterLink, SiteHeader, TranslocoPipe],
+  imports: [RouterLink, SiteFooter, SiteHeader, TranslocoPipe],
   templateUrl: './content-page.html',
 })
 export class ContentPageComponent {
@@ -38,6 +40,7 @@ export class ContentPageComponent {
         path: '',
         robots: 'noindex,follow',
       });
+      markNotFound();
     }
     seo.setJsonLd(null);
   }

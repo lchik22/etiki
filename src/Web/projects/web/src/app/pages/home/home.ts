@@ -6,6 +6,7 @@ import { RouteSummary } from '../../catalog/catalog-api';
 import { routeTypeKey } from '../../catalog/route-format';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 const FEATURED_LIMIT = 4;
@@ -24,7 +25,7 @@ const NICHE_ENTRY_POINTS: readonly { tag: string; titleKey: string; bodyKey: str
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, TranslocoPipe, SiteHeader],
+  imports: [RouterLink, TranslocoPipe, SiteFooter, SiteHeader],
   templateUrl: './home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

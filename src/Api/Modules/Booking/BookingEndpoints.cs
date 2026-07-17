@@ -24,7 +24,8 @@ public static class BookingEndpoints
 
     /// <summary>
     /// Publishes the selectable travel-date range, derived from the same lead
-    /// time and horizon the submit path enforces.
+    /// time and horizon the submit path enforces, and the cancellation tiers the
+    /// refund calculator applies.
     /// </summary>
     private static IResult GetOptions(
         IOptions<BookingOptions> options,
@@ -37,7 +38,11 @@ public static class BookingEndpoints
             settings.MinLeadTimeHours,
             settings.MaxBookingHorizonDays,
             earliest,
-            latest));
+            latest,
+            new BookingCancellationPolicyResponse(
+                settings.CancellationFullRefundHours,
+                settings.CancellationPartialRefundHours,
+                settings.CancellationPartialRefundPct)));
     }
 
     private static async Task<IResult> View(

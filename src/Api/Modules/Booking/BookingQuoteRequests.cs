@@ -61,14 +61,29 @@ public sealed class BookingQuoteRequestValidator : AbstractValidator<BookingQuot
 
 /// <summary>
 /// Booking bounds the public date picker mirrors so travelers are not offered
-/// dates the server will reject. The submitted pickup instant is re-validated
-/// against the same constants, which remain authoritative.
+/// dates the server will reject, plus the published cancellation policy. The
+/// submitted pickup instant is re-validated against the same constants, which
+/// remain authoritative.
 /// </summary>
 public sealed record BookingOptionsResponse(
     int MinLeadTimeHours,
     int MaxBookingHorizonDays,
     DateOnly EarliestTravelDate,
-    DateOnly LatestTravelDate);
+    DateOnly LatestTravelDate,
+    BookingCancellationPolicyResponse CancellationPolicy);
+
+/// <summary>
+/// The traveler-cancellation refund tiers, measured in notice before pickup and
+/// applying from <see cref="BookingStatus.Confirmed"/>. Published so the public
+/// cancellation page states the thresholds <see cref="BookingRefundCalculator"/>
+/// actually applies rather than a separately maintained copy of them.
+/// Cancellation before a driver confirms always refunds in full and is an
+/// invariant of the state machine rather than a tunable, so it is not listed.
+/// </summary>
+public sealed record BookingCancellationPolicyResponse(
+    int FullRefundHours,
+    int PartialRefundHours,
+    int PartialRefundPct);
 
 public sealed record BookingQuoteAddOnResponse(string Code, string NameEn, int PriceTetri);
 

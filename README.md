@@ -278,6 +278,28 @@ curl -s http://localhost:5080/api/v1/guides                                # pub
 curl -s http://localhost:4000/en/guides/money-and-atms | grep ld+json      # Article metadata
 ```
 
+### About, contact, and legal pages
+
+The site footer carries the secondary navigation and the legal links, and
+appears on every marketing page. The about page (`/en/about`) is a coded
+template with translated copy, so its contact affordances are structured markup
+rather than authored links. The WhatsApp button and contact email come from
+build-time web configuration (`whatsappNumber`, `contactEmail`); an unset value
+renders no link at all rather than a dead one, so a missing number degrades the
+page instead of breaking it.
+
+The legal pages are authored content at reserved slugs — `terms`, `privacy`,
+and `cancellation-policy` — reached from the footer. Until they are authored,
+those links resolve to the styled not-found page. The cancellation page is the
+one exception to pure authoring: its prose is CMS content, but the refund table
+below it is generated from the tiers the API publishes at
+`/api/v1/bookings/options`, so the page states exactly what the refund
+calculator pays and cannot drift from it.
+
+A not-found render answers a real HTTP 404 wherever it happens — an unknown
+path, an unknown slug, or a page whose subject could not be resolved — so a
+missing page is never served as 200.
+
 ## Database migrations
 
 EF Core migrations live in `src/Api/Infrastructure/Migrations`. The API applies the
@@ -368,6 +390,8 @@ to the last deployed commit.
 |---|---|---|
 | variable | `STAGING_WEB_HOST` | public site host, e.g. `staging.example.ge` — also enables the deploy job |
 | variable | `STAGING_TURNSTILE_SITE_KEY` | public site key for the Turnstile widget restricted to the staging host |
+| variable | `STAGING_WHATSAPP_NUMBER` | contact WhatsApp number, digits only with country code (no `+`); empty hides the button |
+| variable | `STAGING_CONTACT_EMAIL` | public contact email; empty hides the email link |
 | secret | `STAGING_SSH_HOST` / `STAGING_SSH_USER` | VM address and deploy user |
 | secret | `STAGING_SSH_KEY` | private key of the deploy keypair |
 | secret | `STAGING_KNOWN_HOSTS` | output of `ssh-keyscan <vm-host>` |

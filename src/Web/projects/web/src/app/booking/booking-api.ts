@@ -34,12 +34,25 @@ export interface PublicAddOn {
   priceGel: string;
 }
 
+/**
+ * Traveler-cancellation refund tiers as the API publishes them, measured in
+ * notice before pickup. The cancellation page renders its table from these so
+ * it states the thresholds the refund calculator applies, rather than a copy
+ * that can drift from them.
+ */
+export interface CancellationPolicy {
+  fullRefundHours: number;
+  partialRefundHours: number;
+  partialRefundPct: number;
+}
+
 /** Booking bounds published by the API; the server re-validates on submit. */
 export interface BookingWindow {
   minLeadTimeHours: number;
   maxBookingHorizonDays: number;
   earliestTravelDate: string;
   latestTravelDate: string;
+  cancellationPolicy: CancellationPolicy;
 }
 
 export interface BookingQuoteAddOn {

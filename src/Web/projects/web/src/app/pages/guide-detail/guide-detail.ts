@@ -3,12 +3,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ContentPage } from '../../content/content-api';
+import { markNotFound } from '../../core/not-found-response';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-guide-detail',
-  imports: [RouterLink, SiteHeader, TranslocoPipe],
+  imports: [RouterLink, SiteFooter, SiteHeader, TranslocoPipe],
   templateUrl: './guide-detail.html',
 })
 export class GuideDetailPage {
@@ -27,6 +29,7 @@ export class GuideDetailPage {
         robots: 'noindex,follow',
       });
       seo.setJsonLd(null);
+      markNotFound();
       return;
     }
 

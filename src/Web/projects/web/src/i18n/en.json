@@ -272,8 +272,56 @@
     "successBody": "Thanks for applying. We read every application and will get in touch."
   },
   "notFound": {
+    "code": "404",
     "title": "Page not found",
     "body": "The page you are looking for does not exist or has moved.",
     "backHome": "Back to the home page"
+  },
+  "footer": {
+    "tagline": "Private drivers and day trips across Georgia.",
+    "explore": "Explore",
+    "company": "Company",
+    "about": "About us",
+    "terms": "Terms of service",
+    "privacy": "Privacy policy",
+    "cancellation": "Cancellation policy",
+    "contact": "Contact",
+    "whatsapp": "Message us on WhatsApp",
+    "contactViaForm": "Reach us through the custom trip form and we will reply by email.",
+    "copyright": "© {{year}} {{brand}}. All rights reserved."
+  },
+  "about": {
+    "metaTitle": "About ETIKI — private drivers in Georgia",
+    "metaDescription": "Who we are: a small team pairing travellers with vetted local drivers for fixed-price trips across Georgia.",
+    "title": "About ETIKI",
+    "intro": "We connect travellers with vetted local drivers for private trips across Georgia, at prices agreed up front.",
+    "whatTitle": "What we do",
+    "whatBody": "We run curated day trips and transfers departing Tbilisi. You pick a route, we bring you a driver who knows the roads, and the price you see covers the whole vehicle for the whole trip.",
+    "driversTitle": "Our drivers",
+    "driversBody": "Every driver is vetted before their first trip: we check their licence, the vehicle's registration and insurance, and meet them in person.",
+    "meetDrivers": "Meet the drivers",
+    "bookingTitle": "How booking works",
+    "bookingBody": "Send a request with your date and pickup — no payment is needed to hold it. A driver confirms within the hour and we email you their details.",
+    "browseRoutes": "Browse routes",
+    "contactTitle": "Get in touch",
+    "contactBody": "Questions about a trip, or planning something specific? Message us and we will help.",
+    "whatsapp": "WhatsApp",
+    "customTripCta": "Plan a custom trip",
+    "contactFallback": "The quickest way to reach us right now is the custom trip form — we reply to every request by email."
+  },
+  "cancellationPolicy": {
+    "tableTitle": "Refund schedule",
+    "tableIntro": "These amounts are what we refund, calculated from the notice you give before pickup.",
+    "noticeHeader": "Notice before pickup",
+    "refundHeader": "Refund",
+    "noticeAtLeast": "{{hours}} hours or more",
+    "noticeBetween": "Between {{from}} and {{to}} hours",
+    "noticeUnder": "Less than {{hours}} hours",
+    "refundFull": "Full refund",
+    "refundPartial": "{{pct}}% refund",
+    "refundNone": "No refund",
+    "beforeConfirmation": "If you cancel before a driver has confirmed your trip, you are always refunded in full — no driver has committed yet.",
+    "driverCause": "If a driver or we cancel your confirmed trip, you are always refunded in full.",
+    "tableUnavailable": "The refund schedule is temporarily unavailable. Please try again shortly or contact us."
   }
 }

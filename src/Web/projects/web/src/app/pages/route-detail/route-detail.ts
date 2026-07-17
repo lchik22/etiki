@@ -4,14 +4,16 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { RouteDetail } from '../../catalog/catalog-api';
 import { MapPoint, mapPoints, routeTypeKey, seasonMonths } from '../../catalog/route-format';
+import { markNotFound } from '../../core/not-found-response';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
 import { RouteMap } from '../../shared/route-map/route-map';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-route-detail',
-  imports: [RouterLink, TranslocoPipe, SiteHeader, RouteMap],
+  imports: [RouterLink, TranslocoPipe, SiteFooter, SiteHeader, RouteMap],
   templateUrl: './route-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -44,6 +46,7 @@ export class RouteDetailPage {
         path: 'routes',
         robots: 'noindex,nofollow',
       });
+      markNotFound();
     }
   }
 

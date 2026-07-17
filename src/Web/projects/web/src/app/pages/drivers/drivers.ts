@@ -6,11 +6,12 @@ import { PublicDriver } from '../../catalog/catalog-api';
 import { mediaUrl } from '../../core/media-url';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-drivers',
-  imports: [RouterLink, TranslocoPipe, SiteHeader],
+  imports: [RouterLink, TranslocoPipe, SiteFooter, SiteHeader],
   templateUrl: './drivers.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

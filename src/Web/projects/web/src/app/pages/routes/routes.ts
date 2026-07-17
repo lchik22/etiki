@@ -6,11 +6,12 @@ import { RouteSummary, RouteType } from '../../catalog/catalog-api';
 import { routeTypeKey, seasonMonths } from '../../catalog/route-format';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-routes',
-  imports: [RouterLink, TranslocoPipe, SiteHeader],
+  imports: [RouterLink, TranslocoPipe, SiteFooter, SiteHeader],
   templateUrl: './routes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

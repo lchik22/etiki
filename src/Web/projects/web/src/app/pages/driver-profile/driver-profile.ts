@@ -4,13 +4,15 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { PublicDriver } from '../../catalog/catalog-api';
 import { mediaUrl } from '../../core/media-url';
+import { markNotFound } from '../../core/not-found-response';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-driver-profile',
-  imports: [RouterLink, TranslocoPipe, SiteHeader],
+  imports: [RouterLink, TranslocoPipe, SiteFooter, SiteHeader],
   templateUrl: './driver-profile.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -38,6 +40,7 @@ export class DriverProfilePage {
         path: 'drivers',
         robots: 'noindex,nofollow',
       });
+      markNotFound();
     }
   }
 

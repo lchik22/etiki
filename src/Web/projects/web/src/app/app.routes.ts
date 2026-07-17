@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Route, Routes, UrlSegment } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 
+import { cancellationPolicyResolver } from './booking/booking-resolvers';
 import { driverResolver, driversResolver } from './catalog/driver-resolvers';
 import { routeDetailResolver, routesResolver } from './catalog/route-resolvers';
 import { contentPageResolver, guidesResolver } from './content/content-resolvers';
@@ -74,6 +75,24 @@ export const routes: Routes = [
         path: 'drive-with-us',
         loadComponent: () =>
           import('./pages/drive-with-us/drive-with-us').then((m) => m.DriveWithUsPage),
+      },
+      {
+        path: 'about',
+        loadComponent: () => import('./pages/about/about').then((m) => m.AboutPage),
+      },
+      {
+        // The prose is authored content like the other legal pages, but the
+        // refund table is generated from the tiers the API publishes, so this
+        // page is a route of its own rather than a bare slug.
+        path: 'cancellation-policy',
+        loadComponent: () =>
+          import('./pages/cancellation-policy/cancellation-policy').then(
+            (m) => m.CancellationPolicyPage,
+          ),
+        resolve: {
+          page: contentPageResolver('page', 'cancellation-policy'),
+          policy: cancellationPolicyResolver,
+        },
       },
       {
         path: 'guides',
