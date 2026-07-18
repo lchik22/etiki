@@ -17,6 +17,8 @@ export class SiteFooter {
   protected readonly routesPath = `/${DEFAULT_LOCALE}/routes`;
   protected readonly driversPath = `/${DEFAULT_LOCALE}/drivers`;
   protected readonly guidesPath = `/${DEFAULT_LOCALE}/guides`;
+  protected readonly insurancePath = `/${DEFAULT_LOCALE}/insurance-2026`;
+  protected readonly visaPath = `/${DEFAULT_LOCALE}/visa`;
   protected readonly customTripPath = `/${DEFAULT_LOCALE}/custom-trip`;
   protected readonly driveWithUsPath = `/${DEFAULT_LOCALE}/drive-with-us`;
   protected readonly aboutPath = `/${DEFAULT_LOCALE}/about`;
