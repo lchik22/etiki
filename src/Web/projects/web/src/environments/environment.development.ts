@@ -9,4 +9,9 @@ export const environment = {
   // Empty values hide the affordance rather than rendering a dead link.
   whatsappNumber: '',
   contactEmail: '',
+  // Self-hosted analytics tracker: the script URL (e.g.
+  // https://analytics.example/script.js) and the website id from its dashboard.
+  // Both empty loads no tracker, so local dev records nothing by default.
+  umamiScriptUrl: '',
+  umamiWebsiteId: '',
 };

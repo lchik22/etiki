@@ -18,8 +18,10 @@ ARG SENTRY_RELEASE=
 ARG TURNSTILE_SITE_KEY=
 ARG WHATSAPP_NUMBER=
 ARG CONTACT_EMAIL=
-RUN printf "export const environment = {\n  production: true,\n  publicBaseUrl: '%s',\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n  whatsappNumber: '%s',\n  contactEmail: '%s',\n};\n" \
-      "$PUBLIC_BASE_URL" "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" "$WHATSAPP_NUMBER" "$CONTACT_EMAIL" \
+ARG UMAMI_SCRIPT_URL=
+ARG UMAMI_WEBSITE_ID=
+RUN printf "export const environment = {\n  production: true,\n  publicBaseUrl: '%s',\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n  whatsappNumber: '%s',\n  contactEmail: '%s',\n  umamiScriptUrl: '%s',\n  umamiWebsiteId: '%s',\n};\n" \
+      "$PUBLIC_BASE_URL" "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" "$WHATSAPP_NUMBER" "$CONTACT_EMAIL" "$UMAMI_SCRIPT_URL" "$UMAMI_WEBSITE_ID" \
       > projects/web/src/environments/environment.ts
 RUN npx ng build web
 

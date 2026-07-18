@@ -28,6 +28,7 @@ CodeCoverage/
 
 # IDE
 .vs/
+.vscode/
 .idea/
 *.suo
 *.swp

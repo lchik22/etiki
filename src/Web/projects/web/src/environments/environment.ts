@@ -11,4 +11,6 @@ export const environment = {
   turnstileSiteKey: '',
   whatsappNumber: '',
   contactEmail: '',
+  umamiScriptUrl: '',
+  umamiWebsiteId: '',
 };

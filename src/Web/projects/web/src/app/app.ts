@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { Analytics } from './core/analytics';
 import { SeoService } from './seo.service';
 
 @Component({
@@ -13,5 +14,7 @@ export class App {
   constructor() {
     // Sitewide structured data lives with the shell, not any one page.
     inject(SeoService).setOrganizationJsonLd();
+    const analytics = inject(Analytics);
+    afterNextRender(() => analytics.init());
   }
 }

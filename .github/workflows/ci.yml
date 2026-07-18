@@ -121,11 +121,16 @@ jobs:
           # Public contact channels; an unset value ships no button rather than a dead link.
           WHATSAPP_NUMBER: ${{ vars.STAGING_WHATSAPP_NUMBER }}
           CONTACT_EMAIL: ${{ vars.STAGING_CONTACT_EMAIL }}
+          # Self-hosted analytics: the host serves the tracker script and the
+          # website id comes from its dashboard. Both unset ships no tracker.
+          UMAMI_HOST: ${{ vars.STAGING_UMAMI_HOST }}
+          UMAMI_WEBSITE_ID: ${{ vars.STAGING_UMAMI_WEBSITE_ID }}
           # Compile-time license check inside the API image build; passed as a
           # BuildKit secret so it never lands in an image layer.
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
         run: |
           : "${TURNSTILE_SITE_KEY:?set the STAGING_TURNSTILE_SITE_KEY repository variable}"
+          UMAMI_SCRIPT_URL="${UMAMI_HOST:+https://$UMAMI_HOST/script.js}"
           docker build -f src/Api/Dockerfile \
             --secret id=sixlabors,env=SixLaborsLicenseKey \
             -t "$IMAGE_PREFIX/etiki-api:$GITHUB_SHA" .
@@ -136,6 +141,8 @@ jobs:
             --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
             --build-arg WHATSAPP_NUMBER="$WHATSAPP_NUMBER" \
             --build-arg CONTACT_EMAIL="$CONTACT_EMAIL" \
+            --build-arg UMAMI_SCRIPT_URL="$UMAMI_SCRIPT_URL" \
+            --build-arg UMAMI_WEBSITE_ID="$UMAMI_WEBSITE_ID" \
             -t "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA" src/Web
           docker build -f src/Web/docker/console.Dockerfile \
             --build-arg SENTRY_DSN="$CONSOLE_SENTRY_DSN" \

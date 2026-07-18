@@ -368,7 +368,11 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
    the `STAGING_TURNSTILE_SITE_KEY` GitHub repository variable, and set its
    private key as `TURNSTILE_SECRET_KEY` in the VM `.env`; booking submit fails
    closed until both sides are configured. The booking widget emits action
-   `booking_submit`, which the API validates with the staging hostname.
+   `booking_submit`, which the API validates with the staging hostname. In the
+   Umami dashboard (served at `UMAMI_HOST`), add a website for the public site
+   and set its id as the `STAGING_UMAMI_WEBSITE_ID` repository variable and the
+   analytics host as `STAGING_UMAMI_HOST`; the public site loads no tracker and
+   records no funnel events until both are set.
 3. Put the Cloudflare Origin CA pair at `/srv/etiki/certs/origin.crt` and
    `/srv/etiki/certs/origin.key` (issue it for the apex + `*` wildcard).
 4. Apply the firewall (`ops/firewall/README.md`): 80/443 from Cloudflare
@@ -394,6 +398,8 @@ to the last deployed commit.
 | variable | `STAGING_TURNSTILE_SITE_KEY` | public site key for the Turnstile widget restricted to the staging host |
 | variable | `STAGING_WHATSAPP_NUMBER` | contact WhatsApp number, digits only with country code (no `+`); empty hides the button |
 | variable | `STAGING_CONTACT_EMAIL` | public contact email; empty hides the email link |
+| variable | `STAGING_UMAMI_HOST` | analytics host serving the tracker script, e.g. `analytics.example.ge`; empty ships no tracker |
+| variable | `STAGING_UMAMI_WEBSITE_ID` | website id from the Umami dashboard for the public site; empty ships no tracker |
 | secret | `STAGING_SSH_HOST` / `STAGING_SSH_USER` | VM address and deploy user |
 | secret | `STAGING_SSH_KEY` | private key of the deploy keypair |
 | secret | `STAGING_KNOWN_HOSTS` | output of `ssh-keyscan <vm-host>` |
@@ -407,3 +413,7 @@ to the last deployed commit.
 - Uptime: UptimeRobot monitor `ETIKI staging /health/live` checks
   `https://staging.etiki.ge/health/live` every 5 minutes, alerting by email —
   this exercises the whole chain (Cloudflare → Caddy → API).
+- Analytics: self-hosted, cookieless Umami at `UMAMI_HOST`. The public site
+  loads the tracker in the browser when `STAGING_UMAMI_HOST`/`STAGING_UMAMI_WEBSITE_ID`
+  are set, reporting page views plus the funnel events `view_route`,
+  `begin_booking`, and `submit_booking`.

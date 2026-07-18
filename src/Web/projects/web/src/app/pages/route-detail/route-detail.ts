@@ -4,6 +4,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { RouteDetail } from '../../catalog/catalog-api';
 import { MapPoint, mapPoints, routeTypeKey, seasonMonths } from '../../catalog/route-format';
+import { Analytics } from '../../core/analytics';
 import { markNotFound } from '../../core/not-found-response';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
@@ -41,6 +42,7 @@ export class RouteDetailPage {
         path: `routes/${this.route.slug}`,
       });
       seo.setJsonLd(this.buildJsonLd(seo, transloco));
+      inject(Analytics).track('view_route', { route: this.route.slug });
     } else {
       seo.apply({
         titleKey: 'routeDetail.notFoundTitle',

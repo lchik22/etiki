@@ -14,6 +14,7 @@ import {
   PublicRouteDetail,
   PublicRouteSummary,
 } from '../../booking/booking-api';
+import { Analytics } from '../../core/analytics';
 import { SeoService } from '../../seo.service';
 import { TURNSTILE_ACTIONS } from '../../shared/turnstile/turnstile-api';
 import { Turnstile } from '../../shared/turnstile/turnstile';
@@ -27,6 +28,7 @@ export class BookBookingPage {
   private readonly api = inject(BookingApi);
   private readonly transloco = inject(TranslocoService);
   private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly analytics = inject(Analytics);
   private readonly turnstile = viewChild(Turnstile);
 
   protected readonly routes = signal<PublicRouteSummary[]>([]);
@@ -66,7 +68,13 @@ export class BookBookingPage {
       descriptionKey: 'booking.metaDescription',
       path: 'book',
     });
-    afterNextRender(() => void this.loadOptions());
+    afterNextRender(() => {
+      // Opening the booking page is the start of the funnel step the route CTA
+      // leads into; the preselected route, when present, arrives as a query param.
+      const preselected = this.activatedRoute.snapshot.queryParamMap.get('route');
+      this.analytics.track('begin_booking', preselected ? { route: preselected } : undefined);
+      void this.loadOptions();
+    });
     this.form.valueChanges.subscribe(() => this.quote.set(null));
   }
 
@@ -135,6 +143,10 @@ export class BookBookingPage {
     this.error.set(null);
     try {
       this.submitted.set(await this.api.submit(request));
+      this.analytics.track('submit_booking', {
+        route: request.routeSlug,
+        vehicleClass: request.vehicleClassCode,
+      });
     } catch {
       this.error.set(this.transloco.translate('booking.submitError'));
       this.turnstileToken = '';
