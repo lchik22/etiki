@@ -112,7 +112,11 @@ public class ContentPageEndpointsTests(PostgresApiFactory factory)
             admin, $"/api/v1/admin/content/pages/{created.Id}/unpublish");
 
         unpublished.Status.Should().Be("draft");
-        unpublished.PublishedAtUtc.Should().Be(published.PublishedAtUtc);
+        // The publish response carries the in-memory instant at tick precision;
+        // the database stores microseconds, so a round-tripped read matches
+        // only up to that precision.
+        unpublished.PublishedAtUtc.Should().BeCloseTo(
+            published.PublishedAtUtc!.Value, TimeSpan.FromMicroseconds(1));
 
         using var client = CreateClient();
         (await client.GetAsync($"/api/v1/content/{slug}")).StatusCode
@@ -131,8 +135,10 @@ public class ContentPageEndpointsTests(PostgresApiFactory factory)
         var republished = await PublishAsync(admin, created.Id);
 
         // The publication instant dates the article and orders the guide list;
-        // a correction is not a new publication.
-        republished.PublishedAtUtc.Should().Be(firstPublish.PublishedAtUtc);
+        // a correction is not a new publication. Compared at the database's
+        // microsecond precision — the first response still carries ticks.
+        republished.PublishedAtUtc.Should().BeCloseTo(
+            firstPublish.PublishedAtUtc!.Value, TimeSpan.FromMicroseconds(1));
     }
 
     [Fact]
