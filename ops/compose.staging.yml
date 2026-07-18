@@ -34,6 +34,11 @@ services:
       WEB_HOST: ${WEB_HOST:?public site hostname}
       CONSOLE_HOST: ${CONSOLE_HOST:?console hostname}
       UMAMI_HOST: ${UMAMI_HOST:?analytics hostname}
+      # This is a test deployment; its public site must never be indexed. The
+      # front proxy turns this into an X-Robots-Tag on every response. A
+      # production stack omits it, and the Caddyfile default imposes no
+      # restriction.
+      WEB_ROBOTS_TAG: noindex
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
