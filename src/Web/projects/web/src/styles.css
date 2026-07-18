@@ -2,6 +2,11 @@
 
 @import 'tailwindcss';
 
+/* Styles the `prose` container that wraps server-rendered CMS markdown
+ * (content pages, guides). Without it, Preflight strips headings, lists, and
+ * paragraphs of their defaults and authored content renders unstyled. */
+@plugin '@tailwindcss/typography';
+
 /*
  * Route map markers. Leaflet appends marker DOM to the map container at runtime,
  * outside any component's view encapsulation, so these must be global. The
