@@ -70,13 +70,32 @@ public class MarkdownRendererTests
     }
 
     [Fact]
-    public void ToHtml_ShouldMarkExternalLinksAsUntrusted()
+    public void ToHtml_ShouldOpenExternalLinksInANewTab_AsUntrustedAndSevered()
     {
-        var html = _renderer.ToHtml("[the rules](https://example.test/rules)");
+        var html = _renderer.ToHtml("[the checker](https://example.test/rules)");
 
         html.Should().Contain("href=\"https://example.test/rules\"");
+        html.Should().Contain("target=\"_blank\"");
         html.Should().Contain("nofollow");
         html.Should().Contain("ugc");
+        // noopener severs the new tab's window.opener access back to this page.
+        html.Should().Contain("noopener");
+    }
+
+    /// <summary>
+    /// Internal navigation, in-page anchors, and mail links stay in the same tab
+    /// and carry no external-link attributes: a new tab is for leaving the site.
+    /// </summary>
+    [Theory]
+    [InlineData("[rules](/en/insurance-2026)")]
+    [InlineData("[section](#coverage)")]
+    [InlineData("[mail](mailto:hello@example.test)")]
+    public void ToHtml_ShouldKeepInternalAndMailLinksInTheSameTab(string markdown)
+    {
+        var html = _renderer.ToHtml(markdown);
+
+        html.Should().NotContain("target=\"_blank\"");
+        html.Should().NotContain("noopener");
     }
 
     [Fact]
