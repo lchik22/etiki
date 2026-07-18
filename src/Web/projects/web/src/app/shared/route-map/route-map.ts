@@ -48,7 +48,13 @@ export class RouteMap implements OnDestroy {
       return;
     }
 
-    const L = await import('leaflet');
+    // Leaflet ships as a UMD/CommonJS module: the production bundler places its
+    // API under `default`, while the dev server exposes it at the top level.
+    // Normalise to whichever carries the API so `L.map(...)` resolves in both —
+    // top-level access works in dev but is undefined in the production bundle.
+    const leaflet = await import('leaflet');
+    const L = ((leaflet as { default?: unknown }).default ??
+      leaflet) as typeof import('leaflet');
     const map = L.map(this.host().nativeElement, { scrollWheelZoom: false });
     this.map = map;
 
