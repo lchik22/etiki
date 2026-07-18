@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -23,24 +24,32 @@ export class ContentPageComponent {
 
   constructor() {
     const seo = inject(SeoService);
-    const page = inject(ActivatedRoute).snapshot.data['page'] as ContentPage | null;
-    this.page.set(page);
+    // Two content pages (e.g. the insurance and visa slugs) share this one
+    // component, so navigating between them reuses the instance and only the
+    // resolved data changes. Reading the route data stream keeps the view and
+    // its metadata in step; the constructor alone would freeze on the first.
+    inject(ActivatedRoute)
+      .data.pipe(takeUntilDestroyed())
+      .subscribe((data) => {
+        const page = (data['page'] as ContentPage | null) ?? null;
+        this.page.set(page);
 
-    if (page) {
-      seo.apply({
-        title: page.seoTitle ?? page.title,
-        description: page.seoDescription ?? '',
-        path: page.slug,
+        if (page) {
+          seo.apply({
+            title: page.seoTitle ?? page.title,
+            description: page.seoDescription ?? '',
+            path: page.slug,
+          });
+        } else {
+          // An unknown or unpublished slug must not be indexed as a real page.
+          seo.apply({
+            titleKey: 'notFound.title',
+            descriptionKey: 'notFound.body',
+            path: '',
+            robots: 'noindex,follow',
+          });
+          markNotFound();
+        }
       });
-    } else {
-      // An unknown or unpublished slug must not be indexed as a real page.
-      seo.apply({
-        titleKey: 'notFound.title',
-        descriptionKey: 'notFound.body',
-        path: '',
-        robots: 'noindex,follow',
-      });
-      markNotFound();
-    }
   }
 }
