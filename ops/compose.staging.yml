@@ -38,8 +38,7 @@ services:
       # front proxy turns this into an X-Robots-Tag on every response. A
       # production stack omits it, and the Caddyfile default imposes no
       # restriction.
-      # TODO: uncomment this ->
-      # WEB_ROBOTS_TAG: noindex
+      WEB_ROBOTS_TAG: noindex
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
