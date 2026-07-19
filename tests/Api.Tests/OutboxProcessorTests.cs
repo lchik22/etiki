@@ -158,6 +158,36 @@ public class OutboxProcessorTests(OutboxProcessorApiFactory factory) : IClassFix
     }
 
     [Fact]
+    public async Task ProcessDue_ShouldStopRetryingAndAlert_WhenAttemptLimitReached()
+    {
+        // The handler never succeeds; MaxAttempts is pinned to 6 for this factory.
+        await ResetAsync(failNext: 100);
+        var id = await EnqueueAsync(ScriptedOutboxHandler.MessageType, new { value = 1 });
+
+        (await ProcessDueAsync()).Should().Be(1); // attempt 1
+        for (var i = 0; i < 5; i++)
+        {
+            await MakeDueAsync(id);
+            await ProcessDueAsync(); // attempts 2..6
+        }
+
+        var exhausted = await GetAsync(id);
+        exhausted.Attempts.Should().Be(6);
+        exhausted.ProcessedAtUtc.Should().BeNull("an abandoned message is never marked processed");
+        exhausted.NextAttemptAtUtc.Should().BeNull("an exhausted message schedules no further attempt");
+        exhausted.LastError.Should().Contain("Scripted failure after the business effect");
+
+        // Even made due again, a message at the attempt ceiling is never claimed.
+        await MakeDueAsync(id);
+        (await ProcessDueAsync()).Should().Be(0, "a message past its attempt limit is never claimed again");
+        (await GetAsync(id)).Attempts.Should().Be(6, "no further delivery attempts run");
+
+        // The threshold alert (at 3) and the abandonment alert (at 6) both fired.
+        factory.OpsAlerts.Alerts.Should().HaveCount(2);
+        factory.OpsAlerts.Alerts.Last().Should().Contain(id.ToString()).And.Contain("delivery limit");
+    }
+
+    [Fact]
     public async Task ProcessDue_ShouldRetryUnknownType_WithoutFailingThePass()
     {
         var id = await EnqueueAsync("test.unknown", new { value = 1 });

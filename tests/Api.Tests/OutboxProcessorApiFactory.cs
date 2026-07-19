@@ -100,6 +100,7 @@ public class OutboxProcessorApiFactory : PostgresApiFactory
         builder.UseSetting("Outbox:RetryBaseDelaySeconds", "10");
         builder.UseSetting("Outbox:RetryMaxDelaySeconds", "40");
         builder.UseSetting("Outbox:AlertAfterAttempts", "3");
+        builder.UseSetting("Outbox:MaxAttempts", "6");
         builder.UseSetting("Outbox:BatchSize", "2");
         builder.ConfigureTestServices(services =>
         {

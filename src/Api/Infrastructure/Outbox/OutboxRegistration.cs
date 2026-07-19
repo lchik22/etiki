@@ -12,6 +12,10 @@ public static class OutboxRegistration
                 "Outbox:BatchSize must be greater than zero.")
             .Validate(options => options.AlertAfterAttempts >= 0,
                 "Outbox:AlertAfterAttempts cannot be negative.")
+            .Validate(options => options.MaxAttempts > 0,
+                "Outbox:MaxAttempts must be greater than zero.")
+            .Validate(options => options.MaxAttempts >= options.AlertAfterAttempts,
+                "Outbox:MaxAttempts must not be smaller than AlertAfterAttempts.")
             .Validate(options => options.RetryBaseDelaySeconds > 0,
                 "Outbox:RetryBaseDelaySeconds must be greater than zero.")
             .Validate(options => options.RetryMaxDelaySeconds >= options.RetryBaseDelaySeconds,

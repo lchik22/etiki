@@ -30,11 +30,12 @@ public sealed class OutboxProcessor(
             .FromSqlRaw("""
                 SELECT * FROM "OutboxMessages"
                 WHERE "ProcessedAtUtc" IS NULL
+                  AND "Attempts" < {2}
                   AND ("NextAttemptAtUtc" IS NULL OR "NextAttemptAtUtc" <= {0})
                 ORDER BY "Id"
                 LIMIT {1}
                 FOR UPDATE SKIP LOCKED
-                """, DateTime.UtcNow, options.Value.BatchSize)
+                """, DateTime.UtcNow, options.Value.BatchSize, options.Value.MaxAttempts)
             .ToListAsync(cancellationToken);
 
         foreach (var message in due)
@@ -73,11 +74,31 @@ public sealed class OutboxProcessor(
     private async Task RecordFailureAsync(
         OutboxMessage message, Exception exception, CancellationToken cancellationToken)
     {
+        message.LastError = Truncate(exception.ToString(), 4096);
+
+        // The message has burned its whole retry budget. The claim query no
+        // longer selects it, so it stops here rather than looping forever
+        // against a fault retrying cannot clear; it stays in the table
+        // unprocessed for a human to inspect and replay.
+        if (message.Attempts >= options.Value.MaxAttempts)
+        {
+            message.NextAttemptAtUtc = null;
+            logger.LogError(
+                exception,
+                "Outbox message {MessageId} ({MessageType}) failed attempt {Attempts} and reached its delivery limit; it will not be retried",
+                message.Id, message.Type, message.Attempts);
+            await TryAlertAsync(
+                $"Outbox message {message.Id} ({message.Type}) has failed {message.Attempts} times and reached its "
+                + $"delivery limit. It will not be retried and needs manual resolution. "
+                + $"Last error: {Truncate(exception.Message, 500)}",
+                message.Id, cancellationToken);
+            return;
+        }
+
         var delaySeconds = Math.Min(
             options.Value.RetryMaxDelaySeconds,
             options.Value.RetryBaseDelaySeconds * Math.Pow(2, message.Attempts - 1));
         message.NextAttemptAtUtc = DateTime.UtcNow.AddSeconds(delaySeconds);
-        message.LastError = Truncate(exception.ToString(), 4096);
 
         logger.LogError(
             exception,
@@ -90,18 +111,28 @@ public sealed class OutboxProcessor(
             && options.Value.AlertAfterAttempts > 0
             && message.Attempts == options.Value.AlertAfterAttempts)
         {
-            try
-            {
-                await opsAlerter.AlertAsync(
-                    $"Outbox message {message.Id} ({message.Type}) has failed "
-                    + $"{message.Attempts} times. Last error: {Truncate(exception.Message, 500)}",
-                    cancellationToken);
-            }
-            catch (Exception alertException) when (alertException is not OperationCanceledException)
-            {
-                logger.LogError(alertException,
-                    "Failed to send ops alert for outbox message {MessageId}", message.Id);
-            }
+            await TryAlertAsync(
+                $"Outbox message {message.Id} ({message.Type}) has failed "
+                + $"{message.Attempts} times. Last error: {Truncate(exception.Message, 500)}",
+                message.Id, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Sends an ops alert, swallowing a delivery failure: the alert is a
+    /// best-effort nudge to a human and must never break the delivery pass or
+    /// mask the underlying message failure.
+    /// </summary>
+    private async Task TryAlertAsync(string alert, long messageId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await opsAlerter.AlertAsync(alert, cancellationToken);
+        }
+        catch (Exception alertException) when (alertException is not OperationCanceledException)
+        {
+            logger.LogError(alertException,
+                "Failed to send ops alert for outbox message {MessageId}", messageId);
         }
     }
 
