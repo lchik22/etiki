@@ -6,6 +6,7 @@ import {
   AdminBookingDetail,
   AdminBookingList,
   AdminBookingStatus,
+  AdminRefundOverview,
   CreateManualBooking,
 } from './api-types';
 
@@ -60,6 +61,16 @@ export class BookingsApi {
         `${BASE}/${id}/cancel`,
         request,
       ),
+    );
+  }
+
+  refunds(id: number): Promise<AdminRefundOverview> {
+    return firstValueFrom(this.http.get<AdminRefundOverview>(`${BASE}/${id}/refunds`));
+  }
+
+  refund(id: number, amountTetri: number, reason: string): Promise<AdminRefundOverview> {
+    return firstValueFrom(
+      this.http.post<AdminRefundOverview>(`${BASE}/${id}/refunds`, { amountTetri, reason }),
     );
   }
 }

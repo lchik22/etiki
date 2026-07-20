@@ -230,6 +230,84 @@
           }
         </div>
       }
+
+      @if (refunds(); as payment) {
+        <div class="mt-5 border-t border-gray-100 pt-4">
+          <h4 class="text-sm font-semibold">{{ 'bookings.refunds' | transloco }}</h4>
+          <dl class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <dt class="text-gray-500">{{ 'bookings.paymentStatus' | transloco }}</dt>
+              <dd>{{ 'bookings.paymentStatusValue.' + payment.paymentStatus | transloco }}</dd>
+            </div>
+            <div>
+              <dt class="text-gray-500">{{ 'bookings.refundable' | transloco }}</dt>
+              <dd>{{ formatGel(payment.refundableTetri) }} ₾</dd>
+            </div>
+          </dl>
+
+          @if (payment.refunds.length > 0) {
+            <ul class="mt-3 space-y-2 text-xs">
+              @for (refund of payment.refunds; track refund.id) {
+                <li class="rounded bg-gray-50 p-2">
+                  <div class="flex justify-between gap-2">
+                    <span>{{ formatGel(refund.amountTetri) }} ₾</span>
+                    <span>{{ 'bookings.refundStatus.' + refund.status | transloco }}</span>
+                  </div>
+                  <p class="mt-1 text-gray-600">{{ refund.reason }}</p>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (payment.canRefund) {
+            @if (!showManualRefund()) {
+              <button
+                type="button"
+                (click)="showManualRefund.set(true)"
+                class="mt-3 text-sm text-red-700 underline"
+              >
+                {{ 'bookings.manualRefund' | transloco }}
+              </button>
+            } @else {
+              <div class="mt-3 space-y-3">
+                <label class="flex flex-col gap-1 text-sm">
+                  {{ 'bookings.manualRefundAmount' | transloco }}
+                  <input
+                    [(ngModel)]="manualRefundGel"
+                    inputmode="decimal"
+                    class="rounded border border-gray-300 px-2 py-1.5"
+                  />
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                  {{ 'bookings.manualRefundReason' | transloco }}
+                  <textarea
+                    [(ngModel)]="manualRefundReason"
+                    rows="2"
+                    class="rounded border border-gray-300 px-2 py-1.5"
+                  ></textarea>
+                </label>
+                <div class="flex gap-3">
+                  <button
+                    type="button"
+                    [disabled]="!manualRefundGel.trim() || !manualRefundReason.trim() || saving()"
+                    (click)="createRefund()"
+                    class="rounded bg-red-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+                  >
+                    {{ 'bookings.queueRefund' | transloco }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="showManualRefund.set(false)"
+                    class="text-sm underline"
+                  >
+                    {{ 'common.cancel' | transloco }}
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      }
     </section>
   </div>
 

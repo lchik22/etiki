@@ -21,8 +21,6 @@ public static class PaymentsEndpoints
             [HttpMethods.Get, HttpMethods.Post],
             HandleReturn);
         app.MapGet("/api/v1/payments/fake/checkout/{paymentId:long}", HandleFakeCheckout);
-
-        // Refund administration and payout endpoints are added with their console flows.
         return app;
     }
 

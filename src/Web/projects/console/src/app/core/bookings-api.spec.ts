@@ -54,4 +54,22 @@ describe('BookingsApi', () => {
     cancelRequest.flush({ refundTetri: 5000, booking: { id: 12 } });
     await cancel;
   });
+
+  it('loads and creates booking refunds through the admin refund endpoint', async () => {
+    const refunds = api.refunds(12);
+    const getRequest = http.expectOne('/api/v1/admin/bookings/12/refunds');
+    expect(getRequest.request.method).toBe('GET');
+    getRequest.flush({ paymentId: 4, refunds: [] });
+    await refunds;
+
+    const create = api.refund(12, 5000, 'Approved service refund');
+    const postRequest = http.expectOne('/api/v1/admin/bookings/12/refunds');
+    expect(postRequest.request.method).toBe('POST');
+    expect(postRequest.request.body).toEqual({
+      amountTetri: 5000,
+      reason: 'Approved service refund',
+    });
+    postRequest.flush({ paymentId: 4, refunds: [{ id: 7 }] });
+    await create;
+  });
 });

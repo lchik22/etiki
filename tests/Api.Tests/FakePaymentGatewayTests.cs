@@ -100,6 +100,29 @@ public sealed class FakePaymentGatewayTests
         result.Should().Be(new PaymentRefundResult(expectedStatus, expectedReference));
     }
 
+    [Fact]
+    public async Task GetRefundStatusAsync_ShouldReturnOnlyARecordedReversal()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Success);
+
+        var request = new PaymentRefundStatusRequest(
+            7,
+            "fake-p42",
+            12_500,
+            12_500);
+
+        (await gateway.GetRefundStatusAsync(request)).Status.Should().Be(RefundStatus.Initiated);
+        await gateway.RefundAsync(new RefundPaymentGatewayRequest(
+            7,
+            "fake-p42",
+            12_500,
+            12_500,
+            PaymentStatus.Authorized));
+        var result = await gateway.GetRefundStatusAsync(request);
+
+        result.Should().Be(new PaymentRefundResult(RefundStatus.Succeeded, "fake-r7"));
+    }
+
     private static FakePaymentGateway CreateGateway(string outcome) =>
         new(Options.Create(new FakePaymentGatewayOptions { Outcome = outcome }));
 }

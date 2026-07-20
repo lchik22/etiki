@@ -1184,6 +1184,11 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Refunds_OneInitiatedPerPayment")
+                        .HasFilter("\"Status\" = 'Initiated'");
+
                     b.HasIndex("SourceKey")
                         .IsUnique();
 

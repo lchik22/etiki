@@ -15,6 +15,7 @@ public enum RefundStatus
 public class Refund
 {
     public const string TotalWithinPaymentConstraintName = "CK_Refunds_TotalWithinPayment";
+    public const string OneInitiatedPerPaymentIndexName = "IX_Refunds_OneInitiatedPerPayment";
 
     public long Id { get; set; }
 

@@ -281,6 +281,47 @@ public sealed class FlittPaymentGatewayTests
         handler.Calls.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(6_250, RefundStatus.Succeeded, "7")]
+    [InlineData(5_000, RefundStatus.Initiated, null)]
+    public async Task GetRefundStatusAsync_ShouldUseCumulativeReversalAmount(
+        int reversalAmount,
+        RefundStatus expectedStatus,
+        string? expectedReference)
+    {
+        var handler = new StubHttpMessageHandler(async (request, cancellationToken) =>
+        {
+            request.RequestUri!.AbsolutePath.Should().Be("/api/status/order_id");
+            using var body = await ReadBodyAsync(request, cancellationToken);
+            var parameters = body.RootElement.GetProperty("request");
+            parameters.GetProperty("order_id").GetString().Should().Be("etiki-p42");
+            FlittSignature.Verify(PaymentSecret, parameters).Should().BeTrue();
+
+            return ApiResponse(new Dictionary<string, object?>
+            {
+                ["response_status"] = "success",
+                ["order_status"] = "approved",
+                ["order_id"] = "etiki-p42",
+                ["merchant_id"] = MerchantId,
+                ["amount"] = "12500",
+                ["currency"] = "GEL",
+                ["actual_amount"] = "12500",
+                ["actual_currency"] = "GEL",
+                ["reversal_amount"] = reversalAmount.ToString(),
+            });
+        });
+        var gateway = CreateGateway(handler);
+
+        var result = await gateway.GetRefundStatusAsync(new PaymentRefundStatusRequest(
+            7,
+            "etiki-p42",
+            6_250,
+            12_500));
+
+        result.Should().Be(new PaymentRefundResult(expectedStatus, expectedReference));
+        handler.Calls.Should().Be(1);
+    }
+
     [Fact]
     public async Task CreateAsync_ShouldExposeOnlySafeProviderErrorCode()
     {

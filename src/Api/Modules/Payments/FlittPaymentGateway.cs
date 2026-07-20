@@ -203,26 +203,45 @@ public sealed class FlittPaymentGateway(
         return new PaymentRefundResult(status, providerReference);
     }
 
+    public async Task<PaymentRefundResult> GetRefundStatusAsync(
+        PaymentRefundStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateProviderReference(request.ProviderReference);
+        ValidatePositive(request.RefundId, nameof(request.RefundId));
+        ValidatePositive(request.ExpectedReversedAmountTetri, nameof(request.ExpectedReversedAmountTetri));
+        ValidatePositive(request.PaymentAmountTetri, nameof(request.PaymentAmountTetri));
+        if (request.ExpectedReversedAmountTetri > request.PaymentAmountTetri)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(request.ExpectedReversedAmountTetri),
+                "Expected reversed amount cannot exceed the payment amount.");
+        }
+
+        var response = await GetStatusResponseAsync(request.ProviderReference, cancellationToken);
+        var actualAmount = RequiredPositiveInt(response, "actual_amount", "refund status lookup");
+        var actualCurrency = RequiredScalar(response, "actual_currency", "refund status lookup");
+        var reversedAmount = RequiredNonNegativeInt(response, "reversal_amount", "refund status lookup");
+        if (actualAmount != request.PaymentAmountTetri
+            || actualCurrency != Currency
+            || reversedAmount > actualAmount)
+        {
+            throw new PaymentGatewayException(
+                "Flitt refund status lookup does not match the GEL payment being reversed.");
+        }
+
+        return reversedAmount >= request.ExpectedReversedAmountTetri
+            ? new PaymentRefundResult(
+                RefundStatus.Succeeded,
+                request.RefundId.ToString(CultureInfo.InvariantCulture))
+            : new PaymentRefundResult(RefundStatus.Initiated, null);
+    }
+
     private async Task<PaymentCallbackResolution> ResolveStatusAsync(
         string providerReference,
         CancellationToken cancellationToken)
     {
-        var parameters = BaseParameters(providerReference);
-        Sign(parameters);
-
-        var response = await PostAsync(
-            "api/status/order_id",
-            parameters,
-            "status lookup",
-            cancellationToken);
-        if (Scalar(response, "response_status") != "success"
-            && Scalar(response, "error_code") == "1018")
-        {
-            throw new PaymentGatewayOrderNotFoundException(providerReference);
-        }
-        EnsureRequestSucceeded(response, "status lookup");
-        RequireValidSignature(response, "status lookup");
-        EnsureResponseIdentity(response, providerReference, "status lookup");
+        var response = await GetStatusResponseAsync(providerReference, cancellationToken);
 
         var amountTetri = RequiredPositiveInt(response, "amount", "status lookup");
         var currency = RequiredScalar(response, "currency", "status lookup");
@@ -255,6 +274,29 @@ public sealed class FlittPaymentGateway(
         }
 
         return new PaymentCallbackResolution(providerReference, status, amountTetri, currency);
+    }
+
+    private async Task<JsonElement> GetStatusResponseAsync(
+        string providerReference,
+        CancellationToken cancellationToken)
+    {
+        var parameters = BaseParameters(providerReference);
+        Sign(parameters);
+
+        var response = await PostAsync(
+            "api/status/order_id",
+            parameters,
+            "status lookup",
+            cancellationToken);
+        if (Scalar(response, "response_status") != "success"
+            && Scalar(response, "error_code") == "1018")
+        {
+            throw new PaymentGatewayOrderNotFoundException(providerReference);
+        }
+        EnsureRequestSucceeded(response, "status lookup");
+        RequireValidSignature(response, "status lookup");
+        EnsureResponseIdentity(response, providerReference, "status lookup");
+        return response;
     }
 
     private Dictionary<string, object?> BaseParameters(string providerReference) => new(StringComparer.Ordinal)
@@ -401,6 +443,18 @@ public sealed class FlittPaymentGateway(
         var value = RequiredScalar(element, name, operation);
         if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
             || parsed <= 0)
+        {
+            throw new PaymentGatewayException($"Flitt {operation} returned an invalid {name}.");
+        }
+
+        return parsed;
+    }
+
+    private static int RequiredNonNegativeInt(JsonElement element, string name, string operation)
+    {
+        var value = RequiredScalar(element, name, operation);
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+            || parsed < 0)
         {
             throw new PaymentGatewayException($"Flitt {operation} returned an invalid {name}.");
         }

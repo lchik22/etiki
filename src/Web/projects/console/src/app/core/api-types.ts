@@ -290,6 +290,28 @@ export interface AdminBookingDriverOption {
   displayName: string;
 }
 
+export type AdminPaymentStatus =
+  'created' | 'pending' | 'authorized' | 'captured' | 'failed' | 'voided';
+
+export interface AdminRefund {
+  id: number;
+  amountTetri: number;
+  reason: string;
+  status: 'initiated' | 'succeeded' | 'failed';
+  providerReference: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface AdminRefundOverview {
+  paymentId: number;
+  paymentStatus: AdminPaymentStatus;
+  paymentAmountTetri: number;
+  refundableTetri: number;
+  canRefund: boolean;
+  refunds: AdminRefund[];
+}
+
 export interface AdminBookingDetail {
   id: number;
   publicCode: string;

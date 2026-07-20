@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-import { AdminBookingDetail } from '../../core/api-types';
+import { AdminBookingDetail, AdminRefundOverview } from '../../core/api-types';
 import { BookingsApi } from '../../core/bookings-api';
 import {
   formatGel,
@@ -26,15 +26,19 @@ export class BookingDetailPage {
   private readonly bookingId = Number(this.route.snapshot.paramMap.get('id'));
 
   protected readonly booking = signal<AdminBookingDetail | null>(null);
+  protected readonly refunds = signal<AdminRefundOverview | null>(null);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
   protected readonly showCancellation = signal(false);
+  protected readonly showManualRefund = signal(false);
   protected reassignDriverId = '';
   protected cancelCause: 'traveler' | 'driver' = 'traveler';
   protected cancellationReason = '';
   protected refundOverrideGel = '';
+  protected manualRefundGel = '';
+  protected manualRefundReason = '';
 
   protected readonly formatGel = formatGel;
   protected readonly formatLocalTime = formatLocalTime;
@@ -102,9 +106,41 @@ export class BookingDetailPage {
     }
   }
 
+  protected async createRefund(): Promise<void> {
+    const amountTetri = parseGelToTetri(this.manualRefundGel);
+    const reason = this.manualRefundReason.trim();
+    if (amountTetri === null || amountTetri <= 0) {
+      this.error.set(this.transloco.translate('bookings.invalidRefund'));
+      return;
+    }
+    if (!reason || this.saving()) return;
+
+    this.saving.set(true);
+    this.clearMessages();
+    try {
+      this.refunds.set(await this.api.refund(this.bookingId, amountTetri, reason));
+      this.showManualRefund.set(false);
+      this.manualRefundGel = '';
+      this.manualRefundReason = '';
+      this.success.set(
+        this.transloco.translate('bookings.manualRefundSuccess', {
+          amount: formatGel(amountTetri),
+        }),
+      );
+    } catch (error) {
+      this.error.set(problemMessage(error) ?? this.transloco.translate('common.error'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   private async load(): Promise<void> {
     try {
-      this.booking.set(await this.api.get(this.bookingId));
+      const booking = await this.api.get(this.bookingId);
+      this.booking.set(booking);
+      if (booking.paymentMethod === 'online') {
+        this.refunds.set(await this.api.refunds(this.bookingId));
+      }
     } catch (error) {
       this.error.set(problemMessage(error) ?? this.transloco.translate('bookings.notFound'));
     } finally {

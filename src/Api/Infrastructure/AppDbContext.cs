@@ -165,6 +165,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             entity.Property(x => x.ProviderReference).HasMaxLength(1024);
             entity.HasIndex(x => new { x.PaymentId, x.CreatedAtUtc });
+            // Provider status exposes only the cumulative reversed amount for
+            // an order. Serializing unresolved refunds makes that total
+            // attributable to exactly one local refund row.
+            entity.HasIndex(x => x.PaymentId)
+                .IsUnique()
+                .HasDatabaseName(Refund.OneInitiatedPerPaymentIndexName)
+                .HasFilter("\"Status\" = 'Initiated'");
             entity.HasIndex(x => x.SourceKey).IsUnique();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Refunds_PositiveAmount", "\"AmountTetri\" > 0"));

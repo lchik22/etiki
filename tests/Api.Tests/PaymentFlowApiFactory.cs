@@ -32,20 +32,32 @@ public sealed class RecordingPaymentGateway : IPaymentGateway
     private readonly ConcurrentDictionary<long, PaymentRefundResult> _refunds = new();
     private int _captureCalls;
     private int _refundCalls;
+    private int _refundStatusCalls;
+    private int _loseRefundResponse;
 
     public string Provider => PaymentProviderNames.Fake;
 
     public bool FailCapture { get; set; }
 
+    public bool LoseRefundResponseOnce
+    {
+        get => Volatile.Read(ref _loseRefundResponse) == 1;
+        set => Interlocked.Exchange(ref _loseRefundResponse, value ? 1 : 0);
+    }
+
     public int CaptureCalls => Volatile.Read(ref _captureCalls);
 
     public int RefundCalls => Volatile.Read(ref _refundCalls);
 
+    public int RefundStatusCalls => Volatile.Read(ref _refundStatusCalls);
+
     public void Reset()
     {
         FailCapture = false;
+        LoseRefundResponseOnce = false;
         Interlocked.Exchange(ref _captureCalls, 0);
         Interlocked.Exchange(ref _refundCalls, 0);
+        Interlocked.Exchange(ref _refundStatusCalls, 0);
         _refunds.Clear();
     }
 
@@ -86,17 +98,31 @@ public sealed class RecordingPaymentGateway : IPaymentGateway
         RefundPaymentGatewayRequest request,
         CancellationToken cancellationToken = default)
     {
+        Interlocked.Increment(ref _refundCalls);
         if (_refunds.TryGetValue(request.RefundId, out var existing))
         {
             return Task.FromResult(existing);
         }
 
-        Interlocked.Increment(ref _refundCalls);
         var result = new PaymentRefundResult(
             RefundStatus.Succeeded,
             $"fake-r{request.RefundId}");
         _refunds[request.RefundId] = result;
+        if (Interlocked.Exchange(ref _loseRefundResponse, 0) == 1)
+        {
+            throw new PaymentGatewayException("Configured lost refund response.");
+        }
         return Task.FromResult(result);
+    }
+
+    public Task<PaymentRefundResult> GetRefundStatusAsync(
+        PaymentRefundStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref _refundStatusCalls);
+        return Task.FromResult(_refunds.TryGetValue(request.RefundId, out var result)
+            ? result
+            : new PaymentRefundResult(RefundStatus.Initiated, null));
     }
 
     private sealed record FakeCallback(long PaymentId, int AmountTetri);

@@ -139,9 +139,120 @@ public sealed class PaymentFlowTests(
         factory.Gateway.RefundCalls.Should().Be(1);
     }
 
+    [Fact]
+    public async Task RefundRedelivery_ShouldVerifyProviderStatus_WithoutRepeatingReverse()
+    {
+        factory.Gateway.Reset();
+        factory.Gateway.LoseRefundResponseOnce = true;
+        var seeded = await SeedOnlineBookingAsync(BookingStatus.PendingConfirmation, withOffer: true);
+
+        (await WithMachineAsync(machine => machine.DeclineOfferAsync(seeded.OfferId!.Value)))
+            .Should().Be(OfferActionResult.Declined);
+        await ProcessOutboxAsync();
+
+        await WithDbAsync(async db =>
+        {
+            var message = await RefundMessageAsync(db, seeded.BookingId);
+            message.Attempts.Should().Be(1);
+            message.ProcessedAtUtc.Should().BeNull();
+            message.NextAttemptAtUtc = DateTime.UtcNow.AddSeconds(-1);
+            (await db.Refunds.SingleAsync(row => row.PaymentId == seeded.PaymentId))
+                .Status.Should().Be(RefundStatus.Initiated);
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        await ProcessOutboxAsync();
+
+        await WithDbAsync(async db =>
+        {
+            (await db.Refunds.SingleAsync(row => row.PaymentId == seeded.PaymentId))
+                .Status.Should().Be(RefundStatus.Succeeded);
+            (await db.Payments.SingleAsync(row => row.Id == seeded.PaymentId))
+                .Status.Should().Be(PaymentStatus.Voided);
+            return 0;
+        });
+        factory.Gateway.RefundCalls.Should().Be(1);
+        factory.Gateway.RefundStatusCalls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ConfirmationExpiry_ShouldAutomaticallyVoidFullAuthorization()
+    {
+        factory.Gateway.Reset();
+        var seeded = await SeedOnlineBookingAsync(BookingStatus.PendingConfirmation, withOffer: true);
+
+        (await WithMachineAsync(machine => machine.ExpireAsync(seeded.BookingId))).Should().BeTrue();
+        await ProcessOutboxAsync();
+
+        await WithDbAsync(async db =>
+        {
+            (await db.Bookings.SingleAsync(row => row.Id == seeded.BookingId))
+                .Status.Should().Be(BookingStatus.Expired);
+            (await db.Refunds.SingleAsync(row => row.PaymentId == seeded.PaymentId))
+                .AmountTetri.Should().Be(AmountTetri);
+            (await db.Payments.SingleAsync(row => row.Id == seeded.PaymentId))
+                .Status.Should().Be(PaymentStatus.Voided);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task TravelerCancellationBetweenTwentyFourAndFortyEightHours_ShouldRefundHalf()
+    {
+        factory.Gateway.Reset();
+        var seeded = await SeedOnlineBookingAsync(
+            BookingStatus.PendingConfirmation,
+            withOffer: true,
+            pickupNotice: TimeSpan.FromHours(36));
+        (await WithMachineAsync(machine => machine.ConfirmOfferAsync(seeded.OfferId!.Value)))
+            .Should().Be(OfferActionResult.Confirmed);
+        await ProcessOutboxAsync();
+
+        var cancellation = await WithMachineAsync(machine => machine.CancelByTravelerAsync(
+            seeded.BookingId,
+            BookingActor.Traveler));
+        cancellation.RefundTetri.Should().Be(AmountTetri / 2);
+        await ProcessOutboxAsync();
+
+        await WithDbAsync(async db =>
+        {
+            (await db.Refunds.SingleAsync(row => row.PaymentId == seeded.PaymentId))
+                .Should().Match<Refund>(row =>
+                    row.AmountTetri == AmountTetri / 2
+                    && row.Status == RefundStatus.Succeeded);
+            (await db.Payments.SingleAsync(row => row.Id == seeded.PaymentId))
+                .Status.Should().Be(PaymentStatus.Captured);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task TravelerCancellationBeforeConfirmation_ShouldVoidFullAuthorization()
+    {
+        factory.Gateway.Reset();
+        var seeded = await SeedOnlineBookingAsync(BookingStatus.PendingConfirmation, withOffer: true);
+
+        var cancellation = await WithMachineAsync(machine => machine.CancelByTravelerAsync(
+            seeded.BookingId,
+            BookingActor.Traveler));
+        cancellation.RefundTetri.Should().Be(AmountTetri);
+        await ProcessOutboxAsync();
+
+        await WithDbAsync(async db =>
+        {
+            (await db.Refunds.SingleAsync(row => row.PaymentId == seeded.PaymentId))
+                .AmountTetri.Should().Be(AmountTetri);
+            (await db.Payments.SingleAsync(row => row.Id == seeded.PaymentId))
+                .Status.Should().Be(PaymentStatus.Voided);
+            return 0;
+        });
+    }
+
     private async Task<SeededPaymentBooking> SeedOnlineBookingAsync(
         BookingStatus status,
-        bool withOffer)
+        bool withOffer,
+        TimeSpan? pickupNotice = null)
     {
         var suffix = Guid.NewGuid().ToString("n");
         var ids = await WithDbAsync(async db =>
@@ -184,12 +295,12 @@ public sealed class PaymentFlowTests(
             return (RouteId: route.Id, DriverId: driver.Id);
         });
 
+        var pickupUtc = DateTime.UtcNow.Add(pickupNotice ?? TimeSpan.FromDays(20));
+        var pickupLocal = TimeZoneInfo.ConvertTimeFromUtc(pickupUtc, TbilisiTime.Zone);
         var booking = new BookingEntity
         {
             RouteProductId = ids.RouteId,
             VehicleClassId = 1,
-            TravelDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(20)),
-            PickupTime = new TimeOnly(10, 0),
             PickupText = "Payment flow pickup",
             Pax = 2,
             ContactName = "Payment Test Traveler",
@@ -203,6 +314,9 @@ public sealed class PaymentFlowTests(
             PriceSnapshotJson = $$"""{"totalTetri":{{AmountTetri}}}""",
             TotalTetri = AmountTetri,
         };
+        booking.SetPickup(
+            DateOnly.FromDateTime(pickupLocal),
+            TimeOnly.FromDateTime(pickupLocal));
         var created = await WithMachineAsync(machine =>
             machine.CreateAsync(booking, BookingActor.Traveler));
 
@@ -266,6 +380,19 @@ public sealed class PaymentFlowTests(
         {
             using var payload = JsonDocument.Parse(row.PayloadJson);
             return payload.RootElement.GetProperty("bookingId").GetInt64() == bookingId;
+        });
+    }
+
+    private static async Task<OutboxMessage> RefundMessageAsync(AppDbContext db, long bookingId)
+    {
+        var messages = await db.OutboxMessages
+            .Where(row => row.Type == OutboxMessageTypes.PaymentInitiateRefund)
+            .ToListAsync();
+        return messages.Single(row =>
+        {
+            using var payload = JsonDocument.Parse(row.PayloadJson);
+            return payload.RootElement.TryGetProperty("bookingId", out var value)
+                && value.GetInt64() == bookingId;
         });
     }
 

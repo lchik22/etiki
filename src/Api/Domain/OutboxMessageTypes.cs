@@ -61,7 +61,7 @@ public static class OutboxMessageTypes
 
     /// <summary>
     /// Create or resume an idempotent refund. Payload contains exactly one of
-    /// bookingId, paymentEventId, or captureMessageId.
+    /// bookingId, paymentEventId, captureMessageId, or refundId.
     /// </summary>
     public const string PaymentInitiateRefund = "payment.initiate-refund";
 }

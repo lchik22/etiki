@@ -289,7 +289,28 @@
       "driver": "Driver",
       "admin": "Admin"
     },
-    "refundRecorded": "Recorded refund: {{amount}} ₾"
+    "refundRecorded": "Recorded refund: {{amount}} ₾",
+    "refunds": "Payment refunds",
+    "paymentStatus": "Payment status",
+    "paymentStatusValue": {
+      "created": "Created",
+      "pending": "Pending",
+      "authorized": "Authorized",
+      "captured": "Captured",
+      "failed": "Failed",
+      "voided": "Voided"
+    },
+    "refundable": "Remaining refundable",
+    "refundStatus": {
+      "initiated": "In progress",
+      "succeeded": "Succeeded",
+      "failed": "Failed"
+    },
+    "manualRefund": "Issue manual refund",
+    "manualRefundAmount": "Amount (GEL)",
+    "manualRefundReason": "Refund reason",
+    "queueRefund": "Queue refund",
+    "manualRefundSuccess": "Refund of {{amount}} ₾ was queued."
   },
   "manualBooking": {
     "title": "Create manual booking",

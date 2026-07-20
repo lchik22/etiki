@@ -289,7 +289,28 @@
       "driver": "მძღოლი",
       "admin": "ადმინისტრატორი"
     },
-    "refundRecorded": "დაფიქსირებული დაბრუნება: {{amount}} ₾"
+    "refundRecorded": "დაფიქსირებული დაბრუნება: {{amount}} ₾",
+    "refunds": "გადახდის დაბრუნებები",
+    "paymentStatus": "გადახდის სტატუსი",
+    "paymentStatusValue": {
+      "created": "შექმნილი",
+      "pending": "მოლოდინში",
+      "authorized": "ავტორიზებული",
+      "captured": "ჩამოჭრილი",
+      "failed": "წარუმატებელი",
+      "voided": "გაუქმებული"
+    },
+    "refundable": "დასაბრუნებელი ნაშთი",
+    "refundStatus": {
+      "initiated": "მუშავდება",
+      "succeeded": "წარმატებული",
+      "failed": "წარუმატებელი"
+    },
+    "manualRefund": "თანხის ხელით დაბრუნება",
+    "manualRefundAmount": "თანხა (₾)",
+    "manualRefundReason": "დაბრუნების მიზეზი",
+    "queueRefund": "დაბრუნების რიგში დამატება",
+    "manualRefundSuccess": "{{amount}} ₾-ის დაბრუნება რიგში დაემატა."
   },
   "manualBooking": {
     "title": "ხელით ჯავშნის შექმნა",

@@ -14,12 +14,24 @@ public sealed class PaymentPersistenceTests(PostgresApiFactory factory)
     public async Task Refunds_ShouldRejectActiveTotalAbovePaymentAmount()
     {
         var paymentId = await CreatePaymentAsync(10_000);
-        await AddRefundAsync(paymentId, 6_000, RefundStatus.Initiated);
+        await AddRefundAsync(paymentId, 6_000, RefundStatus.Succeeded);
 
         var act = () => AddRefundAsync(paymentId, 4_001, RefundStatus.Initiated);
 
         var exception = await act.Should().ThrowAsync<DbUpdateException>();
         exception.Which.IsCheckViolation(Refund.TotalWithinPaymentConstraintName).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Refunds_ShouldAllowOnlyOneInitiatedRowPerPayment()
+    {
+        var paymentId = await CreatePaymentAsync(10_000);
+        await AddRefundAsync(paymentId, 4_000, RefundStatus.Initiated);
+
+        var act = () => AddRefundAsync(paymentId, 1_000, RefundStatus.Initiated);
+
+        var exception = await act.Should().ThrowAsync<DbUpdateException>();
+        exception.Which.IsUniqueViolation().Should().BeTrue();
     }
 
     [Fact]
@@ -198,7 +210,7 @@ public sealed class PaymentPersistenceTests(PostgresApiFactory factory)
     {
         try
         {
-            await AddRefundAsync(paymentId, amountTetri, RefundStatus.Initiated);
+            await AddRefundAsync(paymentId, amountTetri, RefundStatus.Succeeded);
             return RefundWriteOutcome.Succeeded;
         }
         catch (DbUpdateException exception)

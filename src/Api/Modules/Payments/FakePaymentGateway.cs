@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Api.Domain;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,8 @@ namespace Api.Modules.Payments;
 /// </summary>
 public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> options) : IPaymentGateway
 {
+    private readonly ConcurrentDictionary<long, PaymentRefundResult> _refunds = new();
+
     private readonly bool _succeeds = string.Equals(
         options.Value.Outcome,
         FakePaymentOutcomes.Success,
@@ -106,9 +109,31 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         }
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult(_succeeds
+        var result = _succeeds
             ? new PaymentRefundResult(RefundStatus.Succeeded, $"fake-r{request.RefundId}")
-            : new PaymentRefundResult(RefundStatus.Failed, null));
+            : new PaymentRefundResult(RefundStatus.Failed, null);
+        return Task.FromResult(_refunds.GetOrAdd(request.RefundId, result));
+    }
+
+    public Task<PaymentRefundResult> GetRefundStatusAsync(
+        PaymentRefundStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidatePositive(request.RefundId, nameof(request.RefundId));
+        ValidateReference(request.ProviderReference);
+        ValidatePositive(request.ExpectedReversedAmountTetri, nameof(request.ExpectedReversedAmountTetri));
+        ValidatePositive(request.PaymentAmountTetri, nameof(request.PaymentAmountTetri));
+        if (request.ExpectedReversedAmountTetri > request.PaymentAmountTetri)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(request.ExpectedReversedAmountTetri),
+                "Expected reversed amount cannot exceed the payment amount.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(_refunds.TryGetValue(request.RefundId, out var result)
+            ? result
+            : new PaymentRefundResult(RefundStatus.Initiated, null));
     }
 
     private static string ProviderReference(long paymentId) => $"fake-p{paymentId}";
