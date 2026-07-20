@@ -92,11 +92,14 @@ describe('BookingApi', () => {
     expect(call.request.body).toEqual(request);
     call.flush({
       publicCode: 'GT-2026-000001',
-      status: 'pending_confirmation',
+      status: 'pending_payment',
       totalTetri: 25000,
-      offerCount: 2,
+      checkoutUrl: '/api/v1/payments/fake/checkout/42',
     });
 
-    await expect(result).resolves.toMatchObject({ publicCode: 'GT-2026-000001' });
+    await expect(result).resolves.toMatchObject({
+      publicCode: 'GT-2026-000001',
+      checkoutUrl: '/api/v1/payments/fake/checkout/42',
+    });
   });
 });

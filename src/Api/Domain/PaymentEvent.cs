@@ -41,5 +41,7 @@ public static class PaymentEventNotes
 
     public const string Advanced = "advanced";
 
+    public const string AdvancedLateReversalQueued = "advanced_late_reversal_queued";
+
     public const string IgnoredNonAdvancing = "ignored_non_advancing";
 }

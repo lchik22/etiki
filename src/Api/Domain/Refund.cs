@@ -22,6 +22,13 @@ public class Refund
 
     public Payment Payment { get; set; } = null!;
 
+    /// <summary>
+    /// Stable business cause for this refund. It lets an outbox redelivery find
+    /// the row created before the first provider call and reuse that row id as
+    /// the provider idempotency reference.
+    /// </summary>
+    public string SourceKey { get; set; } = null!;
+
     public int AmountTetri { get; set; }
 
     public string Reason { get; set; } = null!;

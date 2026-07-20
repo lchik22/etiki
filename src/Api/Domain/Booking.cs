@@ -2,7 +2,7 @@ namespace Api.Domain;
 
 public enum BookingStatus
 {
-    /// <summary>Awaiting online payment resolution before dispatch. Entry path is config-disabled until payments launch.</summary>
+    /// <summary>Awaiting online payment resolution before dispatch.</summary>
     PendingPayment = 1,
 
     /// <summary>Dispatched to drivers; awaiting a confirmation within the configured window.</summary>
@@ -143,6 +143,15 @@ public class Booking
     public CollectedBy CollectedBy { get; set; }
 
     public DispatchMode DispatchMode { get; set; }
+
+    /// <summary>
+    /// The traveler-selected driver for direct dispatch. This is retained while
+    /// checkout is pending; the committed <see cref="DriverId"/> remains unset
+    /// until that driver actually confirms the offer.
+    /// </summary>
+    public long? RequestedDriverId { get; set; }
+
+    public Driver? RequestedDriver { get; set; }
 
     /// <summary>The committed driver; set when the booking is confirmed, never at dispatch.</summary>
     public long? DriverId { get; set; }

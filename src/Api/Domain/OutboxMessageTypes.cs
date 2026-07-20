@@ -55,6 +55,15 @@ public static class OutboxMessageTypes
 
     /// <summary>Authenticate and resolve one persisted provider callback. Payload: paymentEventId.</summary>
     public const string PaymentResolveCallback = "payment.resolve-callback";
+
+    /// <summary>Capture the authorization for a confirmed booking. Payload: bookingId.</summary>
+    public const string PaymentCapture = "payment.capture";
+
+    /// <summary>
+    /// Create or resume an idempotent refund. Payload contains exactly one of
+    /// bookingId, paymentEventId, or captureMessageId.
+    /// </summary>
+    public const string PaymentInitiateRefund = "payment.initiate-refund";
 }
 
 /// <summary>Discriminates ops-channel alerts within the single ops.alert message type.</summary>
@@ -75,4 +84,12 @@ public static class OpsAlertKinds
 
     /// <summary>A dispatch card repeatedly failed delivery; automatic retries continue.</summary>
     public const string DispatchOfferSendFailed = "dispatch-offer-send-failed";
+
+    public const string PaymentLateSuccess = "payment-late-success";
+
+    public const string PaymentCaptureFailed = "payment-capture-failed";
+
+    public const string PaymentRefundFailed = "payment-refund-failed";
+
+    public const string PaymentDispatchUnavailable = "payment-dispatch-unavailable";
 }

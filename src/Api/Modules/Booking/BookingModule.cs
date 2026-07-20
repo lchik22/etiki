@@ -31,6 +31,8 @@ public static class BookingModule
                 "Booking:ConfirmationEscalationMinutes must be later than the dispatch reminder.")
             .Validate(options => options.ConfirmationExpiryMinutes > options.ConfirmationEscalationMinutes,
                 "Booking:ConfirmationExpiryMinutes must be later than the ops escalation.")
+            .Validate(options => options.PaymentAbandonMinutes > 0,
+                "Booking:PaymentAbandonMinutes must be greater than zero.")
             .Validate(options => options.TripReminderHours > 0,
                 "Booking:TripReminderHours must be greater than zero.")
             .Validate(options => options.AutoCompleteDelayHours > 0,

@@ -247,12 +247,15 @@ public static class BookingEndpoints
 
         if (result.Outcome == BookingSubmissionOutcome.Submitted && result.Booking is { } booking)
         {
+            var checkoutUrl = result.CheckoutUrl
+                ?? throw new InvalidOperationException(
+                    "An online booking was created without a checkout URL.");
             return Results.Json(
                 new BookingSubmitResponse(
                     booking.PublicCode,
-                    "pending_confirmation",
+                    "pending_payment",
                     booking.TotalTetri,
-                    result.OfferCount),
+                    checkoutUrl.OriginalString),
                 statusCode: StatusCodes.Status201Created);
         }
 

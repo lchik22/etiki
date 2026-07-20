@@ -186,6 +186,7 @@ offers. Restore `20/40/60` immediately after the check.
 BOOKING_DISPATCH_REMINDER_MINUTES=1
 BOOKING_CONFIRMATION_ESCALATION_MINUTES=2
 BOOKING_CONFIRMATION_EXPIRY_MINUTES=3
+BOOKING_PAYMENT_ABANDON_MINUTES=60
 ```
 
 To prove outbox recovery, temporarily replace `TELEGRAM_BOT_TOKEN` on staging
@@ -221,8 +222,10 @@ Payment operations are isolated behind `IPaymentGateway`. Local development and
 automated tests default to the deterministic `fake` provider; its successful
 path authorizes first and requires a separate capture, matching the production
 preauthorization workflow. Set `Payments__Fake__Outcome=failure` to exercise a
-decline, capture failure, or failed refund without contacting an external
-service.
+checkout decline without contacting an external service. Public web submissions
+now create a `PendingPayment` booking and one payment row, then return a checkout
+URL without dispatching a driver. Visiting the fake checkout durably enqueues the
+same callback-resolution path used in production.
 
 The `flitt` provider creates GEL card-only hosted checkouts with a 55-minute
 lifetime and holds funds for later capture. It sends only the payment identifier,
@@ -233,8 +236,12 @@ checks the callback signature, performs an authoritative Flitt order-status
 request, reconciles provider reference, GEL amount, and currency, then applies
 only a legal forward payment transition. Forged callbacks remain audit records
 without changing money state; redeliveries and replays are state-machine no-ops.
-Capture and reversal requests use the same signed server-to-server client; each
-reversal uses the local refund identifier as its stable retry key.
+An authorized callback opens the confirmation window and dispatches drivers;
+driver confirmation queues capture. Unpaid bookings are abandoned after 60
+minutes. A paid callback that loses the abandonment race leaves the booking
+closed, queues a full reversal, and alerts ops. Capture and reversal requests
+use the same signed server-to-server client; each reversal first creates a
+local refund and uses that refund identifier as its stable retry key.
 
 Select Flitt with `Payments__Provider=flitt` and set
 `Payments__Flitt__MerchantId` plus `Payments__Flitt__PaymentSecret`. Startup

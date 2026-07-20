@@ -137,7 +137,7 @@
     "addOns": "Add-ons",
     "addOnsHint": "Optional extras, priced per trip.",
     "reviewTitle": "Review your request",
-    "reviewHint": "Check the details below, then send your request. No payment is taken now.",
+    "reviewHint": "Check the details below, then continue to secure card payment in GEL.",
     "chargedInGel": "You will be charged in GEL.",
     "pickup": "Pickup location",
     "dropoff": "Drop-off location",
@@ -158,11 +158,11 @@
     "quoteError": "This selection could not be quoted. Check the date, passenger count, and vehicle class.",
     "fixedPrice": "Fixed total price",
     "verificationUnavailable": "Verification is unavailable. Refresh the page and try again.",
-    "submit": "Submit trip request",
-    "submitting": "Submitting…",
+    "submit": "Continue to secure payment",
+    "submitting": "Opening checkout…",
     "submitError": "The request could not be submitted. No booking was created. Please try again.",
-    "successTitle": "Trip request received",
-    "successBody": "Check your email for the booking details. We will email you again as soon as a driver confirms."
+    "paymentPendingTitle": "Payment is being confirmed",
+    "paymentPendingBody": "Your booking will be sent to drivers after payment is verified. Check your email for updates and do not submit the form again."
   },
   "manageBooking": {
     "metaTitle": "Manage your booking — ETIKI",

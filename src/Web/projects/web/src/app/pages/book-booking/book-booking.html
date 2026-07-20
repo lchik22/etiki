@@ -3,12 +3,12 @@
     >← {{ 'booking.backHome' | transloco }}</a
   >
 
-  @if (submitted(); as result) {
+  @if (returnedFromCheckout()) {
     <section class="mt-8 rounded-xl border border-green-200 bg-green-50 p-8 text-center">
-      <h1 class="text-2xl font-bold text-green-900">{{ 'booking.successTitle' | transloco }}</h1>
-      <p class="mt-3 text-green-800">{{ 'booking.successBody' | transloco }}</p>
-      <p class="mt-4 text-lg font-semibold">{{ result.publicCode }}</p>
-      <p class="mt-1">{{ formatGel(result.totalTetri) }} ₾</p>
+      <h1 class="text-2xl font-bold text-green-900">
+        {{ 'booking.paymentPendingTitle' | transloco }}
+      </h1>
+      <p class="mt-3 text-green-800">{{ 'booking.paymentPendingBody' | transloco }}</p>
     </section>
   } @else {
     <h1 class="mt-6 text-3xl font-bold">{{ 'booking.title' | transloco }}</h1>

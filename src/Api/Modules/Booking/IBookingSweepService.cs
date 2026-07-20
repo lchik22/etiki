@@ -12,6 +12,8 @@ public interface IBookingSweepService
 
     Task<int> ExpirePendingConfirmationsAsync(CancellationToken cancellationToken = default);
 
+    Task<int> AbandonPendingPaymentsAsync(CancellationToken cancellationToken = default);
+
     Task<int> SendTripRemindersAsync(CancellationToken cancellationToken = default);
 
     Task<int> CompleteTripsAsync(CancellationToken cancellationToken = default);

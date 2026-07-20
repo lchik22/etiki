@@ -42,6 +42,8 @@ public static class PaymentsModule
 
         services.AddScoped<PaymentCallbackIngressService>();
         services.AddScoped<IOutboxMessageHandler, PaymentCallbackOutboxHandler>();
+        services.AddScoped<IOutboxMessageHandler, PaymentCaptureOutboxHandler>();
+        services.AddScoped<IOutboxMessageHandler, PaymentRefundOutboxHandler>();
 
         if (provider == PaymentProviderNames.Flitt)
         {

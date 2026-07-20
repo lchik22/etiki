@@ -160,10 +160,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<Refund>(entity =>
         {
+            entity.Property(x => x.SourceKey).HasMaxLength(128);
             entity.Property(x => x.Reason).HasMaxLength(256);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             entity.Property(x => x.ProviderReference).HasMaxLength(1024);
             entity.HasIndex(x => new { x.PaymentId, x.CreatedAtUtc });
+            entity.HasIndex(x => x.SourceKey).IsUnique();
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Refunds_PositiveAmount", "\"AmountTetri\" > 0"));
             entity.HasOne(x => x.Payment)
@@ -227,6 +229,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.Driver)
                 .WithMany()
                 .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.RequestedDriver)
+                .WithMany()
+                .HasForeignKey(x => x.RequestedDriverId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

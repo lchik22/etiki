@@ -32,6 +32,8 @@ public class BookingOptions
 
     public int ConfirmationExpiryMinutes { get; set; } = 60;
 
+    public int PaymentAbandonMinutes { get; set; } = 60;
+
     public int TripReminderHours { get; set; } = 24;
 
     public int AutoCompleteDelayHours { get; set; } = 24;

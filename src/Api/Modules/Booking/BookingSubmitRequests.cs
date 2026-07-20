@@ -92,4 +92,4 @@ public sealed record BookingSubmitResponse(
     string PublicCode,
     string Status,
     int TotalTetri,
-    int OfferCount);
+    string CheckoutUrl);

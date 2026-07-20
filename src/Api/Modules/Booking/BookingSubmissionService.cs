@@ -2,6 +2,7 @@ using Api.Domain;
 using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
 using Api.Infrastructure.Turnstile;
+using Api.Modules.Payments;
 
 namespace Api.Modules.Booking;
 
@@ -18,7 +19,8 @@ public sealed record BookingSubmissionResult(
     BookingSubmissionOutcome Outcome,
     Api.Domain.Booking? Booking = null,
     int OfferCount = 0,
-    BookingQuoteResult? QuoteResult = null);
+    BookingQuoteResult? QuoteResult = null,
+    Uri? CheckoutUrl = null);
 
 public interface IBookingSubmissionService
 {
@@ -39,8 +41,12 @@ public sealed class BookingSubmissionService(
     IBookingDispatchService dispatchService,
     IBookingStateMachine stateMachine,
     ITurnstileVerifier turnstileVerifier,
-    IOutboxNudge outboxNudge) : IBookingSubmissionService
+    IOutboxNudge outboxNudge,
+    IPaymentGateway paymentGateway,
+    IConfiguration configuration) : IBookingSubmissionService
 {
+    private readonly Uri _publicBaseUrl = BuildPublicBaseUrl(configuration);
+
     public async Task<BookingSubmissionResult> SubmitAsync(
         BookingSubmitRequest request,
         string? remoteIp,
@@ -99,20 +105,17 @@ public sealed class BookingSubmissionService(
             ContactEmail = request.ContactEmail,
             ContactPhone = request.ContactPhone,
             Locale = request.Locale,
-            Status = BookingStatus.PendingConfirmation,
+            Status = BookingStatus.PendingPayment,
             Source = BookingSource.Web,
             PaymentMethod = PaymentMethod.Online,
             DispatchMode = dispatchMode,
+            RequestedDriverId = request.DirectDriverId,
             PriceSnapshotJson = quote.PriceSnapshotJson,
             TotalTetri = quote.TotalTetri,
             AddOns = BuildAddOns(quote),
         };
 
-        return await CreateAndDispatchAsync(
-            booking,
-            request.DirectDriverId,
-            BookingActor.Traveler,
-            cancellationToken);
+        return await CreateCheckoutAsync(booking, cancellationToken);
     }
 
     public async Task<BookingSubmissionResult> SubmitManualAsync(
@@ -212,6 +215,64 @@ public sealed class BookingSubmissionService(
             BookingSubmissionOutcome.Submitted,
             booking,
             dispatch.OfferCount);
+    }
+
+    private async Task<BookingSubmissionResult> CreateCheckoutAsync(
+        Api.Domain.Booking booking,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await stateMachine.CreateAsync(booking, BookingActor.Traveler, ct: cancellationToken);
+
+        var payment = new Payment
+        {
+            BookingId = booking.Id,
+            Provider = paymentGateway.Provider,
+            AmountTetri = booking.TotalTetri,
+            Status = PaymentStatus.Created,
+        };
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var checkout = await paymentGateway.CreateAsync(
+            new CreatePaymentGatewayRequest(
+                payment.Id,
+                payment.AmountTetri,
+                new Uri(_publicBaseUrl, "api/v1/payments/return"),
+                new Uri(_publicBaseUrl, "api/v1/payments/callback")),
+            cancellationToken);
+        if (string.IsNullOrWhiteSpace(checkout.ProviderReference))
+        {
+            throw new PaymentGatewayException(
+                "Payment checkout creation returned an empty provider reference.");
+        }
+
+        payment.ProviderReference = checkout.ProviderReference;
+        if (!payment.TryAdvanceTo(PaymentStatus.Pending, DateTime.UtcNow))
+        {
+            throw new InvalidOperationException("A newly created payment could not enter pending state.");
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        outboxNudge.Nudge();
+        return new BookingSubmissionResult(
+            BookingSubmissionOutcome.Submitted,
+            booking,
+            CheckoutUrl: checkout.RedirectUrl);
+    }
+
+    private static Uri BuildPublicBaseUrl(IConfiguration configuration)
+    {
+        var value = (configuration["App:PublicBaseUrl"] ?? "http://localhost:4200")
+            .TrimEnd('/') + "/";
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https"))
+        {
+            throw new InvalidOperationException("App:PublicBaseUrl must be an absolute HTTP or HTTPS URL.");
+        }
+
+        return uri;
     }
 
     private static List<BookingAddOn> BuildAddOns(BookingQuote quote) => quote.AddOns

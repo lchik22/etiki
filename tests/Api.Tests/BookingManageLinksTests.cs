@@ -139,9 +139,8 @@ public class BookingManageLinksTests(PostgresApiFactory factory)
                 $$"""{"bookingId":{{item.BookingId}}}"""))
             .Select(message => message.Type)
             .ToListAsync();
-        cancellationMessageTypes.Should().NotContain(type =>
-            type.Contains("refund", StringComparison.OrdinalIgnoreCase),
-            "payment-backed refund execution is not part of cancellation calculation");
+        cancellationMessageTypes.Count(type => type == OutboxMessageTypes.PaymentInitiateRefund)
+            .Should().Be(1, "a replay must reuse the original automatic refund request");
     }
 
     [Fact]

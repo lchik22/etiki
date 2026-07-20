@@ -59,6 +59,12 @@ public static class RecurringJobsRegistration
             Cron.Minutely(),
             utc);
         manager.AddOrUpdate(
+            "booking-payment-abandon",
+            Job.FromExpression<IBookingSweepService>(sweep =>
+                sweep.AbandonPendingPaymentsAsync(CancellationToken.None)),
+            Cron.Minutely(),
+            utc);
+        manager.AddOrUpdate(
             "booking-trip-reminders",
             Job.FromExpression<IBookingSweepService>(sweep =>
                 sweep.SendTripRemindersAsync(CancellationToken.None)),

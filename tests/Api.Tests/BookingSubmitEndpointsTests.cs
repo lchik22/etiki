@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Api.Domain;
 using Api.Infrastructure;
+using Api.Infrastructure.Outbox;
 using Api.Infrastructure.Turnstile;
 using Api.Modules.Booking;
 using FluentAssertions;
@@ -15,7 +16,7 @@ namespace Api.Tests;
 public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
 {
     [Fact]
-    public async Task SubmitThenConfirm_ShouldPersistSnapshotHistoryOfferAndOutbox()
+    public async Task SubmitPayDispatchConfirm_ShouldCaptureThroughOutbox()
     {
         var seed = await SeedBookableSelectionAsync();
         var request = CreateRequest(seed);
@@ -27,22 +28,24 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var submitted = (await response.Content.ReadFromJsonAsync<BookingSubmitResponse>())!;
         submitted.PublicCode.Should().MatchRegex(@"^GT-\d{4}-\d{6}$");
-        submitted.Status.Should().Be("pending_confirmation");
+        submitted.Status.Should().Be("pending_payment");
         submitted.TotalTetri.Should().Be(13_300);
-        submitted.OfferCount.Should().Be(1);
+        submitted.CheckoutUrl.Should().StartWith("/api/v1/payments/fake/checkout/");
         factory.Turnstile.CallCount.Should().Be(1);
 
-        long offerId;
+        long bookingId;
+        long paymentId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var booking = await db.Bookings
                 .Include(row => row.AddOns)
                 .SingleAsync(row => row.PublicCode == submitted.PublicCode);
-            booking.Status.Should().Be(BookingStatus.PendingConfirmation);
+            booking.Status.Should().Be(BookingStatus.PendingPayment);
             booking.Source.Should().Be(BookingSource.Web);
             booking.PaymentMethod.Should().Be(PaymentMethod.Online);
             booking.CollectedBy.Should().Be(CollectedBy.Platform);
+            booking.RequestedDriverId.Should().Be(seed.DriverId);
             booking.PickupAtUtc.Should().BeCloseTo(
                 TbilisiTime.ToUtc(request.TravelDate, request.PickupTime),
                 TimeSpan.FromMicroseconds(1));
@@ -56,13 +59,18 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
 
             var transition = await db.BookingStateTransitions.SingleAsync(row => row.BookingId == booking.Id);
             transition.FromStatus.Should().BeNull();
-            transition.ToStatus.Should().Be(BookingStatus.PendingConfirmation);
+            transition.ToStatus.Should().Be(BookingStatus.PendingPayment);
             transition.ActorType.Should().Be(BookingActorType.Traveler);
 
-            var offer = await db.BookingDispatchOffers.SingleAsync(row => row.BookingId == booking.Id);
-            offer.DriverId.Should().Be(seed.DriverId);
-            offer.Status.Should().Be(DispatchOfferStatus.Pending);
-            offerId = offer.Id;
+            (await db.BookingDispatchOffers.AnyAsync(row => row.BookingId == booking.Id))
+                .Should().BeFalse();
+            var payment = await db.Payments.SingleAsync(row => row.BookingId == booking.Id);
+            payment.Status.Should().Be(PaymentStatus.Pending);
+            payment.Provider.Should().Be("fake");
+            payment.ProviderReference.Should().Be($"fake-p{payment.Id}");
+            submitted.CheckoutUrl.Should().Be($"/api/v1/payments/fake/checkout/{payment.Id}");
+            bookingId = booking.Id;
+            paymentId = payment.Id;
 
             var messageTypes = await db.OutboxMessages
                 .Where(message => EF.Functions.JsonContains(
@@ -71,10 +79,31 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
                 .ToListAsync();
             messageTypes.Should().Contain(OutboxMessageTypes.EmailBookingReceived);
 
-            (await db.OutboxMessages.AnyAsync(message =>
-                message.Type == OutboxMessageTypes.TelegramDispatchOffer
-                && EF.Functions.JsonContains(message.PayloadJson, $$"""{"offerId":{{offer.Id}}}""")))
-                .Should().BeTrue();
+        }
+
+        using (var checkoutClient = factory.CreateClient(new()
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        }))
+        {
+            using var checkout = await checkoutClient.GetAsync(submitted.CheckoutUrl);
+            checkout.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            checkout.Headers.Location.Should().Be(
+                "http://localhost:4200/en/book?payment=processing");
+        }
+        await ProcessOutboxAsync();
+
+        long offerId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Bookings.SingleAsync(row => row.Id == bookingId))
+                .Status.Should().Be(BookingStatus.PendingConfirmation);
+            var offer = await db.BookingDispatchOffers.SingleAsync(row => row.BookingId == bookingId);
+            offer.DriverId.Should().Be(seed.DriverId);
+            offer.Status.Should().Be(DispatchOfferStatus.Pending);
+            offerId = offer.Id;
         }
 
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -90,7 +119,15 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
             booking.Status.Should().Be(BookingStatus.Confirmed);
             booking.DriverId.Should().Be(seed.DriverId);
             (await db.BookingStateTransitions.CountAsync(row => row.BookingId == booking.Id))
-                .Should().Be(2);
+                .Should().Be(3);
+        }
+
+        await ProcessOutboxAsync();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Payments.SingleAsync(row => row.Id == paymentId))
+                .Status.Should().Be(PaymentStatus.Captured);
         }
     }
 
@@ -260,6 +297,21 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await db.Bookings.AnyAsync(booking => booking.ContactEmail == contactEmail);
+    }
+
+    private async Task ProcessOutboxAsync()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var processor = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
+        for (var pass = 0; pass < 50; pass++)
+        {
+            if (await processor.ProcessDueAsync(CancellationToken.None) == 0)
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException("The outbox did not drain within 50 batches.");
     }
 
     private sealed record BookableSeed(string RouteSlug, string AddOnCode, long DriverId);

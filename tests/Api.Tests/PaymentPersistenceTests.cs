@@ -184,6 +184,7 @@ public sealed class PaymentPersistenceTests(PostgresApiFactory factory)
         var refund = new Refund
         {
             PaymentId = paymentId,
+            SourceKey = $"persistence-test:{Guid.NewGuid():n}",
             AmountTetri = amountTetri,
             Reason = "persistence_test",
             Status = status,

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Api.Domain;
 using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
+using Api.Modules.Booking;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Modules.Payments;
@@ -13,7 +14,10 @@ namespace Api.Modules.Payments;
 public sealed class PaymentCallbackOutboxHandler(
     AppDbContext db,
     IPaymentGateway gateway,
-    TimeProvider timeProvider) : IOutboxMessageHandler
+    TimeProvider timeProvider,
+    IBookingStateMachine bookingStateMachine,
+    IBookingDispatchService bookingDispatch,
+    IOutboxNudge outboxNudge) : IOutboxMessageHandler
 {
     public string Type => OutboxMessageTypes.PaymentResolveCallback;
 
@@ -125,13 +129,63 @@ public sealed class PaymentCallbackOutboxHandler(
             return;
         }
 
-        callback.Note = payment.TryAdvanceTo(
+        var advanced = payment.TryAdvanceTo(
             resolution.Status,
-            timeProvider.GetUtcNow().UtcDateTime)
+            timeProvider.GetUtcNow().UtcDateTime);
+        callback.Note = advanced
             ? PaymentEventNotes.Advanced
             : PaymentEventNotes.IgnoredNonAdvancing;
+
+        if (advanced && resolution.Status is PaymentStatus.Authorized or PaymentStatus.Captured)
+        {
+            var openedConfirmation = await bookingStateMachine.MarkPaymentSecuredAsync(
+                payment.BookingId,
+                note: $"payment:{payment.Id}",
+                cancellationToken);
+            if (openedConfirmation)
+            {
+                var booking = await db.Bookings.SingleAsync(
+                    row => row.Id == payment.BookingId,
+                    cancellationToken);
+                var dispatch = await bookingDispatch.DispatchAsync(
+                    booking.Id,
+                    booking.RequestedDriverId,
+                    cancellationToken);
+                if (dispatch.Outcome == BookingDispatchOutcome.NoEligibleDrivers)
+                {
+                    db.OutboxMessages.Add(OutboxMessage.Create(
+                        OutboxMessageTypes.OpsAlert,
+                        new
+                        {
+                            kind = OpsAlertKinds.PaymentDispatchUnavailable,
+                            bookingId = booking.Id,
+                        }));
+                }
+                else if (dispatch.Outcome != BookingDispatchOutcome.Dispatched)
+                {
+                    throw new InvalidOperationException(
+                        $"Paid booking {booking.Id} could not be dispatched: {dispatch.Outcome}.");
+                }
+            }
+            else
+            {
+                callback.Note = PaymentEventNotes.AdvancedLateReversalQueued;
+                db.OutboxMessages.Add(OutboxMessage.Create(
+                    OutboxMessageTypes.PaymentInitiateRefund,
+                    new { paymentEventId = callback.Id }));
+                db.OutboxMessages.Add(OutboxMessage.Create(
+                    OutboxMessageTypes.OpsAlert,
+                    new
+                    {
+                        kind = OpsAlertKinds.PaymentLateSuccess,
+                        bookingId = payment.BookingId,
+                    }));
+            }
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        outboxNudge.Nudge();
     }
 
     private Task<PaymentEvent> LockPaymentEventAsync(

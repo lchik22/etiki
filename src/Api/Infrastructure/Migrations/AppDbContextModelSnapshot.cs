@@ -298,6 +298,9 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<long?>("RequestedDriverId")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime?>("ReviewEmailSentAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -336,6 +339,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("PublicCode")
                         .IsUnique();
+
+                    b.HasIndex("RequestedDriverId");
 
                     b.HasIndex("RouteProductId");
 
@@ -1164,6 +1169,11 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1173,6 +1183,9 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SourceKey")
+                        .IsUnique();
 
                     b.HasIndex("PaymentId", "CreatedAtUtc");
 
@@ -1589,6 +1602,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("DriverId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Api.Domain.Driver", "RequestedDriver")
+                        .WithMany()
+                        .HasForeignKey("RequestedDriverId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Api.Domain.RouteProduct", "RouteProduct")
                         .WithMany()
                         .HasForeignKey("RouteProductId")
@@ -1602,6 +1620,8 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Driver");
+
+                    b.Navigation("RequestedDriver");
 
                     b.Navigation("RouteProduct");
 

@@ -101,6 +101,31 @@ public sealed class BookingSweepService(
         return expired;
     }
 
+    public async Task<int> AbandonPendingPaymentsAsync(CancellationToken cancellationToken = default)
+    {
+        var cutoff = timeProvider.GetUtcNow().UtcDateTime
+            .AddMinutes(-options.Value.PaymentAbandonMinutes);
+        var bookingIds = await db.Bookings
+            .AsNoTracking()
+            .Where(booking => booking.Status == BookingStatus.PendingPayment
+                && booking.StatusChangedAtUtc <= cutoff)
+            .OrderBy(booking => booking.Id)
+            .Select(booking => booking.Id)
+            .Take(options.Value.SweepBatchSize)
+            .ToListAsync(cancellationToken);
+
+        var abandoned = 0;
+        foreach (var bookingId in bookingIds)
+        {
+            if (await stateMachine.AbandonAsync(bookingId, cancellationToken))
+            {
+                abandoned++;
+            }
+        }
+
+        return abandoned;
+    }
+
     public async Task<int> SendTripRemindersAsync(CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;

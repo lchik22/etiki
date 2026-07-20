@@ -71,9 +71,9 @@ export interface BookingQuote {
 
 export interface BookingSubmitResult {
   publicCode: string;
-  status: 'pending_confirmation';
+  status: 'pending_payment';
   totalTetri: number;
-  offerCount: number;
+  checkoutUrl: string;
 }
 
 export interface BookingRequest {

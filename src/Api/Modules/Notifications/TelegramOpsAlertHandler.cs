@@ -68,6 +68,14 @@ public sealed class TelegramOpsAlertHandler(
             OpsAlertKinds.DispatchOfferSendFailed =>
                 $"Dispatch delivery failed repeatedly{DriverSuffix(offer?.Driver)}. Automatic retries continue; "
                 + $"current offer status: {offer?.Status.ToString() ?? "unknown"}.",
+            OpsAlertKinds.PaymentLateSuccess =>
+                "Payment completed after the booking closed. A full automatic reversal was queued; verify its outcome.",
+            OpsAlertKinds.PaymentCaptureFailed =>
+                "Payment capture exhausted its retry limit. The held authorization was queued for reversal and needs manual review.",
+            OpsAlertKinds.PaymentRefundFailed =>
+                "The payment provider declined an automatic reversal. Manual money resolution is required.",
+            OpsAlertKinds.PaymentDispatchUnavailable =>
+                "Payment was authorized, but no eligible driver remained at dispatch. Arrange a driver before the confirmation window expires.",
             _ => throw new InvalidOperationException($"Unknown ops alert kind '{kind}'."),
         };
 

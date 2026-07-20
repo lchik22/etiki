@@ -10,5 +10,6 @@ public sealed class SweepApiFactory : PostgresApiFactory
         builder.UseSetting("Booking:DispatchReminderMinutes", "1");
         builder.UseSetting("Booking:ConfirmationEscalationMinutes", "2");
         builder.UseSetting("Booking:ConfirmationExpiryMinutes", "5");
+        builder.UseSetting("Booking:PaymentAbandonMinutes", "5");
     }
 }

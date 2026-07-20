@@ -47,7 +47,8 @@ public sealed class PaymentCallbackEndpointsTests(
         resolved.Note.Should().Be(PaymentEventNotes.Advanced);
         payment.Status.Should().Be(PaymentStatus.Authorized);
         payment.AuthorizedAtUtc.Should().NotBeNull();
-        (await BookingStatusAsync(seeded.BookingId)).Should().Be(BookingStatus.PendingPayment);
+        (await BookingStatusAsync(seeded.BookingId)).Should().Be(BookingStatus.PendingConfirmation);
+        (await OfferCountAsync(seeded.BookingId)).Should().Be(1);
         factory.Flitt.Calls.Should().Be(1);
     }
 
@@ -240,6 +241,7 @@ public sealed class PaymentCallbackEndpointsTests(
     {
         var suffix = Guid.NewGuid().ToString("n");
         long routeId;
+        long driverId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -260,8 +262,27 @@ public sealed class PaymentCallbackEndpointsTests(
                 Published = true,
             };
             db.RouteProducts.Add(route);
+            var driver = new Driver
+            {
+                DisplayName = $"Callback Driver {suffix[..8]}",
+                Photo = "drivers/callback-test.webp",
+                Status = DriverStatus.Active,
+            };
+            db.Drivers.Add(driver);
+            await db.SaveChangesAsync();
+            db.Vehicles.Add(new Vehicle
+            {
+                DriverId = driver.Id,
+                VehicleClassId = 1,
+                Make = "Test",
+                Model = "Callback",
+                Year = 2025,
+                Plate = $"CB{driver.Id}",
+                Seats = 4,
+            });
             await db.SaveChangesAsync();
             routeId = route.Id;
+            driverId = driver.Id;
         }
 
         long bookingId;
@@ -282,7 +303,8 @@ public sealed class PaymentCallbackEndpointsTests(
                 Status = BookingStatus.PendingPayment,
                 Source = BookingSource.Web,
                 PaymentMethod = PaymentMethod.Online,
-                DispatchMode = DispatchMode.Broadcast,
+                DispatchMode = DispatchMode.Direct,
+                RequestedDriverId = driverId,
                 PriceSnapshotJson = $$"""{"totalTetri":{{AmountTetri}}}""",
                 TotalTetri = AmountTetri,
             };
@@ -381,6 +403,13 @@ public sealed class PaymentCallbackEndpointsTests(
             .Where(row => row.Id == bookingId)
             .Select(row => row.Status)
             .SingleAsync();
+    }
+
+    private async Task<int> OfferCountAsync(long bookingId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .BookingDispatchOffers.CountAsync(row => row.BookingId == bookingId);
     }
 
     private async Task<int> PaymentEventCountAsync()

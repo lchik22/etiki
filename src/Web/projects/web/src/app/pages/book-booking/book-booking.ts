@@ -1,4 +1,12 @@
-import { afterNextRender, Component, inject, signal, viewChild } from '@angular/core';
+import {
+  PLATFORM_ID,
+  afterNextRender,
+  Component,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -7,7 +15,6 @@ import {
   BookingApi,
   BookingQuote,
   BookingRequest,
-  BookingSubmitResult,
   BookingWindow,
   PublicAddOn,
   PublicDriver,
@@ -29,6 +36,7 @@ export class BookBookingPage {
   private readonly transloco = inject(TranslocoService);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly analytics = inject(Analytics);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly turnstile = viewChild(Turnstile);
 
   protected readonly routes = signal<PublicRouteSummary[]>([]);
@@ -41,7 +49,7 @@ export class BookBookingPage {
   protected readonly working = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly quote = signal<BookingQuote | null>(null);
-  protected readonly submitted = signal<BookingSubmitResult | null>(null);
+  protected readonly returnedFromCheckout = signal(false);
   protected readonly turnstileAction = TURNSTILE_ACTIONS.bookingSubmit;
   protected turnstileToken = '';
 
@@ -69,6 +77,12 @@ export class BookBookingPage {
       path: 'book',
     });
     afterNextRender(() => {
+      if (this.activatedRoute.snapshot.queryParamMap.get('payment') === 'processing') {
+        this.returnedFromCheckout.set(true);
+        this.loading.set(false);
+        return;
+      }
+
       // Opening the booking page is the start of the funnel step the route CTA
       // leads into; the preselected route, when present, arrives as a query param.
       const preselected = this.activatedRoute.snapshot.queryParamMap.get('route');
@@ -142,11 +156,14 @@ export class BookBookingPage {
     this.working.set(true);
     this.error.set(null);
     try {
-      this.submitted.set(await this.api.submit(request));
+      const result = await this.api.submit(request);
       this.analytics.track('submit_booking', {
         route: request.routeSlug,
         vehicleClass: request.vehicleClassCode,
       });
+      if (isPlatformBrowser(this.platformId)) {
+        globalThis.location.assign(result.checkoutUrl);
+      }
     } catch {
       this.error.set(this.transloco.translate('booking.submitError'));
       this.turnstileToken = '';

@@ -32,7 +32,8 @@ public class BookingSweepServiceTests(SweepApiFactory factory) : IClassFixture<S
 
     private async Task<(long BookingId, long OfferId)> CreatePendingBookingAsync(
         DateTime? pickupAtUtc = null,
-        bool telegramDelivered = false)
+        bool telegramDelivered = false,
+        BookingStatus status = BookingStatus.PendingConfirmation)
     {
         var suffix = Guid.NewGuid().ToString("n");
         var (routeId, driverId) = await WithDbAsync(async db =>
@@ -93,9 +94,11 @@ public class BookingSweepServiceTests(SweepApiFactory factory) : IClassFixture<S
             ContactName = "Sweep Traveler",
             ContactEmail = "sweep@example.test",
             ContactPhone = "+995 000 000 000",
-            Status = BookingStatus.PendingConfirmation,
+            Status = status,
             Source = BookingSource.Web,
-            PaymentMethod = PaymentMethod.Offline,
+            PaymentMethod = status == BookingStatus.PendingPayment
+                ? PaymentMethod.Online
+                : PaymentMethod.Offline,
             DispatchMode = DispatchMode.Direct,
             PriceSnapshotJson = """{"totalTetri":25000}""",
             TotalTetri = 25000,
@@ -106,6 +109,11 @@ public class BookingSweepServiceTests(SweepApiFactory factory) : IClassFixture<S
         {
             var machine = scope.ServiceProvider.GetRequiredService<IBookingStateMachine>();
             bookingId = (await machine.CreateAsync(booking, BookingActor.Traveler)).Id;
+        }
+
+        if (status == BookingStatus.PendingPayment)
+        {
+            return (bookingId, 0);
         }
 
         var offerId = await WithDbAsync(async db =>
@@ -206,6 +214,28 @@ public class BookingSweepServiceTests(SweepApiFactory factory) : IClassFixture<S
                     == OpsAlertKinds.BookingExpired);
             (await MessagesForIdAsync(db, OutboxMessageTypes.TelegramOfferStatusChanged, "offerId", item.OfferId))
                 .Should().ContainSingle();
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task PaymentAbandonSweep_ShouldCloseOnlyOnce_WhenCheckoutIsFiveMinutesOld()
+    {
+        var item = await CreatePendingBookingAsync(status: BookingStatus.PendingPayment);
+        await AgeStatusAsync(item.BookingId, TimeSpan.FromMinutes(6));
+
+        (await WithSweepAsync(sweep => sweep.AbandonPendingPaymentsAsync())).Should().Be(1);
+        (await WithSweepAsync(sweep => sweep.AbandonPendingPaymentsAsync())).Should().Be(0);
+
+        await WithDbAsync(async db =>
+        {
+            var booking = await db.Bookings.SingleAsync(row => row.Id == item.BookingId);
+            booking.Status.Should().Be(BookingStatus.Abandoned);
+            (await db.BookingStateTransitions.SingleAsync(row =>
+                row.BookingId == item.BookingId && row.ToStatus == BookingStatus.Abandoned))
+                .ActorType.Should().Be(BookingActorType.System);
+            (await db.BookingDispatchOffers.AnyAsync(row => row.BookingId == item.BookingId))
+                .Should().BeFalse();
             return 0;
         });
     }

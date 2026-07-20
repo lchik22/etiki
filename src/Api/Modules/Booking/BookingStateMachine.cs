@@ -160,6 +160,11 @@ public sealed class BookingStateMachine(
 
         db.OutboxMessages.Add(OutboxMessage.Create(
             OutboxMessageTypes.EmailBookingConfirmed, new { bookingId = booking.Id }));
+        if (booking.PaymentMethod == PaymentMethod.Online)
+        {
+            db.OutboxMessages.Add(OutboxMessage.Create(
+                OutboxMessageTypes.PaymentCapture, new { bookingId = booking.Id }));
+        }
 
         await SupersedeCrossDateOffersAsync(booking, offer.DriverId, ct);
 
@@ -377,6 +382,10 @@ public sealed class BookingStateMachine(
         db.OutboxMessages.Add(OutboxMessage.Create(
             OutboxMessageTypes.OpsAlert,
             new { kind = OpsAlertKinds.BookingCancelledByTraveler, bookingId = booking.Id }));
+        if (refundTetri > 0)
+        {
+            QueueAutomaticRefund(booking);
+        }
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -417,6 +426,7 @@ public sealed class BookingStateMachine(
         db.OutboxMessages.Add(OutboxMessage.Create(
             OutboxMessageTypes.OpsAlert,
             new { kind = OpsAlertKinds.BookingCancelledByDriver, bookingId = booking.Id }));
+        QueueAutomaticRefund(booking);
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -442,6 +452,7 @@ public sealed class BookingStateMachine(
         db.OutboxMessages.Add(OutboxMessage.Create(
             OutboxMessageTypes.OpsAlert,
             new { kind = OpsAlertKinds.BookingExpired, bookingId = booking.Id }));
+        QueueAutomaticRefund(booking);
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -486,19 +497,35 @@ public sealed class BookingStateMachine(
     public async Task<bool> MarkPaymentSecuredAsync(
         long bookingId, string? note = null, CancellationToken ct = default)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-
-        var booking = await LockBookingAsync(bookingId, ct);
-        if (booking is null || booking.Status != BookingStatus.PendingPayment)
+        var ownTransaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+        try
         {
-            return false;
+            var booking = await LockBookingAsync(bookingId, ct);
+            if (booking is null || booking.Status != BookingStatus.PendingPayment)
+            {
+                return false;
+            }
+
+            ApplyTransition(booking, BookingStatus.PendingConfirmation, BookingActor.System, note);
+
+            await db.SaveChangesAsync(ct);
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.CommitAsync(ct);
+                outboxNudge.Nudge();
+            }
+
+            return true;
         }
-
-        ApplyTransition(booking, BookingStatus.PendingConfirmation, BookingActor.System, note);
-
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-        return true;
+        finally
+        {
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.DisposeAsync();
+            }
+        }
     }
 
     public async Task<ReassignOutcome> ReassignAsync(
@@ -659,6 +686,7 @@ public sealed class BookingStateMachine(
                     bookingId = booking.Id,
                     offerId = offer.Id,
                 }));
+            QueueAutomaticRefund(booking);
             return;
         }
 
@@ -680,6 +708,19 @@ public sealed class BookingStateMachine(
                 bookingId = booking.Id,
                 offerId = offer.Id,
             }));
+        QueueAutomaticRefund(booking);
+    }
+
+    private void QueueAutomaticRefund(BookingEntity booking)
+    {
+        if (booking.PaymentMethod != PaymentMethod.Online)
+        {
+            return;
+        }
+
+        db.OutboxMessages.Add(OutboxMessage.Create(
+            OutboxMessageTypes.PaymentInitiateRefund,
+            new { bookingId = booking.Id }));
     }
 
     /// <summary>
