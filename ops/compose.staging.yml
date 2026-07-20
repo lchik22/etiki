@@ -82,6 +82,7 @@ services:
       Payments__Provider: flitt
       Payments__Flitt__MerchantId: ${FLITT_MERCHANT_ID:?Flitt test merchant id}
       Payments__Flitt__PaymentSecret: ${FLITT_PAYMENT_SECRET:?Flitt test payment secret}
+      Nbg__RatesUrl: ${NBG_RATES_URL:-https://nbg.gov.ge/gw/api/ct/monetarypolicy/currencies/en/json/}
       # Missing Turnstile configuration fails booking submit closed while the
       # rest of the API remains healthy.
       Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}

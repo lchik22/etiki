@@ -44,9 +44,11 @@
                   {{ 'route.yearRound' | transloco }}
                 }
               </span>
-              @if (route.priceFromGel) {
+              @if (route.priceFromTetri !== null) {
                 <span class="text-base font-semibold text-gray-900">
-                  {{ 'route.priceFrom' | transloco: { price: route.priceFromGel } }}
+                  {{
+                    'route.priceFrom' | transloco: { price: currency.format(route.priceFromTetri) }
+                  }}
                 </span>
               }
             </div>

@@ -254,6 +254,20 @@ fails closed if either credential is missing. Staging maps these settings from
 `FLITT_MERCHANT_ID` and `FLITT_PAYMENT_SECRET` in its deployment environment;
 use only Flitt's shared test merchant there.
 
+### Display currencies
+
+Catalog, booking, and manage-booking prices can be displayed in GEL, USD, or
+EUR. The API imports the latest official USD/EUR rates from the National Bank
+of Georgia once per day and stores each publication by its effective date.
+These conversions are indicative presentation values only: quotes, Flitt
+orders, receipts, refunds, and settlement always use the integer GEL amount.
+If the rate feed is unavailable, GEL pricing and checkout continue normally.
+
+The feed defaults to the official NBG JSON endpoint. Override it locally with
+`Nbg__RatesUrl` or on staging with `NBG_RATES_URL`. The Hangfire job id is
+`nbg-fx-rate-import`; rerunning it for the same publication updates the existing
+USD/EUR pair without creating duplicates.
+
 ### Public media
 
 Driver, place, and vehicle photos live in the world-readable `media` bucket and are

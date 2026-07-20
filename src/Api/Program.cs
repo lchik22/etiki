@@ -104,7 +104,7 @@ try
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
     builder.Services.AddObjectStorage();
     builder.Services.AddTurnstile(builder.Configuration, builder.Environment);
-    builder.Services.AddCatalogModule();
+    builder.Services.AddCatalogModule(builder.Configuration);
     builder.Services.AddBookingModule(builder.Configuration);
     builder.Services.AddOutbox(builder.Configuration);
     builder.Services.AddIdentityModule();

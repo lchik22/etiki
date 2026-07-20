@@ -5,6 +5,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { RouteDetail } from '../../catalog/catalog-api';
 import { MapPoint, mapPoints, routeTypeKey, seasonMonths } from '../../catalog/route-format';
 import { Analytics } from '../../core/analytics';
+import { DisplayCurrency } from '../../core/display-currency';
 import { markNotFound } from '../../core/not-found-response';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
@@ -19,6 +20,7 @@ import { SiteHeader } from '../../shared/site-header/site-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RouteDetailPage {
+  protected readonly currency = inject(DisplayCurrency);
   protected readonly route: RouteDetail | null =
     inject(ActivatedRoute).snapshot.data['routeDetail'] ?? null;
   protected readonly routesPath = `/${DEFAULT_LOCALE}/routes`;

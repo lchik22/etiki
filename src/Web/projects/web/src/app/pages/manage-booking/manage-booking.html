@@ -1,5 +1,8 @@
 <main class="min-h-screen bg-slate-50 px-4 py-10 text-slate-950 sm:px-6">
   <div class="mx-auto max-w-2xl">
+    <div class="mb-4 flex justify-end">
+      <app-currency-selector />
+    </div>
     @if (state() === 'loading') {
       <p role="status" class="rounded-xl bg-white p-6 shadow-sm">
         {{ 'manageBooking.loading' | transloco }}
@@ -33,7 +36,7 @@
             @if (item.cancellationRefundTetri !== null) {
               <span class="block font-semibold">
                 {{ 'manageBooking.calculatedRefund' | transloco }}
-                {{ item.cancellationRefundTetri / 100 | currency: 'GEL' }}
+                {{ currency.format(item.cancellationRefundTetri) }}
               </span>
             }
           </p>
@@ -70,7 +73,7 @@
             </div>
             <div>
               <dt class="text-sm text-slate-500">{{ 'manageBooking.total' | transloco }}</dt>
-              <dd class="font-medium">{{ item.totalTetri / 100 | currency: 'GEL' }}</dd>
+              <dd class="font-medium">{{ currency.format(item.totalTetri) }}</dd>
             </div>
           </dl>
 
@@ -78,7 +81,7 @@
             <h3 class="mt-6 font-bold">{{ 'manageBooking.addOns' | transloco }}</h3>
             <ul class="mt-2 list-inside list-disc text-slate-700">
               @for (addOn of item.addOns; track addOn.name) {
-                <li>{{ addOn.name }} — {{ addOn.priceTetri / 100 | currency: 'GEL' }}</li>
+                <li>{{ addOn.name }} — {{ currency.format(addOn.priceTetri) }}</li>
               }
             </ul>
           }
@@ -130,7 +133,7 @@
             @if (item.cancellationRefundTetri !== null) {
               <p class="mb-5 text-slate-700">
                 {{ 'manageBooking.refundIfCancelledNow' | transloco }}
-                <strong>{{ item.cancellationRefundTetri / 100 | currency: 'GEL' }}</strong>
+                <strong>{{ currency.format(item.cancellationRefundTetri) }}</strong>
               </p>
             }
             @if (!confirmingCancel()) {

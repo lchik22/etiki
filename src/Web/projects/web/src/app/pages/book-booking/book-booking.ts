@@ -1,11 +1,4 @@
-import {
-  PLATFORM_ID,
-  afterNextRender,
-  Component,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { PLATFORM_ID, afterNextRender, Component, inject, signal, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -22,13 +15,15 @@ import {
   PublicRouteSummary,
 } from '../../booking/booking-api';
 import { Analytics } from '../../core/analytics';
+import { DisplayCurrency } from '../../core/display-currency';
 import { SeoService } from '../../seo.service';
+import { CurrencySelector } from '../../shared/currency-selector/currency-selector';
 import { TURNSTILE_ACTIONS } from '../../shared/turnstile/turnstile-api';
 import { Turnstile } from '../../shared/turnstile/turnstile';
 
 @Component({
   selector: 'app-book-booking',
-  imports: [ReactiveFormsModule, RouterLink, Turnstile, TranslocoPipe],
+  imports: [ReactiveFormsModule, RouterLink, Turnstile, TranslocoPipe, CurrencySelector],
   templateUrl: './book-booking.html',
 })
 export class BookBookingPage {
@@ -38,6 +33,7 @@ export class BookBookingPage {
   private readonly analytics = inject(Analytics);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly turnstile = viewChild(Turnstile);
+  protected readonly currency = inject(DisplayCurrency);
 
   protected readonly routes = signal<PublicRouteSummary[]>([]);
   protected readonly route = signal<PublicRouteDetail | null>(null);
@@ -90,10 +86,6 @@ export class BookBookingPage {
       void this.loadOptions();
     });
     this.form.valueChanges.subscribe(() => this.quote.set(null));
-  }
-
-  protected formatGel(tetri: number): string {
-    return (tetri / 100).toFixed(2);
   }
 
   protected isAddOnSelected(code: string): boolean {

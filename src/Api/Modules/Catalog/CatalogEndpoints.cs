@@ -56,6 +56,10 @@ public record RouteDetailResponse(
 
 public record AddOnResponse(string Code, string NameEn, int PriceTetri, string PriceGel);
 
+public record FxRateResponse(string CurrencyCode, decimal GelPerUnit);
+
+public record FxRatesResponse(DateOnly? RateDate, IReadOnlyList<FxRateResponse> Rates);
+
 public record PublicVehicleResponse(
     string VehicleClassCode,
     string VehicleClassNameEn,
@@ -82,10 +86,40 @@ public static class CatalogEndpoints
         group.MapGet("/routes", ListRoutes);
         group.MapGet("/routes/{slug}", GetRoute);
         group.MapGet("/addons", ListAddOns);
+        group.MapGet("/fx-rates", GetLatestFxRates);
         group.MapGet("/drivers", ListDrivers);
         group.MapGet("/drivers/{id:long}", GetDriver);
 
         return app;
+    }
+
+    private static async Task<IResult> GetLatestFxRates(
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var latestDate = await db.FxRates
+            .AsNoTracking()
+            .Where(rate =>
+                rate.CurrencyCode == "USD" &&
+                db.FxRates.Any(other =>
+                    other.RateDate == rate.RateDate && other.CurrencyCode == "EUR"))
+            .MaxAsync(rate => (DateOnly?)rate.RateDate, cancellationToken);
+
+        if (latestDate is null)
+        {
+            return TypedResults.Ok(new FxRatesResponse(null, []));
+        }
+
+        var rates = await db.FxRates
+            .AsNoTracking()
+            .Where(rate =>
+                rate.RateDate == latestDate &&
+                (rate.CurrencyCode == "USD" || rate.CurrencyCode == "EUR"))
+            .OrderBy(rate => rate.CurrencyCode)
+            .Select(rate => new FxRateResponse(rate.CurrencyCode, rate.GelPerUnit))
+            .ToListAsync(cancellationToken);
+
+        return TypedResults.Ok(new FxRatesResponse(latestDate, rates));
     }
 
     private static async Task<IResult> ListAddOns(AppDbContext db, CancellationToken cancellationToken)

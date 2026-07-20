@@ -58,7 +58,9 @@
                     }}
                   </td>
                   <td class="py-3 font-semibold text-gray-900">
-                    {{ 'route.priceExact' | transloco: { price: price.priceGel } }}
+                    {{
+                      'route.priceExact' | transloco: { price: currency.format(price.priceTetri) }
+                    }}
                   </td>
                 </tr>
               }

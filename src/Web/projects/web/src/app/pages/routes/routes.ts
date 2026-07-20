@@ -4,6 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { RouteSummary, RouteType } from '../../catalog/catalog-api';
 import { routeTypeKey, seasonMonths } from '../../catalog/route-format';
+import { DisplayCurrency } from '../../core/display-currency';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
@@ -16,6 +17,7 @@ import { SiteHeader } from '../../shared/site-header/site-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoutesPage {
+  protected readonly currency = inject(DisplayCurrency);
   protected readonly routes = signal<RouteSummary[]>([]);
   protected readonly activeTag = signal<string | null>(null);
   protected readonly routesPath = `/${DEFAULT_LOCALE}/routes`;

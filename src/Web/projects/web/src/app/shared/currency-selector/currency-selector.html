@@ -1,0 +1,18 @@
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
+  <label class="flex items-center gap-2 font-medium">
+    <span>{{ 'currency.label' | transloco }}</span>
+    <select
+      class="rounded border border-gray-300 bg-white px-2 py-1 text-gray-900"
+      [value]="currency.selected()"
+      (change)="changed($event)"
+    >
+      <option value="GEL">GEL</option>
+      <option value="USD" [disabled]="!currency.isAvailable('USD')">USD</option>
+      <option value="EUR" [disabled]="!currency.isAvailable('EUR')">EUR</option>
+    </select>
+  </label>
+  <span>{{ 'currency.chargedInGel' | transloco }}</span>
+  @if (currency.rateDate(); as rateDate) {
+    <span>{{ 'currency.nbgRate' | transloco: { date: rateDate } }}</span>
+  }
+</div>

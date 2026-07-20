@@ -30,6 +30,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<PriceMatrixEntry> PriceMatrixEntries => Set<PriceMatrixEntry>();
 
+    public DbSet<FxRate> FxRates => Set<FxRate>();
+
     public DbSet<Driver> Drivers => Set<Driver>();
 
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
@@ -401,6 +403,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.VehicleClassId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FxRate>(entity =>
+        {
+            entity.Property(x => x.CurrencyCode).HasMaxLength(3);
+            entity.Property(x => x.GelPerUnit).HasPrecision(18, 8);
+            entity.HasIndex(x => new { x.RateDate, x.CurrencyCode }).IsUnique();
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_FxRates_PositiveRate", "\"GelPerUnit\" > 0");
+                table.HasCheckConstraint(
+                    "CK_FxRates_SupportedCurrency",
+                    "\"CurrencyCode\" IN ('USD', 'EUR')");
+            });
         });
 
         modelBuilder.Entity<Driver>(entity =>

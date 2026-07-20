@@ -1,5 +1,6 @@
 using Api.Infrastructure.Outbox;
 using Api.Modules.Booking;
+using Api.Modules.Catalog;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.PostgreSql;
@@ -75,6 +76,12 @@ public static class RecurringJobsRegistration
             Job.FromExpression<IBookingSweepService>(sweep =>
                 sweep.CompleteTripsAsync(CancellationToken.None)),
             Cron.Hourly(),
+            utc);
+        manager.AddOrUpdate(
+            "nbg-fx-rate-import",
+            Job.FromExpression<IFxRateImporter>(importer =>
+                importer.ImportLatestAsync(CancellationToken.None)),
+            "15 20 * * *",
             utc);
         manager.AddOrUpdate(
             "outbox-retention-purge",

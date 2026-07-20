@@ -4,6 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { RouteSummary } from '../../catalog/catalog-api';
 import { routeTypeKey } from '../../catalog/route-format';
+import { DisplayCurrency } from '../../core/display-currency';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
@@ -30,6 +31,7 @@ const NICHE_ENTRY_POINTS: readonly { tag: string; titleKey: string; bodyKey: str
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HomePage {
+  protected readonly currency = inject(DisplayCurrency);
   protected readonly featured: RouteSummary[] = (
     (inject(ActivatedRoute).snapshot.data['routes'] as RouteSummary[] | undefined) ?? []
   ).slice(0, FEATURED_LIMIT);

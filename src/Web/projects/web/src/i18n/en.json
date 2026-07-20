@@ -12,6 +12,11 @@
     "visa": "Visas & entry",
     "book": "Request a trip"
   },
+  "currency": {
+    "label": "Display currency",
+    "chargedInGel": "Converted for display; charged in GEL.",
+    "nbgRate": "NBG display rate dated {{date}}."
+  },
   "drivers": {
     "metaTitle": "Our drivers in Georgia — ETIKI",
     "metaDescription": "Meet the vetted local drivers who run ETIKI trips: languages spoken, vehicles, and experience.",
@@ -75,8 +80,8 @@
     "durationHours": "{{hours}} h",
     "season": "Available {{range}}",
     "yearRound": "Available year-round",
-    "priceFrom": "from ₾{{price}}",
-    "priceExact": "₾{{price}}"
+    "priceFrom": "from {{price}}",
+    "priceExact": "{{price}}"
   },
   "routes": {
     "metaTitle": "Routes and day trips in Georgia — ETIKI",

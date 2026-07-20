@@ -836,6 +836,42 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("EmailLogs");
                 });
 
+            modelBuilder.Entity("Api.Domain.FxRate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("GelPerUnit")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)");
+
+                    b.Property<DateTime>("ImportedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RateDate", "CurrencyCode")
+                        .IsUnique();
+
+                    b.ToTable("FxRates", t =>
+                        {
+                            t.HasCheckConstraint("CK_FxRates_PositiveRate", "\"GelPerUnit\" > 0");
+
+                            t.HasCheckConstraint("CK_FxRates_SupportedCurrency", "\"CurrencyCode\" IN ('USD', 'EUR')");
+                        });
+                });
+
             modelBuilder.Entity("Api.Domain.OutboxMessage", b =>
                 {
                     b.Property<long>("Id")

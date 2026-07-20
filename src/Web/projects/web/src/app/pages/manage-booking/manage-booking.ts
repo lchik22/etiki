@@ -1,12 +1,13 @@
-import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, afterNextRender, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ManageBookingApi, ManageBookingView } from '../../booking/manage-booking-api';
+import { DisplayCurrency } from '../../core/display-currency';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { CurrencySelector } from '../../shared/currency-selector/currency-selector';
 
 type PageState = 'loading' | 'ready' | 'invalid' | 'error';
 
@@ -24,7 +25,7 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
 
 @Component({
   selector: 'app-manage-booking',
-  imports: [CurrencyPipe, RouterLink, TranslocoPipe],
+  imports: [RouterLink, TranslocoPipe, CurrencySelector],
   templateUrl: './manage-booking.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -36,6 +37,7 @@ export class ManageBookingPage {
   protected readonly cancelling = signal(false);
   protected readonly cancelFailed = signal(false);
   protected readonly cancelled = signal(false);
+  protected readonly currency = inject(DisplayCurrency);
 
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ManageBookingApi);

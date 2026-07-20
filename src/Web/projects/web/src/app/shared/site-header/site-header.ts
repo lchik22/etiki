@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { DEFAULT_LOCALE } from '../../locales';
+import { CurrencySelector } from '../currency-selector/currency-selector';
 
 /** Site-wide navigation for the public marketing pages. */
 @Component({
   selector: 'app-site-header',
-  imports: [RouterLink, TranslocoPipe],
+  imports: [RouterLink, TranslocoPipe, CurrencySelector],
   templateUrl: './site-header.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

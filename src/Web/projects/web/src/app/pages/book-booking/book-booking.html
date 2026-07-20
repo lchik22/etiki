@@ -1,7 +1,10 @@
 <main class="mx-auto max-w-4xl px-6 py-10">
-  <a routerLink="/en" class="text-sm text-gray-600 underline"
-    >← {{ 'booking.backHome' | transloco }}</a
-  >
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <a routerLink="/en" class="text-sm text-gray-600 underline"
+      >← {{ 'booking.backHome' | transloco }}</a
+    >
+    <app-currency-selector />
+  </div>
 
   @if (returnedFromCheckout()) {
     <section class="mt-8 rounded-xl border border-green-200 bg-green-50 p-8 text-center">
@@ -71,7 +74,7 @@
                 <option value="">{{ 'booking.choose' | transloco }}</option>
                 @for (price of route()?.prices ?? []; track price.vehicleClassCode) {
                   <option [value]="price.vehicleClassCode">
-                    {{ price.vehicleClassNameEn }} — {{ formatGel(price.priceTetri) }} ₾
+                    {{ price.vehicleClassNameEn }} — {{ currency.format(price.priceTetri) }}
                   </option>
                 }
               </select>
@@ -155,7 +158,9 @@
                     />
                     {{ addOn.nameEn }}
                   </span>
-                  <span class="font-medium text-gray-900">{{ addOn.priceGel }} ₾</span>
+                  <span class="font-medium text-gray-900">{{
+                    currency.format(addOn.priceTetri)
+                  }}</span>
                 </label>
               }
             </div>
@@ -220,17 +225,17 @@
             <div class="mt-5 border-t border-gray-300 pt-4 text-sm">
               <div class="flex justify-between gap-4 py-1">
                 <span class="text-gray-600">{{ price.vehicleClassNameEn }}</span>
-                <span>{{ formatGel(price.routePriceTetri) }} ₾</span>
+                <span>{{ currency.format(price.routePriceTetri) }}</span>
               </div>
               @for (addOn of price.addOns; track addOn.code) {
                 <div class="flex justify-between gap-4 py-1">
                   <span class="text-gray-600">{{ addOn.nameEn }}</span>
-                  <span>{{ formatGel(addOn.priceTetri) }} ₾</span>
+                  <span>{{ currency.format(addOn.priceTetri) }}</span>
                 </div>
               }
               <div class="mt-3 flex items-center justify-between border-t border-gray-300 pt-3">
                 <span class="font-semibold">{{ 'booking.fixedPrice' | transloco }}</span>
-                <span class="text-2xl font-bold">{{ formatGel(price.totalTetri) }} ₾</span>
+                <span class="text-2xl font-bold">{{ currency.format(price.totalTetri) }}</span>
               </div>
               <p class="mt-2 text-xs text-gray-500">{{ 'booking.chargedInGel' | transloco }}</p>
             </div>
