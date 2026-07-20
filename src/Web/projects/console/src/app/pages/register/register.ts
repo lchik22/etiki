@@ -1,18 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AuthService } from '../../core/auth';
+import { TURNSTILE_ACTIONS } from '../../shared/turnstile/turnstile-api';
+import { Turnstile } from '../../shared/turnstile/turnstile';
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe],
+  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe, Turnstile],
   templateUrl: './register.html',
 })
 export class RegisterPage {
   private readonly auth = inject(AuthService);
+  private readonly turnstile = viewChild(Turnstile);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
@@ -20,12 +23,14 @@ export class RegisterPage {
   });
 
   protected readonly submitting = signal(false);
-  protected readonly error = signal<'invalid' | 'failed' | null>(null);
+  protected readonly error = signal<'invalid' | 'failed' | 'verification' | null>(null);
   protected readonly registeredEmail = signal<string | null>(null);
+  protected readonly turnstileAction = TURNSTILE_ACTIONS.authRegister;
+  protected turnstileToken = '';
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.form.invalid || this.submitting()) {
+    if (this.form.invalid || !this.turnstileToken || this.submitting()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -34,7 +39,7 @@ export class RegisterPage {
     this.error.set(null);
     const { email, password } = this.form.getRawValue();
     try {
-      await this.auth.register(email, password);
+      await this.auth.register(email, password, this.turnstileToken);
       this.registeredEmail.set(email);
     } catch (error) {
       this.error.set(
@@ -42,6 +47,13 @@ export class RegisterPage {
       );
     } finally {
       this.submitting.set(false);
+      this.turnstileToken = '';
+      this.turnstile()?.reset();
     }
+  }
+
+  protected turnstileUnavailable(): void {
+    this.turnstileToken = '';
+    this.error.set('verification');
   }
 }

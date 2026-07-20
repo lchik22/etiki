@@ -1,5 +1,6 @@
 using Api.Domain;
 using Api.Infrastructure;
+using Api.Infrastructure.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -13,7 +14,8 @@ public static class BookingEndpoints
         app.MapPost("/api/v1/bookings/quote", Quote)
             .WithValidation<BookingQuoteRequest>();
         app.MapPost("/api/v1/bookings", Submit)
-            .WithValidation<BookingSubmitRequest>();
+            .WithValidation<BookingSubmitRequest>()
+            .RequireRateLimiting(RateLimitPolicies.BookingSubmit);
         app.MapPost("/api/v1/bookings/manage/view", View)
             .WithValidation<BookingManageTokenRequest>();
         app.MapPost("/api/v1/bookings/manage/cancel", Cancel)

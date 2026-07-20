@@ -32,6 +32,12 @@ public interface ITurnstileVerifier
 /// </summary>
 public static class TurnstileActions
 {
+    public const string AuthLogin = "auth_login";
+
+    public const string AuthRegister = "auth_register";
+
+    public const string AuthResendVerification = "auth_resend_verification";
+
     public const string BookingSubmit = "booking_submit";
 
     public const string CustomTripSubmit = "custom_trip_submit";
@@ -45,7 +51,20 @@ public sealed class TurnstileOptions
 
     public string SecretKey { get; set; } = string.Empty;
 
-    public string ExpectedHostname { get; set; } = string.Empty;
+    public string PublicHostname { get; set; } = string.Empty;
+
+    public string ConsoleHostname { get; set; } = string.Empty;
+
+    public string? ExpectedHostnameFor(string action) => action switch
+    {
+        TurnstileActions.AuthLogin
+            or TurnstileActions.AuthRegister
+            or TurnstileActions.AuthResendVerification => ConsoleHostname,
+        TurnstileActions.BookingSubmit
+            or TurnstileActions.CustomTripSubmit
+            or TurnstileActions.DriverApplicationSubmit => PublicHostname,
+        _ => null,
+    };
 }
 
 public static class TurnstileRegistration
@@ -56,13 +75,18 @@ public static class TurnstileRegistration
         IHostEnvironment environment)
     {
         var publicBaseUrl = configuration["App:PublicBaseUrl"];
+        var consoleBaseUrl = configuration["App:ConsoleBaseUrl"];
         services.AddOptions<TurnstileOptions>()
             .Bind(configuration.GetSection(TurnstileOptions.SectionName))
             .PostConfigure(options =>
             {
                 if (Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var uri))
                 {
-                    options.ExpectedHostname = uri.Host;
+                    options.PublicHostname = uri.Host;
+                }
+                if (Uri.TryCreate(consoleBaseUrl, UriKind.Absolute, out uri))
+                {
+                    options.ConsoleHostname = uri.Host;
                 }
             });
 
@@ -105,8 +129,9 @@ public sealed class TurnstileVerifier(
         string? remoteIp,
         CancellationToken cancellationToken = default)
     {
+        var expectedHostname = options.Value.ExpectedHostnameFor(expectedAction);
         if (string.IsNullOrWhiteSpace(options.Value.SecretKey)
-            || string.IsNullOrWhiteSpace(options.Value.ExpectedHostname))
+            || string.IsNullOrWhiteSpace(expectedHostname))
         {
             logger.LogError("Turnstile verification is not configured");
             return TurnstileVerificationResult.Unavailable;
@@ -137,7 +162,7 @@ public sealed class TurnstileVerifier(
                     StringComparison.Ordinal)
                 && string.Equals(
                     result.Hostname,
-                    options.Value.ExpectedHostname,
+                    expectedHostname,
                     StringComparison.OrdinalIgnoreCase);
             return result.Success && contextMatches
                 ? TurnstileVerificationResult.Verified

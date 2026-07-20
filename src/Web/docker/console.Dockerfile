@@ -13,8 +13,9 @@ COPY . .
 # leave the corresponding integration disabled.
 ARG SENTRY_DSN=
 ARG SENTRY_RELEASE=
-RUN printf "export const environment = {\n  production: true,\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n};\n" \
-      "$SENTRY_DSN" "$SENTRY_RELEASE" \
+ARG TURNSTILE_SITE_KEY=
+RUN printf "export const environment = {\n  production: true,\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n};\n" \
+      "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" \
       > projects/console/src/environments/environment.ts
 RUN npx ng build console
 

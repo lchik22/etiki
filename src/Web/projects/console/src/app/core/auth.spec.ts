@@ -12,8 +12,14 @@ describe('AuthService.homeUrl', () => {
     const auth = TestBed.inject(AuthService);
     const http = TestBed.inject(HttpTestingController);
 
-    const done = auth.logIn('user@example.test', 'secret');
-    http.expectOne('/api/v1/auth/login').flush({
+    const done = auth.logIn('user@example.test', 'secret', 'verified-token');
+    const request = http.expectOne('/api/v1/auth/login');
+    expect(request.request.body).toEqual({
+      email: 'user@example.test',
+      password: 'secret',
+      turnstileToken: 'verified-token',
+    });
+    request.flush({
       accessToken: 'token',
       expiresAtUtc: '2026-12-05T10:00:00Z',
       user: { id: 1, email: 'user@example.test', roles },

@@ -23,10 +23,15 @@
                class="rounded border border-gray-300 px-3 py-2" />
         <p class="text-xs text-gray-500">{{ 'register.passwordHint' | transloco }}</p>
       </div>
+      <app-turnstile
+        [action]="turnstileAction"
+        (tokenChange)="turnstileToken = $event"
+        (unavailable)="turnstileUnavailable()"
+      />
       @if (error(); as code) {
         <p class="text-sm text-red-600" role="alert">{{ 'register.error.' + code | transloco }}</p>
       }
-      <button type="submit" [disabled]="submitting()"
+      <button type="submit" [disabled]="!turnstileToken || submitting()"
               class="rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50">
         {{ (submitting() ? 'register.submitting' : 'register.submit') | transloco }}
       </button>

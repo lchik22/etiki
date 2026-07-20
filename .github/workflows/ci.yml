@@ -145,6 +145,7 @@ jobs:
             --build-arg UMAMI_WEBSITE_ID="$UMAMI_WEBSITE_ID" \
             -t "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA" src/Web
           docker build -f src/Web/docker/console.Dockerfile \
+            --build-arg TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" \
             --build-arg SENTRY_DSN="$CONSOLE_SENTRY_DSN" \
             --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
             -t "$IMAGE_PREFIX/etiki-console:$GITHUB_SHA" src/Web
@@ -179,7 +180,16 @@ jobs:
           ssh "$SSH_TARGET" bash -s <<EOF
             set -euo pipefail
             cd /srv/etiki
+            if [ "\$(stat -c '%a' .env)" != "600" ]; then
+              echo '/srv/etiki/.env must be owned by the deploy user and have mode 600' >&2
+              exit 1
+            fi
+            if [ "\$(stat -c '%U' .env)" != "\$(id -un)" ]; then
+              echo '/srv/etiki/.env must be owned by the deploy user and have mode 600' >&2
+              exit 1
+            fi
             printf 'IMAGE_TAG=%s\nSENTRY_RELEASE=%s\n' "$GITHUB_SHA" "$GITHUB_SHA" > .deploy.env
+            chmod 600 .deploy.env
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml pull --quiet
             docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml up -d --remove-orphans

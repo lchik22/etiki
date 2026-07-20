@@ -340,6 +340,7 @@ public class ContentPageEndpointsTests(PostgresApiFactory factory)
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = (await login.Content.ReadFromJsonAsync<AuthResult>())!;

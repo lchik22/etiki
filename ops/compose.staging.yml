@@ -34,6 +34,9 @@ services:
       WEB_HOST: ${WEB_HOST:?public site hostname}
       CONSOLE_HOST: ${CONSOLE_HOST:?console hostname}
       UMAMI_HOST: ${UMAMI_HOST:?analytics hostname}
+      # Keep report-only until staging has a clean observation window, then set
+      # CSP_HEADER=Content-Security-Policy in the host environment.
+      CSP_HEADER: ${CSP_HEADER:-Content-Security-Policy-Report-Only}
       # This is a test deployment; its public site must never be indexed. The
       # front proxy turns this into an X-Robots-Tag on every response. A
       # production stack omits it, and the Caddyfile default imposes no
@@ -65,6 +68,10 @@ services:
       # Must match the pinned subnet above: forwarded client-IP headers are
       # honored only when they arrive from the front proxy's network.
       ForwardedHeaders__TrustedNetworks: 172.28.0.0/24
+      RateLimiting__WindowSeconds: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+      RateLimiting__AuthenticationPermitLimit: ${RATE_LIMIT_AUTH_PERMITS:-5}
+      RateLimiting__BookingSubmitPermitLimit: ${RATE_LIMIT_BOOKING_PERMITS:-3}
+      RateLimiting__PublicFormPermitLimit: ${RATE_LIMIT_PUBLIC_FORM_PERMITS:-5}
       Sentry__Dsn: ${API_SENTRY_DSN:-}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?at least 32 random bytes}
@@ -83,8 +90,8 @@ services:
       Payments__Flitt__MerchantId: ${FLITT_MERCHANT_ID:?Flitt test merchant id}
       Payments__Flitt__PaymentSecret: ${FLITT_PAYMENT_SECRET:?Flitt test payment secret}
       Nbg__RatesUrl: ${NBG_RATES_URL:-https://nbg.gov.ge/gw/api/ct/monetarypolicy/currencies/en/json/}
-      # Missing Turnstile configuration fails booking submit closed while the
-      # rest of the API remains healthy.
+      # Missing Turnstile configuration fails protected public writes closed
+      # while the rest of the API remains healthy.
       Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
       # Optional: skip to run without a seeded admin account.
       Admin__Email: ${ADMIN_EMAIL:-}

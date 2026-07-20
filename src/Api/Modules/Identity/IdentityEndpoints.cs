@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Api.Domain;
 using Api.Infrastructure;
+using Api.Infrastructure.RateLimiting;
+using Api.Infrastructure.Turnstile;
 using Api.Modules.Notifications;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -17,13 +19,18 @@ public static class IdentityEndpoints
     {
         var group = app.MapGroup("/api/v1/auth");
 
-        group.MapPost("/register", Register).WithValidation<RegisterRequest>();
-        group.MapPost("/login", Login).WithValidation<LoginRequest>();
+        group.MapPost("/register", Register)
+            .WithValidation<RegisterRequest>()
+            .RequireRateLimiting(RateLimitPolicies.Authentication);
+        group.MapPost("/login", Login)
+            .WithValidation<LoginRequest>()
+            .RequireRateLimiting(RateLimitPolicies.Authentication);
         group.MapPost("/refresh", Refresh);
         group.MapPost("/logout", Logout);
         group.MapPost("/verify-email", VerifyEmail).WithValidation<VerifyEmailRequest>();
         group.MapPost("/resend-verification", ResendVerification)
-            .WithValidation<ResendVerificationRequest>();
+            .WithValidation<ResendVerificationRequest>()
+            .RequireRateLimiting(RateLimitPolicies.Authentication);
         group.MapGet("/me", Me).RequireAuthorization();
 
         return app;
@@ -34,8 +41,21 @@ public static class IdentityEndpoints
         UserManager<AppUser> userManager,
         IEmailSender emailSender,
         IConfiguration configuration,
+        ITurnstileVerifier turnstileVerifier,
+        HttpContext httpContext,
         CancellationToken cancellationToken)
     {
+        var verification = await VerifyTurnstileAsync(
+            request.TurnstileToken,
+            TurnstileActions.AuthRegister,
+            turnstileVerifier,
+            httpContext,
+            cancellationToken);
+        if (verification is not null)
+        {
+            return verification;
+        }
+
         var user = new AppUser { UserName = request.Email, Email = request.Email };
         var created = await userManager.CreateAsync(user, request.Password);
         if (!created.Succeeded)
@@ -61,8 +81,20 @@ public static class IdentityEndpoints
         TokenService tokenService,
         RefreshTokenService refreshTokens,
         HttpContext httpContext,
+        ITurnstileVerifier turnstileVerifier,
         CancellationToken cancellationToken)
     {
+        var verification = await VerifyTurnstileAsync(
+            request.TurnstileToken,
+            TurnstileActions.AuthLogin,
+            turnstileVerifier,
+            httpContext,
+            cancellationToken);
+        if (verification is not null)
+        {
+            return verification;
+        }
+
         var user = await userManager.FindByEmailAsync(request.Email);
         if (user is null)
         {
@@ -155,8 +187,21 @@ public static class IdentityEndpoints
         UserManager<AppUser> userManager,
         IEmailSender emailSender,
         IConfiguration configuration,
+        ITurnstileVerifier turnstileVerifier,
+        HttpContext httpContext,
         CancellationToken cancellationToken)
     {
+        var verification = await VerifyTurnstileAsync(
+            request.TurnstileToken,
+            TurnstileActions.AuthResendVerification,
+            turnstileVerifier,
+            httpContext,
+            cancellationToken);
+        if (verification is not null)
+        {
+            return verification;
+        }
+
         // Always 204 so the endpoint cannot be used to probe which emails have accounts.
         var user = await userManager.FindByEmailAsync(request.Email);
         if (user is not null && !user.EmailConfirmed)
@@ -214,6 +259,32 @@ public static class IdentityEndpoints
         TypedResults.Problem(
             title: "Invalid or expired verification link.",
             statusCode: StatusCodes.Status400BadRequest);
+
+    private static async Task<IResult?> VerifyTurnstileAsync(
+        string token,
+        string action,
+        ITurnstileVerifier verifier,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await verifier.VerifyAsync(
+            token,
+            action,
+            httpContext.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken);
+        return result switch
+        {
+            TurnstileVerificationResult.Verified => null,
+            TurnstileVerificationResult.Rejected => TypedResults.Problem(
+                title: "Verification failed.",
+                detail: "Complete the verification challenge again and resubmit.",
+                statusCode: StatusCodes.Status400BadRequest),
+            _ => TypedResults.Problem(
+                title: "Verification is temporarily unavailable.",
+                detail: "Nothing was submitted. Please try again shortly.",
+                statusCode: StatusCodes.Status503ServiceUnavailable),
+        };
+    }
 
     private static IResult IdentityProblem(IdentityResult result) =>
         TypedResults.ValidationProblem(result.Errors

@@ -167,6 +167,7 @@ public class CatalogImporterTests(PostgresApiFactory factory)
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         var token = (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
@@ -185,6 +186,21 @@ public class CatalogImporterTests(PostgresApiFactory factory)
         };
         var bad = await client.PostAsync("/api/v1/admin/catalog/import", badForm);
         bad.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        using var disguisedForm = new MultipartFormDataContent
+        {
+            { new StringContent("code,name_en,price_gel,active"), "addons", "addons.exe" },
+        };
+        var disguised = await client.PostAsync("/api/v1/admin/catalog/import", disguisedForm);
+        disguised.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var duplicateForm = new MultipartFormDataContent
+        {
+            { new StringContent("code,name_en,price_gel,active"), "addons", "addons.csv" },
+            { new StringContent("code,name_en,price_gel,active"), "addons", "addons.csv" },
+        };
+        var duplicate = await client.PostAsync("/api/v1/admin/catalog/import", duplicateForm);
+        duplicate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     // -- Helpers -------------------------------------------------------------

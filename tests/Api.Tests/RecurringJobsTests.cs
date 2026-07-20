@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Api.Domain;
 using FluentAssertions;
 using Hangfire;
 using Hangfire.Storage;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -43,10 +45,41 @@ public class RecurringJobsTests(HangfireApiFactory factory) : IClassFixture<Hang
 
         (await client.GetAsync("/hangfire")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
+        const string travelerEmail = "hangfire-traveler@example.test";
+        const string travelerPassword = "Traveler#Pass1";
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var traveler = await users.FindByEmailAsync(travelerEmail);
+            if (traveler is null)
+            {
+                traveler = new AppUser
+                {
+                    UserName = travelerEmail,
+                    Email = travelerEmail,
+                    EmailConfirmed = true,
+                };
+                (await users.CreateAsync(traveler, travelerPassword)).Succeeded.Should().BeTrue();
+                (await users.AddToRoleAsync(traveler, RoleNames.Traveler)).Succeeded.Should().BeTrue();
+            }
+        }
+
+        var travelerLogin = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            email = travelerEmail,
+            password = travelerPassword,
+            turnstileToken = "verified-token",
+        });
+        var travelerToken = (await travelerLogin.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+        var travelerRequest = new HttpRequestMessage(HttpMethod.Get, "/hangfire");
+        travelerRequest.Headers.Authorization = new("Bearer", travelerToken);
+        (await client.SendAsync(travelerRequest)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         var login = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         var token = (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
         var request = new HttpRequestMessage(HttpMethod.Get, "/hangfire");

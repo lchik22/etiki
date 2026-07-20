@@ -5,8 +5,10 @@ using Api.Domain;
 using Api.Modules.Ops;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -93,6 +95,63 @@ public class MediaEndpointsTests(MinioApiFactory factory)
     }
 
     [Fact]
+    public async Task UploadDocument_ShouldRejectTruncatedPdf_AfterMagicBytesMatch()
+    {
+        using var client = CreateClient();
+        var token = await LoginAsync(client, PostgresApiFactory.AdminEmail, PostgresApiFactory.AdminPassword);
+
+        var response = await SendUploadAsync(
+            client,
+            token,
+            "/api/v1/admin/docs",
+            "%PDF-1.7\ntruncated"u8.ToArray(),
+            "identity.pdf",
+            "application/pdf");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("end-of-file marker");
+    }
+
+    [Fact]
+    public async Task UploadDocument_ShouldRejectUndecodableImage_AfterMagicBytesMatch()
+    {
+        using var client = CreateClient();
+        var token = await LoginAsync(client, PostgresApiFactory.AdminEmail, PostgresApiFactory.AdminPassword);
+
+        var response = await SendUploadAsync(
+            client,
+            token,
+            "/api/v1/admin/docs",
+            [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01],
+            "identity.jpg",
+            "image/jpeg");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("decodable image");
+    }
+
+    [Fact]
+    public async Task Upload_ShouldRejectMultipartBodyBeforeBuffering_WhenRequestIsOversized()
+    {
+        using var client = CreateClient();
+        var token = await LoginAsync(client, PostgresApiFactory.AdminEmail, PostgresApiFactory.AdminPassword);
+        var limit = factory.Services.GetRequiredService<IOptions<FormOptions>>()
+            .Value.MultipartBodyLengthLimit;
+        var file = new ByteArrayContent([0x00]);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/docs")
+        {
+            Content = new MultipartFormDataContent { { file, "file", "identity.pdf" } },
+        };
+        request.Content.Headers.ContentLength = limit + 1;
+        request.Headers.Authorization = new("Bearer", token);
+
+        var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+    }
+
+    [Fact]
     public async Task MediaEndpoints_ShouldRejectAnonymousCallers()
     {
         using var client = CreateClient();
@@ -131,7 +190,7 @@ public class MediaEndpointsTests(MinioApiFactory factory)
 
     private static async Task<string> LoginAsync(HttpClient client, string email, string password)
     {
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password, turnstileToken = "verified-token" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
     }

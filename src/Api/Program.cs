@@ -2,8 +2,10 @@ using Api.Infrastructure;
 using Api.Infrastructure.Auditing;
 using Api.Infrastructure.Jobs;
 using Api.Infrastructure.Outbox;
+using Api.Infrastructure.RateLimiting;
 using Api.Infrastructure.Storage;
 using Api.Infrastructure.Turnstile;
+using Api.Infrastructure.Uploads;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
 using Api.Modules.Catalog.Import;
@@ -102,6 +104,7 @@ try
         .AddDbContextCheck<AppDbContext>("database");
 
     builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+    builder.Services.AddAbuseRateLimiting(builder.Configuration);
     builder.Services.AddObjectStorage();
     builder.Services.AddTurnstile(builder.Configuration, builder.Environment);
     builder.Services.AddCatalogModule(builder.Configuration);
@@ -132,6 +135,8 @@ try
 
     app.UseExceptionHandler();
     app.UseStatusCodePages();
+    app.UseMiddleware<MultipartBodyLimitMiddleware>();
+    app.UseRateLimiter();
 
     app.UseMiddleware<CorrelationIdMiddleware>();
     app.UseSerilogRequestLogging(options =>

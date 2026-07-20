@@ -121,6 +121,7 @@ public sealed class AdminPayoutEndpointsTests(PostgresApiFactory factory)
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var token = (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;

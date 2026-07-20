@@ -88,6 +88,34 @@ public class TurnstileVerifierTests
         result.Should().Be(TurnstileVerificationResult.Verified);
     }
 
+    [Theory]
+    [InlineData(TurnstileActions.AuthLogin)]
+    [InlineData(TurnstileActions.AuthRegister)]
+    [InlineData(TurnstileActions.AuthResendVerification)]
+    public async Task Verify_ShouldRequireConsoleHostname_ForAuthActions(string action)
+    {
+        var verifier = CreateVerifier((_, _) => Task.FromResult(JsonResponse(
+            HttpStatusCode.OK,
+            $$"""{"success":true,"action":"{{action}}","hostname":"console.etiki.ge"}""")));
+
+        var result = await verifier.VerifyAsync("test-token", action, "203.0.113.10");
+
+        result.Should().Be(TurnstileVerificationResult.Verified);
+    }
+
+    [Fact]
+    public async Task Verify_ShouldRejectPublicHostname_ForAuthAction()
+    {
+        var verifier = CreateVerifier((_, _) => Task.FromResult(JsonResponse(
+            HttpStatusCode.OK,
+            """{"success":true,"action":"auth_login","hostname":"staging.etiki.ge"}""")));
+
+        var result = await verifier.VerifyAsync(
+            "test-token", TurnstileActions.AuthLogin, "203.0.113.10");
+
+        result.Should().Be(TurnstileVerificationResult.Rejected);
+    }
+
     [Fact]
     public async Task Verify_ShouldFailClosed_WhenProviderIsUnavailable()
     {
@@ -123,7 +151,8 @@ public class TurnstileVerifierTests
         Options.Create(new TurnstileOptions
         {
             SecretKey = "test-secret",
-            ExpectedHostname = "staging.etiki.ge",
+            PublicHostname = "staging.etiki.ge",
+            ConsoleHostname = "console.etiki.ge",
         }),
         NullLogger<TurnstileVerifier>.Instance);
 

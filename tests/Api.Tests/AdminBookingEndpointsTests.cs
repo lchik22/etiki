@@ -330,6 +330,7 @@ public class AdminBookingEndpointsTests(PostgresApiFactory factory)
         {
             email,
             password,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var token = (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;

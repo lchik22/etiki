@@ -94,6 +94,15 @@ public static class MediaEndpoints
             return UploadRejected(error);
         }
 
+        var structureError = await ValidateDocumentStructureAsync(
+            file.FileName,
+            content,
+            cancellationToken);
+        if (structureError is not null)
+        {
+            return UploadRejected(structureError);
+        }
+
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         var key = $"driver-docs/{Guid.NewGuid():n}{extension}";
         await storage.UploadAsync(
@@ -137,4 +146,36 @@ public static class MediaEndpoints
     private static IResult UploadRejected(string detail) =>
         TypedResults.Problem(
             title: "Upload rejected.", detail: detail, statusCode: StatusCodes.Status400BadRequest);
+
+    private static async Task<string?> ValidateDocumentStructureAsync(
+        string fileName,
+        Stream content,
+        CancellationToken cancellationToken)
+    {
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        if (extension == ".pdf")
+        {
+            var tailLength = (int)Math.Min(1024, content.Length);
+            var tail = new byte[tailLength];
+            content.Position = content.Length - tailLength;
+            await content.ReadExactlyAsync(tail, cancellationToken);
+            content.Position = 0;
+            return tail.AsSpan().IndexOf("%%EOF"u8) >= 0
+                ? null
+                : "PDF file has no end-of-file marker.";
+        }
+
+        try
+        {
+            content.Position = 0;
+            var image = await Image.IdentifyAsync(content, cancellationToken);
+            content.Position = 0;
+            return image is null ? "File is not a decodable image." : null;
+        }
+        catch (ImageFormatException)
+        {
+            content.Position = 0;
+            return "File is not a decodable image.";
+        }
+    }
 }

@@ -306,6 +306,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = (await login.Content.ReadFromJsonAsync<AuthResult>())!;
@@ -387,7 +388,7 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
             BaseAddress = new Uri("https://localhost"),
             HandleCookies = false,
         });
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = DriverPassword });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = DriverPassword, turnstileToken = "verified-token" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = (await login.Content.ReadFromJsonAsync<AuthResult>())!;
         client.DefaultRequestHeaders.Authorization =

@@ -1,4 +1,6 @@
+using Api.Infrastructure.Uploads;
 using Api.Modules.Identity;
+using System.Text;
 
 namespace Api.Modules.Catalog.Import;
 
@@ -32,13 +34,33 @@ public static class ImportEndpoints
         }
 
         var form = await request.ReadFormAsync(cancellationToken);
+        var uploadError = ValidateUploads(form.Files);
+        if (uploadError is not null)
+        {
+            return InvalidUpload(uploadError);
+        }
+
+        Dictionary<string, string> contents;
+        try
+        {
+            contents = await ReadFilesAsync(form.Files, cancellationToken);
+        }
+        catch (DecoderFallbackException)
+        {
+            return InvalidUpload("CSV files must contain valid UTF-8 text.");
+        }
+        catch (InvalidCatalogUploadException exception)
+        {
+            return InvalidUpload(exception.Message);
+        }
+
         var files = new ImportFiles(
-            await ReadFileAsync(form, "places", cancellationToken),
-            await ReadFileAsync(form, "drive_times", cancellationToken),
-            await ReadFileAsync(form, "routes", cancellationToken),
-            await ReadFileAsync(form, "route_stops", cancellationToken),
-            await ReadFileAsync(form, "price_matrix", cancellationToken),
-            await ReadFileAsync(form, "addons", cancellationToken));
+            contents.GetValueOrDefault("places"),
+            contents.GetValueOrDefault("drive_times"),
+            contents.GetValueOrDefault("routes"),
+            contents.GetValueOrDefault("route_stops"),
+            contents.GetValueOrDefault("price_matrix"),
+            contents.GetValueOrDefault("addons"));
         if (files.IsEmpty)
         {
             return TypedResults.Problem(
@@ -52,18 +74,66 @@ public static class ImportEndpoints
             : TypedResults.Ok(report);
     }
 
-    private static async Task<string?> ReadFileAsync(
-        IFormCollection form, string name, CancellationToken cancellationToken)
+    private static string? ValidateUploads(IFormFileCollection files)
     {
-        // Accepted under the field name or the canonical file name.
-        var file = form.Files.GetFile(name)
-            ?? form.Files.FirstOrDefault(f => f.FileName == $"{name}.csv");
-        if (file is null)
+        if (files.Count > MultipartUploadLimits.CatalogImportFileCount)
         {
-            return null;
+            return $"At most {MultipartUploadLimits.CatalogImportFileCount} catalog files are accepted.";
+        }
+        if (files.Sum(file => file.Length) > MultipartUploadLimits.CatalogImportTotalBytes)
+        {
+            return $"Catalog files exceed the aggregate limit of "
+                + $"{MultipartUploadLimits.CatalogImportTotalBytes} bytes.";
         }
 
-        using var reader = new StreamReader(file.OpenReadStream());
-        return await reader.ReadToEndAsync(cancellationToken);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            var name = CatalogImportUploadRules.LogicalName(file);
+            if (name is null)
+            {
+                return $"File '{file.FileName}' is not a recognized catalog file.";
+            }
+            if (!names.Add(name))
+            {
+                return $"Catalog file '{name}.csv' was attached more than once.";
+            }
+
+            var error = CatalogImportUploadRules.ValidateFile(file);
+            if (error is not null)
+            {
+                return error;
+            }
+        }
+
+        return null;
     }
+
+    private static async Task<Dictionary<string, string>> ReadFilesAsync(
+        IFormFileCollection files,
+        CancellationToken cancellationToken)
+    {
+        var contents = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            var name = CatalogImportUploadRules.LogicalName(file)!;
+            var content = await CatalogImportUploadRules.ReadUtf8Async(file, cancellationToken);
+            var error = CatalogImportUploadRules.ValidateText(content);
+            if (error is not null)
+            {
+                throw new InvalidCatalogUploadException(error);
+            }
+
+            contents.Add(name, content);
+        }
+
+        return contents;
+    }
+
+    private static IResult InvalidUpload(string detail) => TypedResults.Problem(
+        title: "Catalog upload rejected.",
+        detail: detail,
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private sealed class InvalidCatalogUploadException(string message) : Exception(message);
 }

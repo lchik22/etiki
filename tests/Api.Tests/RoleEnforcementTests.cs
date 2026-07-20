@@ -54,7 +54,7 @@ public class RoleEnforcementTests(PostgresApiFactory factory)
 
     private async Task<string> LoginAsync(HttpClient client, string email, string password)
     {
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password, turnstileToken = "verified-token" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
     }

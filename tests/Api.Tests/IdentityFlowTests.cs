@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using Api.Infrastructure.Turnstile;
 using Api.Modules.Identity;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -23,12 +24,12 @@ public class IdentityFlowTests(PostgresApiFactory factory)
 
         // Register.
         var register = await client.PostAsJsonAsync(
-            "/api/v1/auth/register", new { email, password });
+            "/api/v1/auth/register", new { email, password, turnstileToken = "verified-token" });
         register.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Login is refused until the email is verified.
         var earlyLogin = await client.PostAsJsonAsync(
-            "/api/v1/auth/login", new { email, password });
+            "/api/v1/auth/login", new { email, password, turnstileToken = "verified-token" });
         earlyLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // Verify using the link from the captured email.
@@ -39,7 +40,7 @@ public class IdentityFlowTests(PostgresApiFactory factory)
 
         // Login now succeeds with an access token and a refresh cookie.
         var login = await client.PostAsJsonAsync(
-            "/api/v1/auth/login", new { email, password });
+            "/api/v1/auth/login", new { email, password, turnstileToken = "verified-token" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var session = await login.Content.ReadFromJsonAsync<AuthResult>();
         session!.AccessToken.Should().NotBeNullOrEmpty();
@@ -98,7 +99,12 @@ public class IdentityFlowTests(PostgresApiFactory factory)
 
         var login = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { email = "wrongpass@example.test", password = "Wrong#Pass1" });
+            new
+            {
+                email = "wrongpass@example.test",
+                password = "Wrong#Pass1",
+                turnstileToken = "verified-token",
+            });
         login.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await login.Content.ReadAsStringAsync()).Should().Contain("Invalid email or password");
     }
@@ -109,11 +115,13 @@ public class IdentityFlowTests(PostgresApiFactory factory)
         using var client = CreateClient();
         const string email = "duplicate@example.test";
         var first = await client.PostAsJsonAsync(
-            "/api/v1/auth/register", new { email, password = "Traveler#Pass1" });
+            "/api/v1/auth/register",
+            new { email, password = "Traveler#Pass1", turnstileToken = "verified-token" });
         first.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var second = await client.PostAsJsonAsync(
-            "/api/v1/auth/register", new { email, password = "Traveler#Pass1" });
+            "/api/v1/auth/register",
+            new { email, password = "Traveler#Pass1", turnstileToken = "verified-token" });
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -122,7 +130,13 @@ public class IdentityFlowTests(PostgresApiFactory factory)
     {
         using var client = CreateClient();
         var response = await client.PostAsJsonAsync(
-            "/api/v1/auth/register", new { email = "not-an-email", password = "short" });
+            "/api/v1/auth/register",
+            new
+            {
+                email = "not-an-email",
+                password = "short",
+                turnstileToken = "verified-token",
+            });
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -131,8 +145,38 @@ public class IdentityFlowTests(PostgresApiFactory factory)
     {
         using var client = CreateClient();
         var response = await client.PostAsJsonAsync(
-            "/api/v1/auth/resend-verification", new { email = "nobody@example.test" });
+            "/api/v1/auth/resend-verification",
+            new { email = "nobody@example.test", turnstileToken = "verified-token" });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/auth/login", TurnstileActions.AuthLogin)]
+    [InlineData("/api/v1/auth/register", TurnstileActions.AuthRegister)]
+    [InlineData("/api/v1/auth/resend-verification", TurnstileActions.AuthResendVerification)]
+    public async Task AnonymousAuthWrite_ShouldReject_WhenTurnstileRejects(
+        string path,
+        string expectedAction)
+    {
+        using var client = CreateClient();
+        factory.Turnstile.Reset(TurnstileVerificationResult.Rejected);
+        try
+        {
+            var response = await client.PostAsJsonAsync(path, new
+            {
+                email = $"challenge-{Guid.NewGuid():n}@example.test",
+                password = "Traveler#Pass1",
+                turnstileToken = "rejected-token",
+            });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            factory.Turnstile.LastAction.Should().Be(expectedAction);
+            factory.Turnstile.LastRemoteIp.Should().BeNull();
+        }
+        finally
+        {
+            factory.Turnstile.Reset();
+        }
     }
 
     [Fact]
@@ -155,12 +199,12 @@ public class IdentityFlowTests(PostgresApiFactory factory)
     private async Task<string> RegisterVerifyLogin(HttpClient client, string email)
     {
         const string password = "Traveler#Pass1";
-        (await client.PostAsJsonAsync("/api/v1/auth/register", new { email, password }))
+        (await client.PostAsJsonAsync("/api/v1/auth/register", new { email, password, turnstileToken = "verified-token" }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var (userId, token) = ExtractVerification(factory.Emails.LastTo(email).HtmlBody);
         (await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { userId, token }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password, turnstileToken = "verified-token" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         return ExtractRefreshCookie(login)!;
     }

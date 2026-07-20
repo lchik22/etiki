@@ -283,6 +283,7 @@ public class AdminCatalogEndpointsTests(PostgresApiFactory factory)
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = (await login.Content.ReadFromJsonAsync<AuthResult>())!;
@@ -301,7 +302,7 @@ public class AdminCatalogEndpointsTests(PostgresApiFactory factory)
             (await userManager.AddToRoleAsync(user, RoleNames.Driver)).Succeeded.Should().BeTrue();
         }
 
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password, turnstileToken = "verified-token" });
         return (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
     }
 

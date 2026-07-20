@@ -11,13 +11,14 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
+		X-Permitted-Cross-Domain-Policies "none"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		# Report-only while the violation reports are evaluated; switched to
-		# enforcing once the app's actual needs are confirmed. The import
-		# arguments carry the sources a host needs beyond its own origin —
-		# args[0] extra script sources, args[1] extra image sources — so a host
-		# that needs neither allows neither.
-		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://challenges.cloudflare.com{args[0]}; frame-src https://challenges.cloudflare.com; img-src 'self' data:{args[1]}; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# CSP_HEADER stays report-only while violations are evaluated,
+		# then is changed to Content-Security-Policy without editing this file.
+		# The import arguments carry the sources a host needs beyond its own
+		# origin: args[0] extra script sources, args[1] extra image sources.
+		{$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://challenges.cloudflare.com{args[0]}; frame-src https://challenges.cloudflare.com; img-src 'self' data:{args[1]}; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https:; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
 		-Server
 	}
 }

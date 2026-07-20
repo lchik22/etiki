@@ -210,6 +210,7 @@ public sealed class AdminRefundEndpointsTests(
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var token = (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;

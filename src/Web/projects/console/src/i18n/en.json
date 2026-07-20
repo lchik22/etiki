@@ -8,7 +8,8 @@
     "register": "Create an account",
     "error": {
       "invalid": "Wrong email or password.",
-      "failed": "Sign-in failed. Try again in a moment."
+      "failed": "Sign-in failed. Try again in a moment.",
+      "verification": "Verification is unavailable. Reload the page and try again."
     }
   },
   "pending": {
@@ -31,7 +32,8 @@
     "checkEmailBody": "We sent a confirmation link to {{email}}. Open it to finish setting up your account, then sign in.",
     "error": {
       "invalid": "Check the email and password. The password needs at least 8 characters, and the email may already be registered.",
-      "failed": "Registration failed. Try again in a moment."
+      "failed": "Registration failed. Try again in a moment.",
+      "verification": "Verification is unavailable. Reload the page and try again."
     }
   },
   "verifyEmail": {

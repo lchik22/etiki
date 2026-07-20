@@ -44,16 +44,16 @@ export class AuthService {
     return this.accessToken;
   }
 
-  async logIn(email: string, password: string): Promise<void> {
+  async logIn(email: string, password: string, turnstileToken: string): Promise<void> {
     const response = await firstValueFrom(
-      this.http.post<AuthResponse>('/api/v1/auth/login', { email, password }),
+      this.http.post<AuthResponse>('/api/v1/auth/login', { email, password, turnstileToken }),
     );
     this.apply(response);
   }
 
-  register(email: string, password: string): Promise<void> {
+  register(email: string, password: string, turnstileToken: string): Promise<void> {
     return firstValueFrom(
-      this.http.post<void>('/api/v1/auth/register', { email, password }),
+      this.http.post<void>('/api/v1/auth/register', { email, password, turnstileToken }),
     );
   }
 
@@ -63,9 +63,9 @@ export class AuthService {
     );
   }
 
-  resendVerification(email: string): Promise<void> {
+  resendVerification(email: string, turnstileToken: string): Promise<void> {
     return firstValueFrom(
-      this.http.post<void>('/api/v1/auth/resend-verification', { email }),
+      this.http.post<void>('/api/v1/auth/resend-verification', { email, turnstileToken }),
     );
   }
 

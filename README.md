@@ -81,7 +81,12 @@ admin account comes from `Admin__Email`/`Admin__Password`). Endpoints under
 `/api/v1/auth`. Reusing an already-rotated refresh token revokes the whole token
 family. Transactional email goes through Brevo (`Email__BrevoApiKey`); without an
 API key, emails are written to the application log so verification links remain
-usable in dev. Booking received, confirmation, decline/expiry, cancellation,
+usable in dev. Anonymous login, registration, and verification-email resend each
+require a console-host Turnstile token with their own action; refresh, logout, and
+email-link verification rely on their existing narrow credentials instead.
+Authentication requests are limited to 5 per resolved client IP per minute.
+Booking submit is limited to 3, and each public lead form to 5; a rejected window
+returns HTTP 429 with `Retry-After`. Booking received, confirmation, decline/expiry, cancellation,
 driver-update, trip-reminder, and captured-payment receipt emails are delivered
 from the transactional outbox. Receipt amounts come from the immutable booking
 price snapshot and are always denominated in GEL. The seller identity printed
@@ -106,7 +111,8 @@ reminders, overdue-confirmation escalation, and confirmation expiry scan every
 minute; confirmed-trip reminders scan every 15 minutes; trip auto-completion
 runs hourly; processed outbox retention runs daily. The default confirmation
 windows are 20/40/60 minutes and processed outbox rows are retained for 30 days.
-The Hangfire dashboard is available at `/hangfire` to authenticated admins.
+The Hangfire dashboard is available at `/hangfire` to authenticated admins;
+anonymous callers receive 401 and authenticated non-admins receive 403.
 
 Traveler cancellation quotes use the configured booking matrix: full refund at
 least 48 hours before pickup, 50% from 24 to 48 hours, and zero below 24 hours;
@@ -277,6 +283,11 @@ other than `GET`/`HEAD` gets a 405), and `ng serve` proxies it locally via
 `proxy.conf.json`. Pages therefore use root-relative URLs and need no media origin
 configured. Nothing private may be written to `media`; private files belong in the
 `docs` bucket, which is reachable only through short-lived signed URLs.
+Multipart bodies are bounded before ASP.NET buffers them. Image and document
+uploads are size-capped, extension/magic-byte checked, and revalidated by decoding
+raster images or checking the PDF end marker; the server derives stored content
+types instead of trusting the multipart header. Catalog imports accept only the
+six named UTF-8 `.csv` files, at most 2 MiB each and 12 MiB in aggregate.
 
 ```bash
 curl -sI http://localhost:4200/media/<key> | head -1   # 200 via the dev proxy
@@ -294,7 +305,7 @@ Each public form declares its own Turnstile action (`booking_submit`,
 `custom_trip_submit`, `driver_application_submit`) and the API verifies the token
 against the action its own endpoint expects, so a token solved on one form is
 rejected by another. Local development uses an in-process verifier that accepts
-any non-empty token; the widget uses Cloudflare's always-passing test site key.
+any non-empty token; both Angular apps use Cloudflare's always-passing test site key.
 
 ```bash
 curl -s -X POST http://localhost:5080/api/v1/driver-applications \
@@ -407,21 +418,26 @@ anywhere. Public hostnames are env-driven (`WEB_HOST`, `CONSOLE_HOST`,
 Universal SSL and a `*.apex` Origin CA certificate each cover exactly one
 label. The real client IP travels as `CF-Connecting-IP` and is honored by the
 API only from the front proxy's network (`ForwardedHeaders__TrustedNetworks`);
-the origin firewall accepts web traffic from Cloudflare's ranges only — see
+rate-limit partitions use that resolved address, never forwarding-header text.
+The origin firewall accepts web traffic from Cloudflare's ranges only — see
 `ops/firewall/README.md`.
 
 ### One-time VM bootstrap
 
 1. Install Docker (with the compose plugin) and create `/srv/etiki`.
-2. Copy `.env.example` to `/srv/etiki/.env` and fill it in — the staging
+2. Install `/srv/etiki/.env` owned by the deploy user with mode `600` (for
+   example, `install -m 600 /dev/null /srv/etiki/.env`), then fill it from
+   `.env.example` — the staging
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
    account, Brevo key, Telegram bot token/username/webhook secret/ops chat id)
-   plus real credentials for postgres, MinIO, and umami. Create a Turnstile
-   widget restricted to the public staging hostname, set its public site key as
+   plus real credentials for postgres, MinIO, and umami. Every deploy checks the
+   file owner and mode before reading it and stops if either is wrong. Create a Turnstile
+   widget restricted to both the public and console staging hostnames, set its public site key as
    the `STAGING_TURNSTILE_SITE_KEY` GitHub repository variable, and set its
-   private key as `TURNSTILE_SECRET_KEY` in the VM `.env`; booking submit fails
-   closed until both sides are configured. The booking widget emits action
-   `booking_submit`, which the API validates with the staging hostname. In the
+   private key as `TURNSTILE_SECRET_KEY` in the VM `.env`; protected public writes fail
+   closed until both sides are configured. Booking/lead actions must resolve to
+   the public hostname, while `auth_login`, `auth_register`, and
+   `auth_resend_verification` must resolve to the console hostname. In the
    Umami dashboard (served at `UMAMI_HOST`), add a website for the public site
    and set its id as the `STAGING_UMAMI_WEBSITE_ID` repository variable and the
    analytics host as `STAGING_UMAMI_HOST`; the public site loads no tracker and
@@ -432,6 +448,14 @@ the origin firewall accepts web traffic from Cloudflare's ranges only — see
    ranges only, SSH from admin IPs; prefer the provider's firewall.
 5. Create a dedicated deploy SSH keypair; the public key goes to
    `~/.ssh/authorized_keys` on the VM, the private key to GitHub secrets.
+
+Caddy sends the finalized policy as `Content-Security-Policy-Report-Only` by
+default. Exercise the public booking/lead flows, console authentication and
+uploads, maps, analytics, and Sentry on staging for a clean week while checking
+browser CSP violations. Then set `CSP_HEADER=Content-Security-Policy` in the VM
+`.env` and redeploy; no Caddyfile edit is needed. Keep the exact allowlist in
+`ops/Caddyfile`; if enforcement uncovers a missed first-party dependency, correct
+the narrow allowlist and redeploy it.
 
 Operate the stack on the VM with:
 
@@ -448,7 +472,7 @@ to the last deployed commit.
 | Kind | Name | Value |
 |---|---|---|
 | variable | `STAGING_WEB_HOST` | public site host, e.g. `staging.example.ge` — also enables the deploy job |
-| variable | `STAGING_TURNSTILE_SITE_KEY` | public site key for the Turnstile widget restricted to the staging host |
+| variable | `STAGING_TURNSTILE_SITE_KEY` | public site key for the Turnstile widget restricted to both public and console staging hosts |
 | variable | `STAGING_WHATSAPP_NUMBER` | contact WhatsApp number, digits only with country code (no `+`); empty hides the button |
 | variable | `STAGING_CONTACT_EMAIL` | public contact email; empty hides the email link |
 | variable | `STAGING_UMAMI_HOST` | analytics host serving the tracker script, e.g. `analytics.example.ge`; empty ships no tracker |

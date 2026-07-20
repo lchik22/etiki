@@ -1,4 +1,5 @@
 using Api.Infrastructure;
+using Api.Infrastructure.RateLimiting;
 
 namespace Api.Modules.Ops;
 
@@ -11,9 +12,11 @@ public static class LeadEndpoints
     public static IEndpointRouteBuilder MapLeadEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/custom-trip-requests", SubmitCustomTripRequest)
-            .WithValidation<CustomTripRequestSubmission>();
+            .WithValidation<CustomTripRequestSubmission>()
+            .RequireRateLimiting(RateLimitPolicies.PublicForm);
         app.MapPost("/api/v1/driver-applications", SubmitDriverApplication)
-            .WithValidation<DriverApplicationSubmission>();
+            .WithValidation<DriverApplicationSubmission>()
+            .RequireRateLimiting(RateLimitPolicies.PublicForm);
 
         return app;
     }

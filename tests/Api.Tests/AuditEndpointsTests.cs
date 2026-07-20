@@ -101,6 +101,7 @@ public class AuditEndpointsTests(PostgresApiFactory factory)
         {
             email = PostgresApiFactory.AdminEmail,
             password = PostgresApiFactory.AdminPassword,
+            turnstileToken = "verified-token",
         });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;

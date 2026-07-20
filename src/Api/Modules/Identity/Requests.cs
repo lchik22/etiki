@@ -2,13 +2,13 @@ using FluentValidation;
 
 namespace Api.Modules.Identity;
 
-public record RegisterRequest(string Email, string Password);
+public record RegisterRequest(string Email, string Password, string TurnstileToken);
 
-public record LoginRequest(string Email, string Password);
+public record LoginRequest(string Email, string Password, string TurnstileToken);
 
 public record VerifyEmailRequest(long UserId, string Token);
 
-public record ResendVerificationRequest(string Email);
+public record ResendVerificationRequest(string Email, string TurnstileToken);
 
 public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
@@ -17,6 +17,7 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(320);
         // Identity's password policy is authoritative; this catches the obvious early.
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+        RuleFor(x => x.TurnstileToken).NotEmpty().MaximumLength(2048);
     }
 }
 
@@ -26,6 +27,7 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(320);
         RuleFor(x => x.Password).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.TurnstileToken).NotEmpty().MaximumLength(2048);
     }
 }
 
@@ -43,5 +45,6 @@ public sealed class ResendVerificationRequestValidator : AbstractValidator<Resen
     public ResendVerificationRequestValidator()
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(320);
+        RuleFor(x => x.TurnstileToken).NotEmpty().MaximumLength(2048);
     }
 }
