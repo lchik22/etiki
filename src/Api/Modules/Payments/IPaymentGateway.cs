@@ -34,7 +34,11 @@ public sealed record CreatePaymentGatewayRequest(
 
 public sealed record PaymentCheckoutSession(Uri RedirectUrl, string ProviderReference);
 
-public sealed record PaymentCallbackResolution(string ProviderReference, PaymentStatus Status);
+public sealed record PaymentCallbackResolution(
+    string ProviderReference,
+    PaymentStatus Status,
+    int AmountTetri,
+    string Currency);
 
 public sealed record CapturePaymentGatewayRequest(string ProviderReference, int AmountTetri);
 
@@ -44,6 +48,7 @@ public sealed record RefundPaymentGatewayRequest(
     long RefundId,
     string ProviderReference,
     int AmountTetri,
+    int PaymentAmountTetri,
     PaymentStatus CurrentPaymentStatus);
 
 public sealed record PaymentRefundResult(RefundStatus Status, string? ProviderReference);

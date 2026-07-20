@@ -6,9 +6,20 @@ public static class PaymentsModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        var provider = configuration[$"{PaymentsOptions.SectionName}:Provider"]
+            ?.Trim()
+            .ToLowerInvariant() ?? PaymentProviderNames.Fake;
+        if (provider is not PaymentProviderNames.Fake and not PaymentProviderNames.Flitt)
+        {
+            throw new InvalidOperationException(
+                "Payments:Provider must be either 'fake' or 'flitt'.");
+        }
+
         services.AddOptions<PaymentsOptions>()
             .Bind(configuration.GetSection(PaymentsOptions.SectionName))
-            .Validate(options => options.Provider is PaymentProviderNames.Fake or PaymentProviderNames.Flitt,
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Provider)
+                    && options.Provider.Trim().ToLowerInvariant()
+                        is PaymentProviderNames.Fake or PaymentProviderNames.Flitt,
                 "Payments:Provider must be either 'fake' or 'flitt'.")
             .ValidateOnStart();
 
@@ -18,14 +29,28 @@ public static class PaymentsModule
                 "Payments:Fake:Outcome must be either 'success' or 'failure'.")
             .ValidateOnStart();
 
-        var provider = configuration[$"{PaymentsOptions.SectionName}:Provider"]
-            ?.Trim()
-            .ToLowerInvariant() ?? PaymentProviderNames.Fake;
+        services.AddOptions<FlittPaymentGatewayOptions>()
+            .Bind(configuration.GetSection(FlittPaymentGatewayOptions.SectionName))
+            .Validate(options => provider != PaymentProviderNames.Flitt || options.MerchantId > 0,
+                "Payments:Flitt:MerchantId must be positive when Flitt is selected.")
+            .Validate(options => provider != PaymentProviderNames.Flitt
+                    || !string.IsNullOrWhiteSpace(options.PaymentSecret),
+                "Payments:Flitt:PaymentSecret is required when Flitt is selected.")
+            .ValidateOnStart();
 
         if (provider == PaymentProviderNames.Flitt)
         {
-            throw new InvalidOperationException(
-                "The Flitt payment provider is not available in this build.");
+            services.AddHttpClient<FlittPaymentGateway>(client =>
+            {
+                client.BaseAddress = FlittPaymentGateway.ApiBaseAddress;
+                // Flitt abandons callbacks after 30 seconds. Keeping every API
+                // call below that boundary leaves time for local persistence and
+                // a successful callback acknowledgement.
+                client.Timeout = TimeSpan.FromSeconds(20);
+            });
+            services.AddTransient<IPaymentGateway>(serviceProvider =>
+                serviceProvider.GetRequiredService<FlittPaymentGateway>());
+            return services;
         }
 
         services.AddSingleton<IPaymentGateway, FakePaymentGateway>();

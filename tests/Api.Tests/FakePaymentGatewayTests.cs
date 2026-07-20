@@ -27,9 +27,13 @@ public sealed class FakePaymentGatewayTests
     {
         var gateway = CreateGateway(FakePaymentOutcomes.Success);
 
-        var result = await gateway.ResolveCallbackAsync("""{"paymentId":42}""");
+        var result = await gateway.ResolveCallbackAsync("""{"paymentId":42,"amountTetri":12500}""");
 
-        result.Should().Be(new PaymentCallbackResolution("fake-p42", PaymentStatus.Authorized));
+        result.Should().Be(new PaymentCallbackResolution(
+            "fake-p42",
+            PaymentStatus.Authorized,
+            12_500,
+            "GEL"));
     }
 
     [Fact]
@@ -37,9 +41,13 @@ public sealed class FakePaymentGatewayTests
     {
         var gateway = CreateGateway(FakePaymentOutcomes.Failure);
 
-        var result = await gateway.ResolveCallbackAsync("""{"paymentId":42}""");
+        var result = await gateway.ResolveCallbackAsync("""{"paymentId":42,"amountTetri":12500}""");
 
-        result.Should().Be(new PaymentCallbackResolution("fake-p42", PaymentStatus.Failed));
+        result.Should().Be(new PaymentCallbackResolution(
+            "fake-p42",
+            PaymentStatus.Failed,
+            12_500,
+            "GEL"));
     }
 
     [Fact]
@@ -85,6 +93,7 @@ public sealed class FakePaymentGatewayTests
         var result = await gateway.RefundAsync(new RefundPaymentGatewayRequest(
             7,
             "fake-p42",
+            12_500,
             12_500,
             PaymentStatus.Authorized));
 

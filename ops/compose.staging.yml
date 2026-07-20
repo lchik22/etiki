@@ -76,6 +76,11 @@ services:
       Booking__DispatchReminderMinutes: ${BOOKING_DISPATCH_REMINDER_MINUTES:-20}
       Booking__ConfirmationEscalationMinutes: ${BOOKING_CONFIRMATION_ESCALATION_MINUTES:-40}
       Booking__ConfirmationExpiryMinutes: ${BOOKING_CONFIRMATION_EXPIRY_MINUTES:-60}
+      # Staging uses Flitt's shared test merchant; production credentials must
+      # never be placed in this environment.
+      Payments__Provider: flitt
+      Payments__Flitt__MerchantId: ${FLITT_MERCHANT_ID:?Flitt test merchant id}
+      Payments__Flitt__PaymentSecret: ${FLITT_PAYMENT_SECRET:?Flitt test payment secret}
       # Missing Turnstile configuration fails booking submit closed while the
       # rest of the API remains healthy.
       Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}

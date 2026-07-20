@@ -20,6 +20,15 @@ public sealed class FakePaymentGatewayOptions
     public string Outcome { get; set; } = FakePaymentOutcomes.Success;
 }
 
+public sealed class FlittPaymentGatewayOptions
+{
+    public const string SectionName = "Payments:Flitt";
+
+    public long MerchantId { get; set; }
+
+    public string PaymentSecret { get; set; } = string.Empty;
+}
+
 public static class FakePaymentOutcomes
 {
     public const string Success = "success";

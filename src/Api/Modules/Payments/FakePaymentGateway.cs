@@ -44,14 +44,17 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
             throw new PaymentGatewayException($"Fake payment callback is invalid: {exception.Message}");
         }
 
-        if (callback is null || callback.PaymentId <= 0)
+        if (callback is null || callback.PaymentId <= 0 || callback.AmountTetri <= 0)
         {
-            throw new PaymentGatewayException("Fake payment callback requires a positive paymentId.");
+            throw new PaymentGatewayException(
+                "Fake payment callback requires positive paymentId and amountTetri values.");
         }
 
         return Task.FromResult(new PaymentCallbackResolution(
             ProviderReference(callback.PaymentId),
-            _succeeds ? PaymentStatus.Authorized : PaymentStatus.Failed));
+            _succeeds ? PaymentStatus.Authorized : PaymentStatus.Failed,
+            callback.AmountTetri,
+            "GEL"));
     }
 
     public Task<PaymentCaptureResult> CaptureAsync(
@@ -77,6 +80,26 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         ValidatePositive(request.RefundId, nameof(request.RefundId));
         ValidateReference(request.ProviderReference);
         ValidatePositive(request.AmountTetri, nameof(request.AmountTetri));
+        ValidatePositive(request.PaymentAmountTetri, nameof(request.PaymentAmountTetri));
+        if (request.AmountTetri > request.PaymentAmountTetri)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(request.AmountTetri),
+                "Refund amount cannot exceed the payment amount.");
+        }
+        if (request.CurrentPaymentStatus == PaymentStatus.Authorized
+            && request.AmountTetri != request.PaymentAmountTetri)
+        {
+            throw new ArgumentException(
+                "An uncaptured authorization can only be reversed in full.",
+                nameof(request));
+        }
+        if (request.CurrentPaymentStatus is not PaymentStatus.Authorized and not PaymentStatus.Captured)
+        {
+            throw new ArgumentException(
+                "Only authorized or captured payments can be reversed.",
+                nameof(request));
+        }
         cancellationToken.ThrowIfCancellationRequested();
 
         return Task.FromResult(_succeeds
@@ -102,5 +125,5 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         }
     }
 
-    private sealed record FakeCallback(long PaymentId);
+    private sealed record FakeCallback(long PaymentId, int AmountTetri);
 }

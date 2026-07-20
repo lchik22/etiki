@@ -222,8 +222,21 @@ automated tests default to the deterministic `fake` provider; its successful
 path authorizes first and requires a separate capture, matching the production
 preauthorization workflow. Set `Payments__Fake__Outcome=failure` to exercise a
 decline, capture failure, or failed refund without contacting an external
-service. Only the fake provider is registered in the current build, and choosing
-`Payments__Provider=flitt` fails startup instead of silently falling back.
+service.
+
+The `flitt` provider creates GEL card-only hosted checkouts with a 55-minute
+lifetime and holds funds for later capture. It sends only the payment identifier,
+amount, fixed order description, and return/callback URLs—never traveler data.
+Incoming callback signatures are checked before an authoritative order-status
+request is made to Flitt. Capture and reversal requests use the same signed
+server-to-server client; each reversal uses the local refund identifier as its
+stable retry key.
+
+Select Flitt with `Payments__Provider=flitt` and set
+`Payments__Flitt__MerchantId` plus `Payments__Flitt__PaymentSecret`. Startup
+fails closed if either credential is missing. Staging maps these settings from
+`FLITT_MERCHANT_ID` and `FLITT_PAYMENT_SECRET` in its deployment environment;
+use only Flitt's shared test merchant there.
 
 ### Public media
 
