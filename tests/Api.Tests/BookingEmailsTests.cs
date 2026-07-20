@@ -1,5 +1,7 @@
 using Api.Domain;
+using Api.Modules.Booking;
 using Api.Modules.Notifications;
+using Api.Modules.Payments;
 using FluentAssertions;
 using BookingEntity = Api.Domain.Booking;
 
@@ -95,7 +97,56 @@ public class BookingEmailsTests
         BookingStatus status,
         bool expected)
     {
-        BookingEmails.IsRelevant(messageType, status).Should().Be(expected);
+        var booking = CreateBooking();
+        booking.Status = status;
+
+        BookingEmails.IsRelevant(messageType, booking).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Receipt_ShouldUseCapturedPaymentAndImmutablePriceSnapshot()
+    {
+        var booking = CreateBooking();
+
+        var message = BookingEmails.Render(
+            OutboxMessageTypes.EmailPaymentReceipt,
+            booking,
+            "receipt-delivery-key",
+            ManageUrl,
+            new ReceiptOptions
+            {
+                SellerLegalName = "Seller & Co",
+                SellerTaxId = "TAX<42>",
+                SellerLegalAddress = "1 Test & Main",
+            });
+
+        message.Template.Should().Be(OutboxMessageTypes.EmailPaymentReceipt);
+        message.Subject.Should().Be("Payment receipt for booking GT-2026-000042");
+        message.HtmlBody.Should().Contain("Seller &amp; Co");
+        message.HtmlBody.Should().Contain("TAX&lt;42&gt;");
+        message.HtmlBody.Should().Contain("Tbilisi &lt; Test — Minivan");
+        message.HtmlBody.Should().Contain("Airport welcome");
+        message.HtmlBody.Should().Contain("250.00 GEL");
+        message.HtmlBody.Should().Contain("5.00 GEL");
+        message.HtmlBody.Should().Contain("255.00 GEL");
+        message.HtmlBody.Should().Contain("fake-p42");
+        message.TextBody.Should().Contain("2026-07-20 08:30 UTC");
+        message.TextBody.Should().Contain("Total charged: 255.00 GEL");
+    }
+
+    [Fact]
+    public void ReceiptRelevance_ShouldFollowHistoricalCaptureTimestamp()
+    {
+        var booking = CreateBooking();
+        booking.Status = BookingStatus.CancelledByTraveler;
+        booking.Payment!.Status = PaymentStatus.Voided;
+
+        BookingEmails.IsRelevant(OutboxMessageTypes.EmailPaymentReceipt, booking)
+            .Should().BeTrue();
+
+        booking.Payment.CapturedAtUtc = null;
+        BookingEmails.IsRelevant(OutboxMessageTypes.EmailPaymentReceipt, booking)
+            .Should().BeFalse();
     }
 
     [Fact]
@@ -144,7 +195,11 @@ public class BookingEmailsTests
             Year = 2025,
             Plate = "TEST<42>",
         });
-        return new BookingEntity
+        var snapshot = BookingPriceSnapshot.Calculate(
+            new RoutePriceSnapshot("test-route", "Tbilisi < Test", 25_000),
+            new VehicleClassPriceSnapshot("minivan", "Minivan"),
+            [new AddOnPriceSnapshot("welcome", "Airport welcome", 500)]);
+        var booking = new BookingEntity
         {
             Id = 42,
             PublicCode = "GT-2026-000042",
@@ -158,6 +213,21 @@ public class BookingEmailsTests
             ContactName = "Traveler <One>",
             ContactEmail = "traveler@example.test",
             Driver = driver,
+            PriceSnapshotJson = snapshot.ToJson(),
+            TotalTetri = snapshot.TotalTetri,
+            PaymentMethod = PaymentMethod.Online,
         };
+        booking.Payment = new Payment
+        {
+            Id = 42,
+            Booking = booking,
+            BookingId = booking.Id,
+            Provider = PaymentProviderNames.Fake,
+            ProviderReference = "fake-p42",
+            AmountTetri = snapshot.TotalTetri,
+            Status = PaymentStatus.Captured,
+            CapturedAtUtc = new DateTime(2026, 7, 20, 8, 30, 0, DateTimeKind.Utc),
+        };
+        return booking;
     }
 }

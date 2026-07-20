@@ -71,10 +71,21 @@ public sealed class PaymentCaptureOutboxHandler(
                     $"Payment capture returned unexpected status {result.Status}.");
             }
 
-            payment.TryAdvanceTo(PaymentStatus.Captured, timeProvider.GetUtcNow().UtcDateTime);
+            if (!payment.TryAdvanceTo(
+                PaymentStatus.Captured,
+                timeProvider.GetUtcNow().UtcDateTime))
+            {
+                throw new InvalidOperationException(
+                    $"Payment {payment.Id} did not advance after a successful capture.");
+            }
+
+            db.OutboxMessages.Add(OutboxMessage.Create(
+                OutboxMessageTypes.EmailPaymentReceipt,
+                new { bookingId }));
             await db.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
+            outboxNudge.Nudge();
         }
         catch (Exception exception) when (
             exception is not OperationCanceledException

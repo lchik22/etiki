@@ -19,6 +19,9 @@ public sealed class PaymentFlowApiFactory : PostgresApiFactory
         builder.UseSetting("Outbox:MaxAttempts", "2");
         builder.UseSetting("Outbox:AlertAfterAttempts", "1");
         builder.UseSetting("Outbox:RetryBaseDelaySeconds", "1");
+        builder.UseSetting("Receipt:SellerLegalName", "Test Seller LLC");
+        builder.UseSetting("Receipt:SellerTaxId", "TEST-TAX-ID");
+        builder.UseSetting("Receipt:SellerLegalAddress", "Test legal address");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IPaymentGateway>();

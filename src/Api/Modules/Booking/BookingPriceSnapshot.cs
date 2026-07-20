@@ -54,4 +54,37 @@ public sealed record BookingPriceSnapshot(
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
+
+    public static BookingPriceSnapshot FromJson(string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+
+        BookingPriceSnapshot snapshot;
+        try
+        {
+            snapshot = JsonSerializer.Deserialize<BookingPriceSnapshot>(json, JsonOptions)
+                ?? throw new InvalidOperationException("Booking price snapshot is empty.");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("Booking price snapshot is invalid.", exception);
+        }
+
+        if (snapshot.SchemaVersion != 1
+            || snapshot.Route is null
+            || snapshot.VehicleClass is null
+            || snapshot.AddOns is null)
+        {
+            throw new InvalidOperationException(
+                $"Booking price snapshot schema {snapshot.SchemaVersion} is unsupported.");
+        }
+
+        var recalculated = Calculate(snapshot.Route, snapshot.VehicleClass, snapshot.AddOns);
+        if (recalculated.TotalTetri != snapshot.TotalTetri)
+        {
+            throw new InvalidOperationException("Booking price snapshot total is inconsistent.");
+        }
+
+        return snapshot;
+    }
 }

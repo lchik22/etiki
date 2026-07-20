@@ -82,10 +82,15 @@ admin account comes from `Admin__Email`/`Admin__Password`). Endpoints under
 family. Transactional email goes through Brevo (`Email__BrevoApiKey`); without an
 API key, emails are written to the application log so verification links remain
 usable in dev. Booking received, confirmation, decline/expiry, cancellation,
-driver-update, and trip-reminder emails are delivered from the transactional
-outbox and rendered from current booking data. Each outbox email carries a
-stable provider idempotency key; every attempt is recorded in `EmailLogs`, with
-at most one successful log per key.
+driver-update, trip-reminder, and captured-payment receipt emails are delivered
+from the transactional outbox. Receipt amounts come from the immutable booking
+price snapshot and are always denominated in GEL. The seller identity printed
+on a receipt is configured with `Receipt__SellerLegalName`,
+`Receipt__SellerTaxId`, and `Receipt__SellerLegalAddress`; their checked-in
+`TODO(lasha)` values must be replaced after accountant review and before real
+payments are accepted. Each outbox email carries a stable provider idempotency
+key; every attempt is recorded in `EmailLogs`, with at most one successful log
+per key.
 
 Driver dispatch cards are delivered through the transactional outbox using the
 Telegram bot configured by `Telegram__BotToken`. Operational booking alerts go

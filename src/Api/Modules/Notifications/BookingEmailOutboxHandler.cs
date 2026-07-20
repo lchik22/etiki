@@ -4,6 +4,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
 using Api.Modules.Booking;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Api.Modules.Notifications;
 
@@ -11,7 +12,8 @@ public sealed class BookingEmailOutboxHandler(
     string type,
     AppDbContext db,
     IEmailSender emailSender,
-    IBookingManageLinkService manageLinks) : IOutboxMessageHandler
+    IBookingManageLinkService manageLinks,
+    IOptions<ReceiptOptions> receiptOptions) : IOutboxMessageHandler
 {
     public static readonly IReadOnlyList<string> MessageTypes =
     [
@@ -23,6 +25,7 @@ public sealed class BookingEmailOutboxHandler(
         OutboxMessageTypes.EmailBookingCancelledByDriver,
         OutboxMessageTypes.EmailDriverDetailsUpdated,
         OutboxMessageTypes.EmailTripReminder,
+        OutboxMessageTypes.EmailPaymentReceipt,
     ];
 
     public string Type { get; } = type;
@@ -37,12 +40,13 @@ public sealed class BookingEmailOutboxHandler(
             .Include(row => row.AddOns).ThenInclude(item => item.AddOn)
             .Include(row => row.Driver).ThenInclude(driver => driver!.User)
             .Include(row => row.Driver).ThenInclude(driver => driver!.Vehicles)
+            .Include(row => row.Payment)
             .SingleOrDefaultAsync(row => row.Id == bookingId, cancellationToken)
             ?? throw new InvalidOperationException($"Booking {bookingId} does not exist.");
 
         // A delayed message must not contradict a newer terminal state. The
         // original outbox row remains the event record, but delivery is inert.
-        if (!BookingEmails.IsRelevant(Type, booking.Status))
+        if (!BookingEmails.IsRelevant(Type, booking))
         {
             return;
         }
@@ -50,7 +54,13 @@ public sealed class BookingEmailOutboxHandler(
         var deliveryKey = EmailDeliveryKey.For(message);
         var manageUrl = manageLinks.IssueViewUrl(booking.Id, booking.Locale);
         await emailSender.SendAsync(
-            BookingEmails.Render(Type, booking, deliveryKey, manageUrl), cancellationToken);
+            BookingEmails.Render(
+                Type,
+                booking,
+                deliveryKey,
+                manageUrl,
+                receiptOptions.Value),
+            cancellationToken);
     }
 
     private static long ReadBookingId(string payloadJson)

@@ -91,6 +91,9 @@ services:
       # Optional: without an API key, emails are logged instead of sent.
       Email__BrevoApiKey: ${BREVO_API_KEY:-}
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
+      Receipt__SellerLegalName: ${RECEIPT_SELLER_LEGAL_NAME:-TODO(lasha)}
+      Receipt__SellerTaxId: ${RECEIPT_SELLER_TAX_ID:-TODO(lasha)}
+      Receipt__SellerLegalAddress: ${RECEIPT_SELLER_LEGAL_ADDRESS:-TODO(lasha)}
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
       Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
       Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}

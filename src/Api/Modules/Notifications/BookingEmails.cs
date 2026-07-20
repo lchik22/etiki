@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net;
 using Api.Domain;
+using Api.Modules.Booking;
 using BookingEntity = Api.Domain.Booking;
 
 namespace Api.Modules.Notifications;
@@ -11,71 +13,178 @@ public static class BookingEmails
         string messageType,
         BookingEntity booking,
         string deliveryKey,
-        string manageUrl) => messageType switch
+        string manageUrl,
+        ReceiptOptions? receiptOptions = null) => messageType switch
+        {
+            OutboxMessageTypes.EmailBookingReceived => Create(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                $"We received booking {booking.PublicCode}",
+                "We received your booking request. A driver has not been confirmed yet."),
+            OutboxMessageTypes.EmailBookingConfirmed => Confirmed(
+                booking, messageType, deliveryKey, manageUrl, detailsUpdated: false),
+            OutboxMessageTypes.EmailBookingDeclined => Create(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                $"Driver declined booking {booking.PublicCode}",
+                "The selected driver could not accept your booking request."),
+            OutboxMessageTypes.EmailBookingExpired => Create(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                $"Booking {booking.PublicCode} was not confirmed",
+                "No driver confirmed your booking request within the confirmation window."),
+            OutboxMessageTypes.EmailBookingCancelledByTraveler => Create(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                $"Booking {booking.PublicCode} cancelled",
+                "Your booking has been cancelled."),
+            OutboxMessageTypes.EmailBookingCancelledByDriver => Create(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                $"Driver cancellation for booking {booking.PublicCode}",
+                "Your driver can no longer complete this trip. Our operations team has been notified."),
+            OutboxMessageTypes.EmailDriverDetailsUpdated => Confirmed(
+                booking, messageType, deliveryKey, manageUrl, detailsUpdated: true),
+            OutboxMessageTypes.EmailTripReminder => Create(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                $"Trip reminder for booking {booking.PublicCode}",
+                "Your confirmed trip is coming up."),
+            OutboxMessageTypes.EmailPaymentReceipt => Receipt(
+                booking,
+                messageType,
+                deliveryKey,
+                manageUrl,
+                receiptOptions ?? throw new InvalidOperationException(
+                    "Receipt options are required to render a payment receipt.")),
+            _ => throw new InvalidOperationException($"Unknown booking email type '{messageType}'."),
+        };
+
+    public static bool IsRelevant(string messageType, BookingEntity booking) => messageType switch
     {
-        OutboxMessageTypes.EmailBookingReceived => Create(
-            booking,
-            messageType,
-            deliveryKey,
-            manageUrl,
-            $"We received booking {booking.PublicCode}",
-            "We received your booking request. A driver has not been confirmed yet."),
-        OutboxMessageTypes.EmailBookingConfirmed => Confirmed(
-            booking, messageType, deliveryKey, manageUrl, detailsUpdated: false),
-        OutboxMessageTypes.EmailBookingDeclined => Create(
-            booking,
-            messageType,
-            deliveryKey,
-            manageUrl,
-            $"Driver declined booking {booking.PublicCode}",
-            "The selected driver could not accept your booking request."),
-        OutboxMessageTypes.EmailBookingExpired => Create(
-            booking,
-            messageType,
-            deliveryKey,
-            manageUrl,
-            $"Booking {booking.PublicCode} was not confirmed",
-            "No driver confirmed your booking request within the confirmation window."),
-        OutboxMessageTypes.EmailBookingCancelledByTraveler => Create(
-            booking,
-            messageType,
-            deliveryKey,
-            manageUrl,
-            $"Booking {booking.PublicCode} cancelled",
-            "Your booking has been cancelled."),
-        OutboxMessageTypes.EmailBookingCancelledByDriver => Create(
-            booking,
-            messageType,
-            deliveryKey,
-            manageUrl,
-            $"Driver cancellation for booking {booking.PublicCode}",
-            "Your driver can no longer complete this trip. Our operations team has been notified."),
-        OutboxMessageTypes.EmailDriverDetailsUpdated => Confirmed(
-            booking, messageType, deliveryKey, manageUrl, detailsUpdated: true),
-        OutboxMessageTypes.EmailTripReminder => Create(
-            booking,
-            messageType,
-            deliveryKey,
-            manageUrl,
-            $"Trip reminder for booking {booking.PublicCode}",
-            "Your confirmed trip is coming up."),
+        OutboxMessageTypes.EmailBookingReceived => true,
+        OutboxMessageTypes.EmailBookingConfirmed => booking.Status == BookingStatus.Confirmed,
+        OutboxMessageTypes.EmailBookingDeclined => booking.Status == BookingStatus.Declined,
+        OutboxMessageTypes.EmailBookingExpired => booking.Status == BookingStatus.Expired,
+        OutboxMessageTypes.EmailBookingCancelledByTraveler =>
+            booking.Status == BookingStatus.CancelledByTraveler,
+        OutboxMessageTypes.EmailBookingCancelledByDriver =>
+            booking.Status == BookingStatus.CancelledByDriver,
+        OutboxMessageTypes.EmailDriverDetailsUpdated => booking.Status == BookingStatus.Confirmed,
+        OutboxMessageTypes.EmailTripReminder => booking.Status == BookingStatus.Confirmed,
+        OutboxMessageTypes.EmailPaymentReceipt => booking.Payment?.CapturedAtUtc is not null,
         _ => throw new InvalidOperationException($"Unknown booking email type '{messageType}'."),
     };
 
-    public static bool IsRelevant(string messageType, BookingStatus currentStatus) => messageType switch
+    private static EmailMessage Receipt(
+        BookingEntity booking,
+        string messageType,
+        string deliveryKey,
+        string manageUrl,
+        ReceiptOptions options)
     {
-        OutboxMessageTypes.EmailBookingReceived => true,
-        OutboxMessageTypes.EmailBookingConfirmed => currentStatus == BookingStatus.Confirmed,
-        OutboxMessageTypes.EmailBookingDeclined => currentStatus == BookingStatus.Declined,
-        OutboxMessageTypes.EmailBookingExpired => currentStatus == BookingStatus.Expired,
-        OutboxMessageTypes.EmailBookingCancelledByTraveler =>
-            currentStatus == BookingStatus.CancelledByTraveler,
-        OutboxMessageTypes.EmailBookingCancelledByDriver =>
-            currentStatus == BookingStatus.CancelledByDriver,
-        OutboxMessageTypes.EmailDriverDetailsUpdated => currentStatus == BookingStatus.Confirmed,
-        OutboxMessageTypes.EmailTripReminder => currentStatus == BookingStatus.Confirmed,
-        _ => throw new InvalidOperationException($"Unknown booking email type '{messageType}'."),
-    };
+        var payment = booking.Payment
+            ?? throw new InvalidOperationException(
+                $"Booking {booking.Id} has no online payment for its receipt.");
+        var capturedAtUtc = payment.CapturedAtUtc
+            ?? throw new InvalidOperationException(
+                $"Payment {payment.Id} has not been captured.");
+        var snapshot = BookingPriceSnapshot.FromJson(booking.PriceSnapshotJson);
+        if (snapshot.TotalTetri != booking.TotalTetri
+            || snapshot.TotalTetri != payment.AmountTetri)
+        {
+            throw new InvalidOperationException(
+                $"Payment {payment.Id} does not match booking {booking.Id}'s price snapshot.");
+        }
+
+        var capturedAt = capturedAtUtc.ToString(
+            "yyyy-MM-dd HH:mm 'UTC'",
+            CultureInfo.InvariantCulture);
+        var routeDescription = $"{snapshot.Route.TitleEn} — {snapshot.VehicleClass.NameEn}";
+        var lineItemsHtml = new List<string>
+        {
+            $"<tr><td>{Encode(routeDescription)}</td><td>{FormatGel(snapshot.Route.PriceTetri)}</td></tr>",
+        };
+        lineItemsHtml.AddRange(snapshot.AddOns.Select(addOn =>
+            $"<tr><td>{Encode(addOn.NameEn)}</td><td>{FormatGel(addOn.PriceTetri)}</td></tr>"));
+        var lineItemsText = new List<string>
+        {
+            $"{routeDescription}: {FormatGel(snapshot.Route.PriceTetri)}",
+        };
+        lineItemsText.AddRange(snapshot.AddOns.Select(addOn =>
+            $"{addOn.NameEn}: {FormatGel(addOn.PriceTetri)}"));
+
+        var html = $"""
+            <p>Hello {Encode(booking.ContactName)},</p>
+            <p>This receipt confirms that your payment was captured in GEL.</p>
+            <h2>Receipt</h2>
+            <ul>
+              <li><strong>Receipt reference:</strong> {Encode(booking.PublicCode)}</li>
+              <li><strong>Captured:</strong> {capturedAt}</li>
+              <li><strong>Payment reference:</strong> {Encode(payment.ProviderReference ?? payment.Id.ToString(CultureInfo.InvariantCulture))}</li>
+            </ul>
+            <h2>Seller</h2>
+            <ul>
+              <li><strong>Legal name:</strong> {Encode(options.SellerLegalName)}</li>
+              <li><strong>Tax ID:</strong> {Encode(options.SellerTaxId)}</li>
+              <li><strong>Legal address:</strong> {Encode(options.SellerLegalAddress)}</li>
+            </ul>
+            <h2>Items</h2>
+            <table>
+              <thead><tr><th>Description</th><th>Amount</th></tr></thead>
+              <tbody>{string.Join(string.Empty, lineItemsHtml)}</tbody>
+              <tfoot><tr><th>Total charged</th><th>{FormatGel(snapshot.TotalTetri)}</th></tr></tfoot>
+            </table>
+            <p>Booking: {Encode(booking.PublicCode)} · Travel date: {booking.TravelDate:yyyy-MM-dd}</p>
+            <p><a href="{Encode(manageUrl)}">View or manage your booking</a></p>
+            """;
+        var text = $"""
+            Hello {booking.ContactName},
+
+            This receipt confirms that your payment was captured in GEL.
+
+            Receipt
+            Receipt reference: {booking.PublicCode}
+            Captured: {capturedAt}
+            Payment reference: {payment.ProviderReference ?? payment.Id.ToString(CultureInfo.InvariantCulture)}
+
+            Seller
+            Legal name: {options.SellerLegalName}
+            Tax ID: {options.SellerTaxId}
+            Legal address: {options.SellerLegalAddress}
+
+            Items
+            {string.Join(Environment.NewLine, lineItemsText)}
+            Total charged: {FormatGel(snapshot.TotalTetri)}
+
+            Booking: {booking.PublicCode}
+            Travel date: {booking.TravelDate:yyyy-MM-dd}
+
+            View or manage your booking:
+            {manageUrl}
+            """;
+
+        return new EmailMessage(
+            booking.ContactEmail,
+            $"Payment receipt for booking {booking.PublicCode}",
+            html,
+            messageType,
+            booking.Id,
+            text,
+            deliveryKey);
+    }
 
     private static EmailMessage Confirmed(
         BookingEntity booking,
@@ -196,4 +305,7 @@ public static class BookingEmails
     }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
+
+    private static string FormatGel(int tetri) =>
+        $"{(tetri / 100m).ToString("0.00", CultureInfo.InvariantCulture)} GEL";
 }

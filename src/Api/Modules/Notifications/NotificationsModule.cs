@@ -10,6 +10,16 @@ public static class NotificationsModule
     public static IServiceCollection AddNotificationsModule(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<ReceiptOptions>()
+            .Bind(configuration.GetSection(ReceiptOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.SellerLegalName),
+                "Receipt:SellerLegalName is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.SellerTaxId),
+                "Receipt:SellerTaxId is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.SellerLegalAddress),
+                "Receipt:SellerLegalAddress is required.")
+            .ValidateOnStart();
+
         services.AddOptions<TelegramOptions>()
             .Bind(configuration.GetSection(TelegramOptions.SectionName))
             .Validate(options => options.LinkCodeLifetimeMinutes > 0,
@@ -57,7 +67,8 @@ public static class NotificationsModule
                     messageType,
                     provider.GetRequiredService<AppDbContext>(),
                     provider.GetRequiredService<IEmailSender>(),
-                    provider.GetRequiredService<IBookingManageLinkService>()));
+                    provider.GetRequiredService<IBookingManageLinkService>(),
+                    provider.GetRequiredService<IOptions<ReceiptOptions>>()));
         }
         services.AddScoped<ITelegramLinkService, TelegramLinkService>();
         services.AddScoped<TelegramWebhookService>();

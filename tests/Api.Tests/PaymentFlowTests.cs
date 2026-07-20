@@ -17,6 +17,70 @@ public sealed class PaymentFlowTests(
     private const int AmountTetri = 15_000;
 
     [Fact]
+    public async Task Capture_ShouldQueueAndDeliverExactlyOneReceipt()
+    {
+        factory.Gateway.Reset();
+        factory.Emails.Reset();
+        var seeded = await SeedOnlineBookingAsync(BookingStatus.PendingConfirmation, withOffer: true);
+
+        (await WithMachineAsync(machine =>
+            machine.ConfirmOfferAsync(seeded.OfferId!.Value)))
+            .Should().Be(OfferActionResult.Confirmed);
+        await ProcessOutboxAsync();
+
+        long captureMessageId = 0;
+        await WithDbAsync(async db =>
+        {
+            (await db.Payments.SingleAsync(row => row.Id == seeded.PaymentId))
+                .Status.Should().Be(PaymentStatus.Captured);
+            var receipt = await db.OutboxMessages.SingleAsync(row =>
+                row.Type == OutboxMessageTypes.EmailPaymentReceipt
+                && EF.Functions.JsonContains(
+                    row.PayloadJson,
+                    $$"""{"bookingId":{{seeded.BookingId}}}"""));
+            using var payload = JsonDocument.Parse(receipt.PayloadJson);
+            payload.RootElement.EnumerateObject().Select(property => property.Name)
+                .Should().Equal("bookingId");
+            captureMessageId = (await CaptureMessageAsync(db, seeded.BookingId)).Id;
+            return 0;
+        });
+
+        await ProcessOutboxAsync();
+
+        var receiptEmail = factory.Emails.Messages
+            .Where(message => message.BookingId == seeded.BookingId
+                && message.Template == OutboxMessageTypes.EmailPaymentReceipt)
+            .Should().ContainSingle().Which;
+        receiptEmail.HtmlBody.Should().Contain("Test Seller LLC");
+        receiptEmail.HtmlBody.Should().Contain("150.00 GEL");
+
+        await WithDbAsync(async db =>
+        {
+            var capture = await db.OutboxMessages.SingleAsync(row => row.Id == captureMessageId);
+            capture.ProcessedAtUtc = null;
+            capture.NextAttemptAtUtc = DateTime.UtcNow.AddSeconds(-1);
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        await ProcessOutboxAsync();
+
+        await WithDbAsync(async db =>
+        {
+            var receiptCount = await db.OutboxMessages.CountAsync(row =>
+                row.Type == OutboxMessageTypes.EmailPaymentReceipt
+                && EF.Functions.JsonContains(
+                    row.PayloadJson,
+                    $$"""{"bookingId":{{seeded.BookingId}}}"""));
+            receiptCount.Should().Be(1);
+            return 0;
+        });
+        factory.Emails.Messages.Count(message =>
+                message.BookingId == seeded.BookingId
+                && message.Template == OutboxMessageTypes.EmailPaymentReceipt)
+            .Should().Be(1);
+    }
+
+    [Fact]
     public async Task LateAuthorizedCallback_ShouldReverseOnce_AndNeverResurrectBooking()
     {
         factory.Gateway.Reset();
@@ -297,6 +361,13 @@ public sealed class PaymentFlowTests(
 
         var pickupUtc = DateTime.UtcNow.Add(pickupNotice ?? TimeSpan.FromDays(20));
         var pickupLocal = TimeZoneInfo.ConvertTimeFromUtc(pickupUtc, TbilisiTime.Zone);
+        var priceSnapshot = BookingPriceSnapshot.Calculate(
+            new RoutePriceSnapshot(
+                $"payment-flow-route-{suffix}",
+                "Payment Flow Test Route",
+                AmountTetri),
+            new VehicleClassPriceSnapshot("sedan", "Sedan"),
+            []);
         var booking = new BookingEntity
         {
             RouteProductId = ids.RouteId,
@@ -311,8 +382,8 @@ public sealed class PaymentFlowTests(
             PaymentMethod = PaymentMethod.Online,
             DispatchMode = DispatchMode.Direct,
             RequestedDriverId = ids.DriverId,
-            PriceSnapshotJson = $$"""{"totalTetri":{{AmountTetri}}}""",
-            TotalTetri = AmountTetri,
+            PriceSnapshotJson = priceSnapshot.ToJson(),
+            TotalTetri = priceSnapshot.TotalTetri,
         };
         booking.SetPickup(
             DateOnly.FromDateTime(pickupLocal),
