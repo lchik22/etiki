@@ -193,5 +193,6 @@ jobs:
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml pull --quiet
             docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml up -d --remove-orphans
+            docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
             docker image prune -f
           EOF

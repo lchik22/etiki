@@ -406,7 +406,9 @@ a check that every env variable referenced by the ops files is documented in
 A merge to `main` deploys automatically once CI is green: the workflow builds
 the three images (`etiki-api`, `etiki-web`, `etiki-console`), pushes them to
 GHCR tagged with the git SHA (also used as the Sentry release), then over SSH
-refreshes the ops files on the VM and runs `docker compose pull && up -d`.
+refreshes the ops files on the VM, runs `docker compose pull && up -d`, and
+gracefully reloads Caddy so mounted configuration changes take effect without
+waiting for its container definition to change.
 The deploy job is skipped until the `STAGING_WEB_HOST` repository variable is
 set, so CI stays green before the VM exists.
 
