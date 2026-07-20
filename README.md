@@ -449,13 +449,20 @@ The origin firewall accepts web traffic from Cloudflare's ranges only — see
 5. Create a dedicated deploy SSH keypair; the public key goes to
    `~/.ssh/authorized_keys` on the VM, the private key to GitHub secrets.
 
-Caddy sends the finalized policy as `Content-Security-Policy-Report-Only` by
-default. Exercise the public booking/lead flows, console authentication and
-uploads, maps, analytics, and Sentry on staging for a clean week while checking
-browser CSP violations. Then set `CSP_HEADER=Content-Security-Policy` in the VM
-`.env` and redeploy; no Caddyfile edit is needed. Keep the exact allowlist in
-`ops/Caddyfile`; if enforcement uncovers a missed first-party dependency, correct
-the narrow allowlist and redeploy it.
+The public SSR server and Caddy's console policy send
+`Content-Security-Policy-Report-Only` by default. Every public HTML response has
+a unique script nonce and `Cache-Control: private, no-store, no-transform`, so
+Cloudflare must not cache the nonce or inject its RUM beacon; Umami remains the
+only browser analytics tracker. Disable Cloudflare Web Analytics/RUM automatic
+injection for the zone as well, keeping dashboard configuration aligned with the
+origin contract. Exercise the public booking/lead flows, console authentication
+and uploads, maps, analytics, and Sentry on staging for a clean week while
+checking browser CSP violations. Then set
+`CSP_HEADER=Content-Security-Policy` in the VM `.env` and redeploy; no source edit
+is needed. The public allowlist lives in `src/Web/projects/web/src/csp.ts`, while
+the console allowlist lives in `ops/Caddyfile`. If enforcement uncovers a missed
+first-party dependency, correct only the narrow policy that owns that surface,
+redeploy, and restart the observation window.
 
 Operate the stack on the VM with:
 

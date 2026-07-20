@@ -30,6 +30,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app/dist/web ./dist/web
 USER node
-# The server reads PORT (default 4000), API_BASE_URL, and NG_ALLOWED_HOSTS.
+# The server also reads CSP_HEADER and UMAMI_HOST to generate a nonce-bearing
+# policy for each public HTML response.
 EXPOSE 4000
 CMD ["node", "dist/web/server/server.mjs"]

@@ -14,20 +14,19 @@
 		X-Permitted-Cross-Domain-Policies "none"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-		# CSP_HEADER stays report-only while violations are evaluated,
-		# then is changed to Content-Security-Policy without editing this file.
-		# The import arguments carry the sources a host needs beyond its own
-		# origin: args[0] extra script sources, args[1] extra image sources.
-		{$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://challenges.cloudflare.com{args[0]}; frame-src https://challenges.cloudflare.com; img-src 'self' data:{args[1]}; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https:; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
 		-Server
 	}
 }
 
+(console_csp) {
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; script-src-attr 'none'; frame-src https://challenges.cloudflare.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https:; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+}
+
 {$WEB_HOST} {
 	tls /certs/origin.crt /certs/origin.key
-	# The public site loads the analytics tracker from the analytics host, and
-	# the route-detail map loads OpenStreetMap tiles from their tile servers.
-	import security_headers " https://{$UMAMI_HOST}" " https://*.tile.openstreetmap.org"
+	# The SSR server owns the public document CSP because it supplies a unique
+	# nonce in both each HTML response and its policy header.
+	import security_headers
 	# Keeps non-production deployments out of search indexes. Staging sets
 	# WEB_ROBOTS_TAG=noindex; production leaves it unset, so the default "all"
 	# imposes no restriction. This is a header rather than a robots.txt
@@ -69,11 +68,16 @@ www.{$WEB_HOST} {
 	tls /certs/origin.crt /certs/origin.key
 	# The console loads no scripts beyond its own origin and the challenge
 	# widget and shows no map, so its policy names no analytics host or tiles.
-	import security_headers "" ""
+	import security_headers
+	import console_csp
 	# The admin and driver dashboard is never a search result, in any
 	# environment: its shell is public even though every view behind it is
 	# role-gated.
 	header X-Robots-Tag "noindex"
+	# Cloudflare must not inject its RUM beacon into the static console shell.
+	# API responses keep their own cache directives.
+	@console_document not path /api/*
+	header @console_document Cache-Control "no-transform"
 	encode zstd gzip
 
 	handle /api/* {

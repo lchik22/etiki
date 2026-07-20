@@ -35,7 +35,8 @@ services:
       CONSOLE_HOST: ${CONSOLE_HOST:?console hostname}
       UMAMI_HOST: ${UMAMI_HOST:?analytics hostname}
       # Keep report-only until staging has a clean observation window, then set
-      # CSP_HEADER=Content-Security-Policy in the host environment.
+      # CSP_HEADER=Content-Security-Policy in the host environment. Caddy uses
+      # it for the console; the SSR server uses it with a unique public nonce.
       CSP_HEADER: ${CSP_HEADER:-Content-Security-Policy-Report-Only}
       # This is a test deployment; its public site must never be indexed. The
       # front proxy turns this into an X-Robots-Tag on every response. A
@@ -128,6 +129,10 @@ services:
     environment:
       # SSR-internal calls (sitemap proxy) go straight to the API container.
       API_BASE_URL: http://api:8080
+      # Public HTML carries a per-response nonce. The analytics hostname is
+      # validated before it is included as a script source.
+      CSP_HEADER: ${CSP_HEADER:-Content-Security-Policy-Report-Only}
+      UMAMI_HOST: ${UMAMI_HOST:?analytics hostname}
       # localhost admits in-container debugging; the public host is what counts.
       NG_ALLOWED_HOSTS: ${WEB_HOST:?},localhost
     healthcheck:
