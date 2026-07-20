@@ -175,6 +175,9 @@ public class Booking
 
     public List<BookingAddOn> AddOns { get; set; } = [];
 
+    /// <summary>Present only for platform-collected online bookings.</summary>
+    public Payment? Payment { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;

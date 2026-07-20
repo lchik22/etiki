@@ -1,0 +1,96 @@
+using Api.Domain;
+using Api.Modules.Payments;
+using FluentAssertions;
+using Microsoft.Extensions.Options;
+
+namespace Api.Tests;
+
+public sealed class FakePaymentGatewayTests
+{
+    [Fact]
+    public async Task CreateAsync_ShouldReturnStableProviderReferenceAndLocalCheckoutUrl()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Success);
+
+        var result = await gateway.CreateAsync(new CreatePaymentGatewayRequest(
+            42,
+            12_500,
+            new Uri("https://example.test/payment/result"),
+            new Uri("https://example.test/api/v1/payments/callback")));
+
+        result.ProviderReference.Should().Be("fake-p42");
+        result.RedirectUrl.Should().Be(new Uri("/api/v1/payments/fake/checkout/42", UriKind.Relative));
+    }
+
+    [Fact]
+    public async Task ResolveCallbackAsync_ShouldAuthorize_WhenConfiguredForSuccess()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Success);
+
+        var result = await gateway.ResolveCallbackAsync("""{"paymentId":42}""");
+
+        result.Should().Be(new PaymentCallbackResolution("fake-p42", PaymentStatus.Authorized));
+    }
+
+    [Fact]
+    public async Task ResolveCallbackAsync_ShouldFail_WhenConfiguredForFailure()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Failure);
+
+        var result = await gateway.ResolveCallbackAsync("""{"paymentId":42}""");
+
+        result.Should().Be(new PaymentCallbackResolution("fake-p42", PaymentStatus.Failed));
+    }
+
+    [Fact]
+    public async Task ResolveCallbackAsync_ShouldRejectMalformedPayload()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Success);
+
+        var act = () => gateway.ResolveCallbackAsync("not-json");
+
+        await act.Should().ThrowAsync<PaymentGatewayException>();
+    }
+
+    [Fact]
+    public async Task CaptureAsync_ShouldPreserveSeparatePreauthorizationStep()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Success);
+
+        var result = await gateway.CaptureAsync(new CapturePaymentGatewayRequest("fake-p42", 12_500));
+
+        result.Status.Should().Be(PaymentStatus.Captured);
+    }
+
+    [Fact]
+    public async Task CaptureAsync_ShouldThrow_WhenConfiguredForFailure()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Failure);
+
+        var act = () => gateway.CaptureAsync(new CapturePaymentGatewayRequest("fake-p42", 12_500));
+
+        await act.Should().ThrowAsync<PaymentGatewayException>();
+    }
+
+    [Theory]
+    [InlineData(FakePaymentOutcomes.Success, RefundStatus.Succeeded, "fake-r7")]
+    [InlineData(FakePaymentOutcomes.Failure, RefundStatus.Failed, null)]
+    public async Task RefundAsync_ShouldReturnConfiguredOutcome(
+        string outcome,
+        RefundStatus expectedStatus,
+        string? expectedReference)
+    {
+        var gateway = CreateGateway(outcome);
+
+        var result = await gateway.RefundAsync(new RefundPaymentGatewayRequest(
+            7,
+            "fake-p42",
+            12_500,
+            PaymentStatus.Authorized));
+
+        result.Should().Be(new PaymentRefundResult(expectedStatus, expectedReference));
+    }
+
+    private static FakePaymentGateway CreateGateway(string outcome) =>
+        new(Options.Create(new FakePaymentGatewayOptions { Outcome = outcome }));
+}

@@ -56,6 +56,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<PaymentEvent> PaymentEvents => Set<PaymentEvent>();
+
+    public DbSet<Refund> Refunds => Set<Refund>();
+
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -100,6 +106,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         ConfigureCatalog(modelBuilder);
         ConfigureBooking(modelBuilder);
+        ConfigurePayments(modelBuilder);
 
         modelBuilder.Entity<AuditLogEntry>(entity =>
         {
@@ -115,6 +122,54 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.AdminUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigurePayments(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.Property(x => x.Provider).HasMaxLength(32);
+            entity.Property(x => x.ProviderReference).HasMaxLength(1024);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            entity.HasIndex(x => x.BookingId).IsUnique();
+            entity.HasIndex(x => new { x.Provider, x.ProviderReference })
+                .IsUnique()
+                .HasFilter("\"ProviderReference\" IS NOT NULL");
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Payments_PositiveAmount", "\"AmountTetri\" > 0"));
+            entity.HasOne(x => x.Booking)
+                .WithOne(x => x.Payment)
+                .HasForeignKey<Payment>(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaymentEvent>(entity =>
+        {
+            entity.Property(x => x.Provider).HasMaxLength(32);
+            entity.Property(x => x.ProviderReference).HasMaxLength(1024);
+            entity.Property(x => x.RawPayloadJson).HasColumnType("text");
+            entity.Property(x => x.ResolvedStatus).HasConversion<string?>().HasMaxLength(16);
+            entity.Property(x => x.Note).HasMaxLength(256);
+            entity.HasIndex(x => new { x.PaymentId, x.ReceivedAtUtc });
+            entity.HasOne(x => x.Payment)
+                .WithMany()
+                .HasForeignKey(x => x.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Refund>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(256);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.ProviderReference).HasMaxLength(1024);
+            entity.HasIndex(x => new { x.PaymentId, x.CreatedAtUtc });
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Refunds_PositiveAmount", "\"AmountTetri\" > 0"));
+            entity.HasOne(x => x.Payment)
+                .WithMany()
+                .HasForeignKey(x => x.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 

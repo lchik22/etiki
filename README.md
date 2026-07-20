@@ -215,6 +215,16 @@ render process calls for catalog data so route pages arrive fully server-rendere
 and `NG_ALLOWED_HOSTS` (Host-header allowlist; defaults to `localhost`, deployment
 sets the site host).
 
+### Payment gateway
+
+Payment operations are isolated behind `IPaymentGateway`. Local development and
+automated tests default to the deterministic `fake` provider; its successful
+path authorizes first and requires a separate capture, matching the production
+preauthorization workflow. Set `Payments__Fake__Outcome=failure` to exercise a
+decline, capture failure, or failed refund without contacting an external
+service. Only the fake provider is registered in the current build, and choosing
+`Payments__Provider=flitt` fails startup instead of silently falling back.
+
 ### Public media
 
 Driver, place, and vehicle photos live in the world-readable `media` bucket and are

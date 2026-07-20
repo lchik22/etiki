@@ -111,6 +111,7 @@ try
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddContentModule();
     builder.Services.AddOpsModule();
+    builder.Services.AddPaymentsModule(builder.Configuration);
 
     var jobsEnabled = !runningImport && builder.Configuration.GetValue("Jobs:Enabled", true);
     if (jobsEnabled)

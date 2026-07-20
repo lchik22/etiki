@@ -1,0 +1,106 @@
+using System.Text.Json;
+using Api.Domain;
+using Microsoft.Extensions.Options;
+
+namespace Api.Modules.Payments;
+
+/// <summary>
+/// Deterministic local/test gateway. It preserves the production preauthorization
+/// shape: a successful callback authorizes first and capture is a separate call.
+/// </summary>
+public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> options) : IPaymentGateway
+{
+    private readonly bool _succeeds = string.Equals(
+        options.Value.Outcome,
+        FakePaymentOutcomes.Success,
+        StringComparison.OrdinalIgnoreCase);
+
+    public Task<PaymentCheckoutSession> CreateAsync(
+        CreatePaymentGatewayRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidatePositive(request.PaymentId, nameof(request.PaymentId));
+        ValidatePositive(request.AmountTetri, nameof(request.AmountTetri));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var providerReference = ProviderReference(request.PaymentId);
+        var redirectUrl = new Uri($"/api/v1/payments/fake/checkout/{request.PaymentId}", UriKind.Relative);
+        return Task.FromResult(new PaymentCheckoutSession(redirectUrl, providerReference));
+    }
+
+    public Task<PaymentCallbackResolution> ResolveCallbackAsync(
+        string rawPayload,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        FakeCallback? callback;
+        try
+        {
+            callback = JsonSerializer.Deserialize<FakeCallback>(rawPayload, JsonSerializerOptions.Web);
+        }
+        catch (JsonException exception)
+        {
+            throw new PaymentGatewayException($"Fake payment callback is invalid: {exception.Message}");
+        }
+
+        if (callback is null || callback.PaymentId <= 0)
+        {
+            throw new PaymentGatewayException("Fake payment callback requires a positive paymentId.");
+        }
+
+        return Task.FromResult(new PaymentCallbackResolution(
+            ProviderReference(callback.PaymentId),
+            _succeeds ? PaymentStatus.Authorized : PaymentStatus.Failed));
+    }
+
+    public Task<PaymentCaptureResult> CaptureAsync(
+        CapturePaymentGatewayRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateReference(request.ProviderReference);
+        ValidatePositive(request.AmountTetri, nameof(request.AmountTetri));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_succeeds)
+        {
+            throw new PaymentGatewayException("Fake payment capture failed by configuration.");
+        }
+
+        return Task.FromResult(new PaymentCaptureResult(PaymentStatus.Captured));
+    }
+
+    public Task<PaymentRefundResult> RefundAsync(
+        RefundPaymentGatewayRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ValidatePositive(request.RefundId, nameof(request.RefundId));
+        ValidateReference(request.ProviderReference);
+        ValidatePositive(request.AmountTetri, nameof(request.AmountTetri));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(_succeeds
+            ? new PaymentRefundResult(RefundStatus.Succeeded, $"fake-r{request.RefundId}")
+            : new PaymentRefundResult(RefundStatus.Failed, null));
+    }
+
+    private static string ProviderReference(long paymentId) => $"fake-p{paymentId}";
+
+    private static void ValidateReference(string providerReference)
+    {
+        if (string.IsNullOrWhiteSpace(providerReference))
+        {
+            throw new ArgumentException("Provider reference is required.", nameof(providerReference));
+        }
+    }
+
+    private static void ValidatePositive(long value, string parameterName)
+    {
+        if (value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "Value must be positive.");
+        }
+    }
+
+    private sealed record FakeCallback(long PaymentId);
+}
