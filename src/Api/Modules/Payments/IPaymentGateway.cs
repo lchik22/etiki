@@ -9,6 +9,8 @@ namespace Api.Modules.Payments;
 /// </summary>
 public interface IPaymentGateway
 {
+    string Provider { get; }
+
     Task<PaymentCheckoutSession> CreateAsync(
         CreatePaymentGatewayRequest request,
         CancellationToken cancellationToken = default);

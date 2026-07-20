@@ -29,3 +29,17 @@ public class PaymentEvent
 
     public DateTime ReceivedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>Stable audit outcomes for provider callback processing.</summary>
+public static class PaymentEventNotes
+{
+    public const string AuthenticationFailed = "authentication_failed";
+
+    public const string UnknownPayment = "unknown_payment";
+
+    public const string ReconciliationMismatch = "reconciliation_mismatch";
+
+    public const string Advanced = "advanced";
+
+    public const string IgnoredNonAdvancing = "ignored_non_advancing";
+}

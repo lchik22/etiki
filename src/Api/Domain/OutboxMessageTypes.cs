@@ -52,6 +52,9 @@ public static class OutboxMessageTypes
 
     /// <summary>Ops channel: someone applied to drive. Payload: applicationId.</summary>
     public const string OpsDriverApplication = "ops.driver-application";
+
+    /// <summary>Authenticate and resolve one persisted provider callback. Payload: paymentEventId.</summary>
+    public const string PaymentResolveCallback = "payment.resolve-callback";
 }
 
 /// <summary>Discriminates ops-channel alerts within the single ops.alert message type.</summary>

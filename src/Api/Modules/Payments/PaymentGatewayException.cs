@@ -27,3 +27,15 @@ public sealed class PaymentCallbackAuthenticationException : PaymentGatewayExcep
     {
     }
 }
+
+/// <summary>The authenticated provider order does not exist.</summary>
+public sealed class PaymentGatewayOrderNotFoundException : PaymentGatewayException
+{
+    public PaymentGatewayOrderNotFoundException(string providerReference)
+        : base("The payment provider order does not exist.")
+    {
+        ProviderReference = providerReference;
+    }
+
+    public string ProviderReference { get; }
+}

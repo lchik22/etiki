@@ -227,10 +227,14 @@ service.
 The `flitt` provider creates GEL card-only hosted checkouts with a 55-minute
 lifetime and holds funds for later capture. It sends only the payment identifier,
 amount, fixed order description, and return/callback URLs—never traveler data.
-Incoming callback signatures are checked before an authoritative order-status
-request is made to Flitt. Capture and reversal requests use the same signed
-server-to-server client; each reversal uses the local refund identifier as its
-stable retry key.
+`POST /api/v1/payments/callback` atomically stores the exact callback body and
+an identifier-only outbox message before acknowledging it. The outbox handler
+checks the callback signature, performs an authoritative Flitt order-status
+request, reconciles provider reference, GEL amount, and currency, then applies
+only a legal forward payment transition. Forged callbacks remain audit records
+without changing money state; redeliveries and replays are state-machine no-ops.
+Capture and reversal requests use the same signed server-to-server client; each
+reversal uses the local refund identifier as its stable retry key.
 
 Select Flitt with `Payments__Provider=flitt` and set
 `Payments__Flitt__MerchantId` plus `Payments__Flitt__PaymentSecret`. Startup

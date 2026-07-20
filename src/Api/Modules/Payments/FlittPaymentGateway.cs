@@ -25,6 +25,8 @@ public sealed class FlittPaymentGateway(
 
     private readonly FlittPaymentGatewayOptions _options = options.Value;
 
+    public string Provider => PaymentProviderNames.Flitt;
+
     public async Task<PaymentCheckoutSession> CreateAsync(
         CreatePaymentGatewayRequest request,
         CancellationToken cancellationToken = default)
@@ -213,6 +215,11 @@ public sealed class FlittPaymentGateway(
             parameters,
             "status lookup",
             cancellationToken);
+        if (Scalar(response, "response_status") != "success"
+            && Scalar(response, "error_code") == "1018")
+        {
+            throw new PaymentGatewayOrderNotFoundException(providerReference);
+        }
         EnsureRequestSucceeded(response, "status lookup");
         RequireValidSignature(response, "status lookup");
         EnsureResponseIdentity(response, providerReference, "status lookup");

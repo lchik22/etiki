@@ -15,6 +15,8 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         FakePaymentOutcomes.Success,
         StringComparison.OrdinalIgnoreCase);
 
+    public string Provider => PaymentProviderNames.Fake;
+
     public Task<PaymentCheckoutSession> CreateAsync(
         CreatePaymentGatewayRequest request,
         CancellationToken cancellationToken = default)
@@ -41,12 +43,14 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         }
         catch (JsonException exception)
         {
-            throw new PaymentGatewayException($"Fake payment callback is invalid: {exception.Message}");
+            throw new PaymentCallbackAuthenticationException(
+                "Fake payment callback body is invalid.",
+                exception);
         }
 
         if (callback is null || callback.PaymentId <= 0 || callback.AmountTetri <= 0)
         {
-            throw new PaymentGatewayException(
+            throw new PaymentCallbackAuthenticationException(
                 "Fake payment callback requires positive paymentId and amountTetri values.");
         }
 

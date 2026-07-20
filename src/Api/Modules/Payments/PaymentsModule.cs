@@ -1,3 +1,5 @@
+using Api.Infrastructure.Outbox;
+
 namespace Api.Modules.Payments;
 
 public static class PaymentsModule
@@ -37,6 +39,9 @@ public static class PaymentsModule
                     || !string.IsNullOrWhiteSpace(options.PaymentSecret),
                 "Payments:Flitt:PaymentSecret is required when Flitt is selected.")
             .ValidateOnStart();
+
+        services.AddScoped<PaymentCallbackIngressService>();
+        services.AddScoped<IOutboxMessageHandler, PaymentCallbackOutboxHandler>();
 
         if (provider == PaymentProviderNames.Flitt)
         {
