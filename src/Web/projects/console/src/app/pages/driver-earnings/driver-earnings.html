@@ -33,31 +33,88 @@
     {{ 'driverEarnings.offlineHint' | transloco }}
   </p>
 
+  <section class="mt-4">
+    <h3 class="text-sm font-semibold text-gray-700">
+      {{ 'driverEarnings.settlementTitle' | transloco }}
+    </h3>
+    <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <p class="text-xs text-gray-400">{{ 'driverEarnings.unassignedTotal' | transloco }}</p>
+        <p class="mt-1 text-lg font-bold" [class.text-red-700]="earnings.unassignedNetTetri < 0">
+          {{ formatGel(earnings.unassignedNetTetri) }} ₾
+        </p>
+      </div>
+      <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <p class="text-xs text-amber-700">{{ 'driverEarnings.pendingTotal' | transloco }}</p>
+        <p class="mt-1 text-lg font-bold" [class.text-red-700]="earnings.pendingNetTetri < 0">
+          {{ formatGel(earnings.pendingNetTetri) }} ₾
+        </p>
+      </div>
+      <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+        <p class="text-xs text-emerald-700">{{ 'driverEarnings.paidTotal' | transloco }}</p>
+        <p class="mt-1 text-lg font-bold" [class.text-red-700]="earnings.paidNetTetri < 0">
+          {{ formatGel(earnings.paidNetTetri) }} ₾
+        </p>
+      </div>
+    </div>
+  </section>
+
   @if (earnings.items.length === 0) {
-    <section class="mt-5 rounded-xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center">
+    <section
+      class="mt-5 rounded-xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center"
+    >
       <p class="font-medium text-gray-700">{{ 'driverEarnings.empty' | transloco }}</p>
       <p class="mt-1 text-sm text-gray-500">{{ 'driverEarnings.emptyHint' | transloco }}</p>
     </section>
   } @else {
     <div class="mt-5 space-y-3">
       @for (item of earnings.items; track item.bookingId) {
-        <a [routerLink]="['/driver/trips', item.bookingId]"
-           class="block rounded-xl border border-gray-200 bg-white p-4 shadow-sm hover:border-gray-300">
+        <a
+          [routerLink]="['/driver/trips', item.bookingId]"
+          class="block rounded-xl border border-gray-200 bg-white p-4 shadow-sm hover:border-gray-300"
+        >
           <div class="flex items-start justify-between gap-3">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ item.publicCode }}</p>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                {{ item.publicCode }}
+              </p>
               <h3 class="mt-1 font-semibold">{{ item.routeTitle }}</h3>
               <p class="mt-1 text-sm text-gray-500">{{ date(item.travelDate) }}</p>
               @if (item.status === 'cancelled_by_traveler') {
-                <span class="mt-2 inline-block rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+                <span
+                  class="mt-2 inline-block rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800"
+                >
                   {{ 'driverEarnings.cancelledTrip' | transloco }}
                 </span>
               }
+              <div class="mt-2">
+                <span
+                  class="inline-block rounded-full px-2.5 py-1 text-xs font-medium"
+                  [class]="
+                    {
+                      unassigned: 'bg-gray-100 text-gray-700',
+                      pending: 'bg-amber-50 text-amber-800',
+                      paid: 'bg-emerald-50 text-emerald-700',
+                    }[item.payoutStatus]
+                  "
+                >
+                  {{ 'driverEarnings.payoutStatus.' + item.payoutStatus | transloco }}
+                </span>
+                @if (item.payoutPeriodFrom && item.payoutPeriodTo) {
+                  <p class="mt-1 text-xs text-gray-400">
+                    {{ date(item.payoutPeriodFrom) }} – {{ date(item.payoutPeriodTo) }}
+                  </p>
+                }
+              </div>
             </div>
-            <span class="rounded-full px-2.5 py-1 text-xs font-medium"
-                  [class]="item.collectedBy === 'driver'
-                    ? 'bg-amber-50 text-amber-800'
-                    : 'bg-emerald-50 text-emerald-700'">
+            <span
+              class="rounded-full px-2.5 py-1 text-xs font-medium"
+              [class]="
+                item.collectedBy === 'driver'
+                  ? 'bg-amber-50 text-amber-800'
+                  : 'bg-emerald-50 text-emerald-700'
+              "
+            >
               {{ 'driverEarnings.collectedBy.' + item.collectedBy | transloco }}
             </span>
           </div>
@@ -88,11 +145,23 @@
     <div class="mt-5 flex items-center justify-between text-sm text-gray-600">
       <span>{{ 'driverEarnings.total' | transloco: { count: earnings.total } }}</span>
       <span class="flex items-center gap-2">
-        <button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)"
-                class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40">←</button>
+        <button
+          type="button"
+          [disabled]="page() <= 1"
+          (click)="goToPage(page() - 1)"
+          class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40"
+        >
+          ←
+        </button>
         {{ page() }} / {{ totalPages() }}
-        <button type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)"
-                class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40">→</button>
+        <button
+          type="button"
+          [disabled]="page() >= totalPages()"
+          (click)="goToPage(page() + 1)"
+          class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40"
+        >
+          →
+        </button>
       </span>
     </div>
   }

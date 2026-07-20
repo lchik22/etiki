@@ -4,11 +4,13 @@ using System.Net.Http.Json;
 using Api.Domain;
 using Api.Infrastructure;
 using Api.Modules.Booking;
+using Api.Modules.Payments;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using BookingEntity = Api.Domain.Booking;
 
 namespace Api.Tests;
@@ -63,13 +65,20 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
         decimal CommissionPct,
         int GrossTetri,
         int CommissionTetri,
-        int NetTetri);
+        int NetTetri,
+        string PayoutStatus,
+        long? PayoutId,
+        DateOnly? PayoutPeriodFrom,
+        DateOnly? PayoutPeriodTo);
 
     private sealed record Earnings(
         int Total,
         int TotalGrossTetri,
         int TotalCommissionTetri,
         int TotalNetTetri,
+        int UnassignedNetTetri,
+        int PendingNetTetri,
+        int PaidNetTetri,
         List<Earning> Items);
 
     [Fact]
@@ -377,6 +386,110 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task WeeklyPayout_ShouldBeRetrySafe_AndPreserveSignedEarningLines()
+    {
+        var offlineDriver = await CreateDriverAsync(commissionPct: 12.5m);
+        var cancellationDriver = await CreateDriverAsync(commissionPct: 10m);
+        var routeId = await CreateRouteAsync();
+        var travelDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-40);
+        var offlineBooking = await CreateConfirmedBookingAsync(
+            offlineDriver.DriverId,
+            routeId,
+            travelDate,
+            PaymentMethod.Offline,
+            10_005,
+            complete: true);
+        var cancelledBooking = await CreateConfirmedBookingAsync(
+            cancellationDriver.DriverId,
+            routeId,
+            travelDate.AddDays(1),
+            PaymentMethod.Online,
+            10_000);
+        await CancelByTravelerAsync(cancelledBooking, refundTetri: 4_000);
+
+        var executionTime = NextMondayExecutionTime();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var generator = new PayoutGenerationService(
+                scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                new FixedTimeProvider(executionTime),
+                NullLogger<PayoutGenerationService>.Instance);
+            await generator.GeneratePreviousWeekAsync();
+        }
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var generator = new PayoutGenerationService(
+                scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                new FixedTimeProvider(executionTime),
+                NullLogger<PayoutGenerationService>.Instance);
+            await generator.GeneratePreviousWeekAsync();
+        }
+
+        long offlinePayoutId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var offlinePayout = await db.Payouts
+                .Include(payout => payout.Items)
+                .SingleAsync(payout => payout.DriverId == offlineDriver.DriverId);
+            offlinePayoutId = offlinePayout.Id;
+            offlinePayout.TotalTetri.Should().Be(-1_251);
+            offlinePayout.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+            {
+                BookingId = offlineBooking,
+                GrossTetri = 10_005,
+                CommissionTetri = 1_251,
+                NetTetri = -1_251,
+            });
+
+            var cancellationPayout = await db.Payouts
+                .Include(payout => payout.Items)
+                .SingleAsync(payout => payout.DriverId == cancellationDriver.DriverId);
+            cancellationPayout.TotalTetri.Should().Be(5_400);
+            cancellationPayout.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+            {
+                BookingId = cancelledBooking,
+                GrossTetri = 6_000,
+                CommissionTetri = 600,
+                NetTetri = 5_400,
+            });
+        }
+
+        using var client = await CreateDriverClientAsync(offlineDriver);
+        var earnings = await client.GetFromJsonAsync<Earnings>(
+            "/api/v1/driver/earnings?page=1&pageSize=20");
+        earnings!.PendingNetTetri.Should().Be(-1_251);
+        earnings.PaidNetTetri.Should().Be(0);
+        var earning = earnings.Items.Single(item => item.BookingId == offlineBooking);
+        var executionDate = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(executionTime, TbilisiTime.Zone).DateTime);
+        earning.PayoutStatus.Should().Be("pending");
+        earning.PayoutId.Should().Be(offlinePayoutId);
+        earning.PayoutPeriodFrom.Should().Be(executionDate.AddDays(-7));
+        earning.PayoutPeriodTo.Should().Be(executionDate.AddDays(-1));
+
+        using var admin = CreateClient();
+        var login = await admin.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            email = PostgresApiFactory.AdminEmail,
+            password = PostgresApiFactory.AdminPassword,
+        });
+        var token = (await login.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        (await admin.PostAsJsonAsync(
+            $"/api/v1/admin/payouts/{offlinePayoutId}/mark-paid",
+            new { bankReference = "PAYOUT-STATUS-TEST" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        earnings = await client.GetFromJsonAsync<Earnings>(
+            "/api/v1/driver/earnings?page=1&pageSize=20");
+        earnings!.PendingNetTetri.Should().Be(0);
+        earnings.PaidNetTetri.Should().Be(-1_251);
+        earnings.Items.Single(item => item.BookingId == offlineBooking).PayoutStatus
+            .Should().Be("paid");
+    }
+
+    [Fact]
     public async Task DriverEndpoints_ShouldRequireDriverRole()
     {
         using var anonymous = CreateClient();
@@ -569,5 +682,21 @@ public class DriverConsoleEndpointsTests(PostgresApiFactory factory)
             Date = date,
         });
         await db.SaveChangesAsync();
+    }
+
+    private static DateTimeOffset NextMondayExecutionTime()
+    {
+        var localToday = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TbilisiTime.Zone).DateTime);
+        var daysSinceMonday = ((int)localToday.DayOfWeek + 6) % 7;
+        var nextMonday = localToday.AddDays(7 - daysSinceMonday);
+        return new DateTimeOffset(
+            TbilisiTime.ToUtc(nextMonday, new TimeOnly(0, 30)),
+            TimeSpan.Zero);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

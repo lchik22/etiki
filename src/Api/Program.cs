@@ -168,6 +168,7 @@ try
     app.MapDriverConsoleEndpoints();
     app.MapPaymentsEndpoints();
     app.MapAdminRefundEndpoints();
+    app.MapAdminPayoutEndpoints();
     app.MapNotificationsEndpoints();
     app.MapContentEndpoints();
     app.MapAdminContentEndpoints();

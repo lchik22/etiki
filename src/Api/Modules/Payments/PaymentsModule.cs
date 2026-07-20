@@ -42,6 +42,7 @@ public static class PaymentsModule
 
         services.AddScoped<PaymentCallbackIngressService>();
         services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
+        services.AddScoped<IPayoutGenerationService, PayoutGenerationService>();
         services.AddScoped<IOutboxMessageHandler, PaymentCallbackOutboxHandler>();
         services.AddScoped<IOutboxMessageHandler, PaymentCaptureOutboxHandler>();
         services.AddScoped<IOutboxMessageHandler, PaymentRefundOutboxHandler>();

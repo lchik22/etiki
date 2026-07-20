@@ -79,7 +79,12 @@ public sealed record DriverEarningResponse(
     decimal CommissionPct,
     int GrossTetri,
     int CommissionTetri,
-    int NetTetri);
+    int NetTetri,
+    string PayoutStatus,
+    long? PayoutId,
+    DateOnly? PayoutPeriodFrom,
+    DateOnly? PayoutPeriodTo,
+    DateTime? PayoutPaidAtUtc);
 
 public sealed record DriverEarningsResponse(
     int Total,
@@ -88,6 +93,9 @@ public sealed record DriverEarningsResponse(
     int TotalGrossTetri,
     int TotalCommissionTetri,
     int TotalNetTetri,
+    int UnassignedNetTetri,
+    int PendingNetTetri,
+    int PaidNetTetri,
     IReadOnlyList<DriverEarningResponse> Items);
 
 public static class DriverConsoleDatabase
@@ -502,6 +510,20 @@ public static class DriverConsoleEndpoints
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
+        var bookingIds = rows.Select(row => row.Id).ToList();
+        var payoutRows = await db.PayoutItems
+            .AsNoTracking()
+            .Where(item => bookingIds.Contains(item.BookingId))
+            .Select(item => new
+            {
+                item.BookingId,
+                item.PayoutId,
+                item.Payout.PeriodFrom,
+                item.Payout.PeriodTo,
+                item.Payout.PaidAtUtc,
+            })
+            .ToListAsync(cancellationToken);
+        var payoutByBooking = payoutRows.ToDictionary(row => row.BookingId);
 
         var calculated = new List<DriverEarningResponse>();
         foreach (var row in rows)
@@ -524,6 +546,7 @@ public static class DriverConsoleEndpoints
                 grossTetri,
                 commissionPct,
                 row.CollectedBy);
+            payoutByBooking.TryGetValue(row.Id, out var payout);
             calculated.Add(new DriverEarningResponse(
                 row.Id,
                 row.PublicCode,
@@ -534,7 +557,14 @@ public static class DriverConsoleEndpoints
                 commissionPct,
                 amounts.GrossTetri,
                 amounts.CommissionTetri,
-                amounts.NetTetri));
+                amounts.NetTetri,
+                payout is null
+                    ? "unassigned"
+                    : payout.PaidAtUtc is null ? "pending" : "paid",
+                payout?.PayoutId,
+                payout?.PeriodFrom,
+                payout?.PeriodTo,
+                payout?.PaidAtUtc));
         }
         var items = calculated
             .Skip((page - 1) * pageSize)
@@ -548,6 +578,9 @@ public static class DriverConsoleEndpoints
             calculated.Sum(item => item.GrossTetri),
             calculated.Sum(item => item.CommissionTetri),
             calculated.Sum(item => item.NetTetri),
+            calculated.Where(item => item.PayoutStatus == "unassigned").Sum(item => item.NetTetri),
+            calculated.Where(item => item.PayoutStatus == "pending").Sum(item => item.NetTetri),
+            calculated.Where(item => item.PayoutStatus == "paid").Sum(item => item.NetTetri),
             items));
     }
 

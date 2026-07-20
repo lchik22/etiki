@@ -93,6 +93,11 @@ export interface DriverEarning {
   grossTetri: number;
   commissionTetri: number;
   netTetri: number;
+  payoutStatus: 'unassigned' | 'pending' | 'paid';
+  payoutId: number | null;
+  payoutPeriodFrom: string | null;
+  payoutPeriodTo: string | null;
+  payoutPaidAtUtc: string | null;
 }
 
 export interface DriverEarnings {
@@ -102,6 +107,9 @@ export interface DriverEarnings {
   totalGrossTetri: number;
   totalCommissionTetri: number;
   totalNetTetri: number;
+  unassignedNetTetri: number;
+  pendingNetTetri: number;
+  paidNetTetri: number;
   items: DriverEarning[];
 }
 

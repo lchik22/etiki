@@ -112,6 +112,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/drivers/drivers').then((m) => m.DriversPage),
       },
       {
+        path: 'payouts',
+        loadComponent: () => import('./pages/payouts/payouts').then((m) => m.PayoutsPage),
+      },
+      {
         path: 'drivers/:id',
         loadComponent: () =>
           import('./pages/driver-detail/driver-detail').then((m) => m.DriverDetailPage),

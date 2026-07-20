@@ -91,6 +91,12 @@ public static class RecurringJobsRegistration
             "0 21 * * *",
             utc);
         manager.AddOrUpdate(
+            "weekly-payout-generation",
+            Job.FromExpression<IPayoutGenerationService>(service =>
+                service.GeneratePreviousWeekAsync(CancellationToken.None)),
+            "30 20 * * 0",
+            utc);
+        manager.AddOrUpdate(
             "outbox-retention-purge",
             Job.FromExpression<IOutboxRetentionSweep>(sweep =>
                 sweep.PurgeProcessedAsync(CancellationToken.None)),

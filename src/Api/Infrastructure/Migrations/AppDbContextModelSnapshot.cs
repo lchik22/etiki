@@ -1012,6 +1012,93 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("PaymentEvents");
                 });
 
+            modelBuilder.Entity("Api.Domain.Payout", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("BankReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DriverId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("PaidAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("PeriodFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodTo")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TotalTetri")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DriverId", "PeriodFrom", "PeriodTo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Payouts_Driver_Period");
+
+                    b.ToTable("Payouts", t =>
+                        {
+                            t.HasCheckConstraint("CK_Payouts_SettlementReference", "(\"PaidAtUtc\" IS NULL AND \"BankReference\" IS NULL) OR (\"PaidAtUtc\" IS NOT NULL AND length(btrim(\"BankReference\")) > 0)");
+
+                            t.HasCheckConstraint("CK_Payouts_SevenDayPeriod", "EXTRACT(ISODOW FROM \"PeriodFrom\") = 1 AND \"PeriodTo\" = \"PeriodFrom\" + 6");
+                        });
+                });
+
+            modelBuilder.Entity("Api.Domain.PayoutItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CommissionTetri")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GrossTetri")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NetTetri")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PayoutId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PayoutItems_BookingId");
+
+                    b.HasIndex("PayoutId");
+
+                    b.ToTable("PayoutItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_PayoutItems_ValidAmounts", "\"GrossTetri\" > 0 AND \"CommissionTetri\" >= 0 AND \"CommissionTetri\" <= \"GrossTetri\" AND (\"NetTetri\" = \"GrossTetri\" - \"CommissionTetri\" OR \"NetTetri\" = -\"CommissionTetri\")");
+                        });
+                });
+
             modelBuilder.Entity("Api.Domain.Place", b =>
                 {
                     b.Property<long>("Id")
@@ -1778,6 +1865,36 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("Payment");
                 });
 
+            modelBuilder.Entity("Api.Domain.Payout", b =>
+                {
+                    b.HasOne("Api.Domain.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+                });
+
+            modelBuilder.Entity("Api.Domain.PayoutItem", b =>
+                {
+                    b.HasOne("Api.Domain.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Api.Domain.Payout", "Payout")
+                        .WithMany("Items")
+                        .HasForeignKey("PayoutId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Payout");
+                });
+
             modelBuilder.Entity("Api.Domain.PlaceDriveTime", b =>
                 {
                     b.HasOne("Api.Domain.Place", "FromPlace")
@@ -1959,6 +2076,11 @@ namespace Api.Infrastructure.Migrations
             modelBuilder.Entity("Api.Domain.Driver", b =>
                 {
                     b.Navigation("Vehicles");
+                });
+
+            modelBuilder.Entity("Api.Domain.Payout", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Api.Domain.RouteProduct", b =>

@@ -19,6 +19,7 @@ const ENTITIES = [
   'DriverDocument',
   'DriverApplication',
   'DriverAvailabilityBlock',
+  'Payout',
 ];
 
 @Component({

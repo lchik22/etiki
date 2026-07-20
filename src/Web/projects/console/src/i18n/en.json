@@ -165,6 +165,10 @@
     "commissionTotal": "Commission",
     "netTotal": "Net total",
     "offlineHint": "When you collected the payment, a negative net amount is the commission you owe the platform.",
+    "settlementTitle": "Weekly settlement status",
+    "unassignedTotal": "Not assigned to a payout",
+    "pendingTotal": "Pending settlement",
+    "paidTotal": "Settled",
     "empty": "You have no earnings yet.",
     "emptyHint": "Amounts appear after a trip is completed or a confirmed trip is cancelled with a penalty.",
     "gross": "Gross",
@@ -175,7 +179,44 @@
     "collectedBy": {
       "platform": "Collected by platform",
       "driver": "Collected by you"
+    },
+    "payoutStatus": {
+      "unassigned": "Not yet assigned",
+      "pending": "Pending settlement",
+      "paid": "Settled"
     }
+  },
+  "payouts": {
+    "title": "Payouts",
+    "description": "Review each driver's weekly ledger and record the external settlement reference.",
+    "statusLabel": "Status",
+    "status": {
+      "all": "All payouts",
+      "pending": "Pending",
+      "paid": "Settled"
+    },
+    "directionHint": "A positive total is owed to the driver. A negative total is commission the driver owes the platform; use the bank payment or agreed offset reference when settling it.",
+    "empty": "No payouts match this filter.",
+    "emptyHint": "The weekly ledger is generated after a Georgia-local earning week closes.",
+    "payoutNumber": "Payout #{{id}}",
+    "booking": "Booking",
+    "trip": "Trip",
+    "collection": "Collection",
+    "gross": "Gross",
+    "commission": "Commission",
+    "net": "Net",
+    "cancelled": "Retained cancellation revenue",
+    "collectedBy": {
+      "platform": "Platform",
+      "driver": "Driver"
+    },
+    "bankReference": "Bank or offset reference",
+    "bankReferencePlaceholder": "For example: transfer reference",
+    "markPaid": "Mark settled",
+    "markingPaid": "Marking…",
+    "markedPaid": "The payout was marked as settled.",
+    "paidAt": "Settled at",
+    "total": "{{count}} payouts total"
   },
   "telegramLink": {
     "title": "Connect Telegram",
@@ -330,6 +371,7 @@
     "addons": "Add-ons",
     "prices": "Prices",
     "drivers": "Drivers",
+    "payouts": "Payouts",
     "audit": "Audit",
     "content": "Content"
   },

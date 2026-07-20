@@ -64,6 +64,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Refund> Refunds => Set<Refund>();
 
+    public DbSet<Payout> Payouts => Set<Payout>();
+
+    public DbSet<PayoutItem> PayoutItems => Set<PayoutItem>();
+
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -180,6 +184,52 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.Payment)
                 .WithMany()
                 .HasForeignKey(x => x.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Payout>(entity =>
+        {
+            entity.Property(x => x.BankReference).HasMaxLength(128);
+            entity.HasIndex(x => new { x.DriverId, x.PeriodFrom, x.PeriodTo })
+                .IsUnique()
+                .HasDatabaseName(Payout.UniquePeriodIndexName);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    Payout.ValidPeriodConstraintName,
+                    "EXTRACT(ISODOW FROM \"PeriodFrom\") = 1"
+                    + " AND \"PeriodTo\" = \"PeriodFrom\" + 6");
+                table.HasCheckConstraint(
+                    Payout.SettlementConstraintName,
+                    "(\"PaidAtUtc\" IS NULL AND \"BankReference\" IS NULL)"
+                    + " OR (\"PaidAtUtc\" IS NOT NULL"
+                    + " AND length(btrim(\"BankReference\")) > 0)");
+            });
+            entity.HasOne(x => x.Driver)
+                .WithMany()
+                .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PayoutItem>(entity =>
+        {
+            entity.HasIndex(x => x.BookingId)
+                .IsUnique()
+                .HasDatabaseName(PayoutItem.UniqueBookingIndexName);
+            entity.ToTable(table => table.HasCheckConstraint(
+                PayoutItem.AmountsConstraintName,
+                "\"GrossTetri\" > 0"
+                + " AND \"CommissionTetri\" >= 0"
+                + " AND \"CommissionTetri\" <= \"GrossTetri\""
+                + " AND (\"NetTetri\" = \"GrossTetri\" - \"CommissionTetri\""
+                + " OR \"NetTetri\" = -\"CommissionTetri\")"));
+            entity.HasOne(x => x.Payout)
+                .WithMany(x => x.Items)
+                .HasForeignKey(x => x.PayoutId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Booking)
+                .WithMany()
+                .HasForeignKey(x => x.BookingId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

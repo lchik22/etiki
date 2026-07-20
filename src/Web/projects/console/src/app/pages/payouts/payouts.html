@@ -1,0 +1,196 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h2 class="text-xl font-bold">{{ 'payouts.title' | transloco }}</h2>
+    <p class="mt-1 text-sm text-gray-500">{{ 'payouts.description' | transloco }}</p>
+  </div>
+  <label class="flex flex-col gap-1 text-sm">
+    {{ 'payouts.statusLabel' | transloco }}
+    <select
+      [(ngModel)]="status"
+      (ngModelChange)="applyFilter()"
+      class="rounded border border-gray-300 bg-white px-3 py-2"
+    >
+      <option value="pending">{{ 'payouts.status.pending' | transloco }}</option>
+      <option value="paid">{{ 'payouts.status.paid' | transloco }}</option>
+      <option value="all">{{ 'payouts.status.all' | transloco }}</option>
+    </select>
+  </label>
+</div>
+
+<p class="mt-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900">
+  {{ 'payouts.directionHint' | transloco }}
+</p>
+
+@if (success(); as message) {
+  <p class="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
+    {{ message }}
+  </p>
+}
+@if (error(); as message) {
+  <p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+    {{ message }}
+  </p>
+}
+
+@if (loading()) {
+  <p class="mt-6 text-sm text-gray-500">{{ 'common.loading' | transloco }}</p>
+} @else if (result(); as list) {
+  @if (list.items.length === 0) {
+    <section
+      class="mt-5 rounded-xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center"
+    >
+      <p class="font-medium text-gray-700">{{ 'payouts.empty' | transloco }}</p>
+      <p class="mt-1 text-sm text-gray-500">{{ 'payouts.emptyHint' | transloco }}</p>
+    </section>
+  } @else {
+    <div class="mt-5 space-y-5">
+      @for (payout of list.items; track payout.id) {
+        <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+          <header
+            class="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 p-5"
+          >
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                {{ 'payouts.payoutNumber' | transloco: { id: payout.id } }}
+              </p>
+              <h3 class="mt-1 text-lg font-semibold">{{ payout.driverName }}</h3>
+              <p class="mt-1 text-sm text-gray-500">
+                {{ date(payout.periodFrom) }} – {{ date(payout.periodTo) }}
+              </p>
+            </div>
+            <div class="text-right">
+              <span
+                class="inline-block rounded-full px-2.5 py-1 text-xs font-medium"
+                [class]="
+                  payout.status === 'paid'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-800'
+                "
+              >
+                {{ 'payouts.status.' + payout.status | transloco }}
+              </span>
+              <p class="mt-2 text-2xl font-bold" [class.text-red-700]="payout.totalTetri < 0">
+                {{ formatGel(payout.totalTetri) }} ₾
+              </p>
+            </div>
+          </header>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-left text-sm">
+              <thead class="border-b border-gray-100 bg-gray-50 text-xs uppercase text-gray-500">
+                <tr>
+                  <th class="px-5 py-3">{{ 'payouts.booking' | transloco }}</th>
+                  <th class="px-4 py-3">{{ 'payouts.trip' | transloco }}</th>
+                  <th class="px-4 py-3">{{ 'payouts.collection' | transloco }}</th>
+                  <th class="px-4 py-3 text-right">{{ 'payouts.gross' | transloco }}</th>
+                  <th class="px-4 py-3 text-right">{{ 'payouts.commission' | transloco }}</th>
+                  <th class="px-5 py-3 text-right">{{ 'payouts.net' | transloco }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of payout.items; track item.id) {
+                  <tr class="border-b border-gray-100 last:border-0">
+                    <td class="px-5 py-3">
+                      <a [routerLink]="['/bookings', item.bookingId]" class="font-medium underline">
+                        {{ item.publicCode }}
+                      </a>
+                      @if (item.bookingStatus === 'cancelled_by_traveler') {
+                        <p class="mt-1 text-xs text-amber-700">
+                          {{ 'payouts.cancelled' | transloco }}
+                        </p>
+                      }
+                    </td>
+                    <td class="px-4 py-3">
+                      <p>{{ item.routeTitle }}</p>
+                      <p class="mt-1 text-xs text-gray-400">{{ date(item.travelDate) }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      {{ 'payouts.collectedBy.' + item.collectedBy | transloco }}
+                    </td>
+                    <td class="px-4 py-3 text-right">{{ formatGel(item.grossTetri) }} ₾</td>
+                    <td class="px-4 py-3 text-right">
+                      {{ formatGel(item.commissionTetri) }} ₾
+                      <span class="text-xs text-gray-400">({{ item.commissionPct }}%)</span>
+                    </td>
+                    <td
+                      class="px-5 py-3 text-right font-semibold"
+                      [class.text-red-700]="item.netTetri < 0"
+                    >
+                      {{ formatGel(item.netTetri) }} ₾
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="border-t border-gray-100 bg-gray-50 p-5">
+            @if (payout.status === 'pending') {
+              <div class="flex flex-wrap items-end gap-3">
+                <label class="flex min-w-64 flex-1 flex-col gap-1 text-sm">
+                  {{ 'payouts.bankReference' | transloco }}
+                  <input
+                    type="text"
+                    [(ngModel)]="references[payout.id]"
+                    maxlength="128"
+                    [placeholder]="'payouts.bankReferencePlaceholder' | transloco"
+                    class="rounded border border-gray-300 bg-white px-3 py-2"
+                  />
+                </label>
+                <button
+                  type="button"
+                  (click)="markPaid(payout.id)"
+                  [disabled]="settlingId() !== null || !references[payout.id]?.trim()"
+                  class="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                >
+                  {{
+                    (settlingId() === payout.id ? 'payouts.markingPaid' : 'payouts.markPaid')
+                      | transloco
+                  }}
+                </button>
+              </div>
+            } @else {
+              <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                <div>
+                  <dt class="text-xs text-gray-400">{{ 'payouts.bankReference' | transloco }}</dt>
+                  <dd class="mt-1 font-medium">{{ payout.bankReference }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-400">{{ 'payouts.paidAt' | transloco }}</dt>
+                  <dd class="mt-1 font-medium">
+                    {{ payout.paidAtUtc | date: 'yyyy-MM-dd HH:mm' : '+0400' }}
+                  </dd>
+                </div>
+              </dl>
+            }
+          </footer>
+        </section>
+      }
+    </div>
+  }
+
+  @if (totalPages() > 1) {
+    <div class="mt-5 flex items-center justify-between text-sm text-gray-600">
+      <span>{{ 'payouts.total' | transloco: { count: list.total } }}</span>
+      <span class="flex items-center gap-2">
+        <button
+          type="button"
+          [disabled]="page() <= 1"
+          (click)="goToPage(page() - 1)"
+          class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40"
+        >
+          ←
+        </button>
+        {{ page() }} / {{ totalPages() }}
+        <button
+          type="button"
+          [disabled]="page() >= totalPages()"
+          (click)="goToPage(page() + 1)"
+          class="rounded border border-gray-300 bg-white px-3 py-1.5 disabled:opacity-40"
+        >
+          →
+        </button>
+      </span>
+    </div>
+  }
+}

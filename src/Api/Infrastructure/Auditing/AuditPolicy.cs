@@ -58,6 +58,7 @@ public static class AuditPolicy
         typeof(DriverAvailabilityBlock),
         typeof(ContentPage),
         typeof(Refund),
+        typeof(Payout),
     ];
 
     public static bool IsAudited(Type entityType) => AuditedTypes.Contains(entityType);
