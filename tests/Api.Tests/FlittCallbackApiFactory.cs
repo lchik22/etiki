@@ -103,6 +103,7 @@ public sealed class FlittStatusHandler : HttpMessageHandler
             ["merchant_id"] = FlittCallbackApiFactory.MerchantId,
             ["amount"] = _amountTetri.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["currency"] = _currency,
+            ["reversal_amount"] = "0",
         };
         if (_orderStatus == "approved")
         {

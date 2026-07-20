@@ -41,9 +41,11 @@ public static class PaymentsModule
             .ValidateOnStart();
 
         services.AddScoped<PaymentCallbackIngressService>();
+        services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
         services.AddScoped<IOutboxMessageHandler, PaymentCallbackOutboxHandler>();
         services.AddScoped<IOutboxMessageHandler, PaymentCaptureOutboxHandler>();
         services.AddScoped<IOutboxMessageHandler, PaymentRefundOutboxHandler>();
+        services.AddScoped<IOutboxMessageHandler, PaymentReconciliationAlertHandler>();
 
         if (provider == PaymentProviderNames.Flitt)
         {

@@ -11,6 +11,8 @@ namespace Api.Modules.Payments;
 /// </summary>
 public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> options) : IPaymentGateway
 {
+    private readonly object _sync = new();
+    private readonly ConcurrentDictionary<string, FakePaymentState> _payments = new();
     private readonly ConcurrentDictionary<long, PaymentRefundResult> _refunds = new();
 
     private readonly bool _succeeds = string.Equals(
@@ -29,6 +31,9 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         cancellationToken.ThrowIfCancellationRequested();
 
         var providerReference = ProviderReference(request.PaymentId);
+        _payments.TryAdd(
+            providerReference,
+            new FakePaymentState(request.AmountTetri, PaymentStatus.Pending, 0));
         var redirectUrl = new Uri($"/api/v1/payments/fake/checkout/{request.PaymentId}", UriKind.Relative);
         return Task.FromResult(new PaymentCheckoutSession(redirectUrl, providerReference));
     }
@@ -57,9 +62,22 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
                 "Fake payment callback requires positive paymentId and amountTetri values.");
         }
 
+        var providerReference = ProviderReference(callback.PaymentId);
+        var resolvedStatus = _succeeds ? PaymentStatus.Authorized : PaymentStatus.Failed;
+        _payments.AddOrUpdate(
+            providerReference,
+            _ => new FakePaymentState(callback.AmountTetri, resolvedStatus, 0),
+            (_, current) => current with
+            {
+                AmountTetri = callback.AmountTetri,
+                Status = PaymentTransitionMatrix.CanAdvance(current.Status, resolvedStatus)
+                    ? resolvedStatus
+                    : current.Status,
+            });
+
         return Task.FromResult(new PaymentCallbackResolution(
-            ProviderReference(callback.PaymentId),
-            _succeeds ? PaymentStatus.Authorized : PaymentStatus.Failed,
+            providerReference,
+            resolvedStatus,
             callback.AmountTetri,
             "GEL"));
     }
@@ -77,6 +95,14 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
             throw new PaymentGatewayException("Fake payment capture failed by configuration.");
         }
 
+        _payments.AddOrUpdate(
+            request.ProviderReference,
+            _ => new FakePaymentState(request.AmountTetri, PaymentStatus.Captured, 0),
+            (_, current) => current with
+            {
+                AmountTetri = request.AmountTetri,
+                Status = PaymentStatus.Captured,
+            });
         return Task.FromResult(new PaymentCaptureResult(PaymentStatus.Captured));
     }
 
@@ -109,10 +135,48 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
         }
         cancellationToken.ThrowIfCancellationRequested();
 
-        var result = _succeeds
-            ? new PaymentRefundResult(RefundStatus.Succeeded, $"fake-r{request.RefundId}")
-            : new PaymentRefundResult(RefundStatus.Failed, null);
-        return Task.FromResult(_refunds.GetOrAdd(request.RefundId, result));
+        lock (_sync)
+        {
+            if (_refunds.TryGetValue(request.RefundId, out var existing))
+            {
+                return Task.FromResult(existing);
+            }
+
+            var result = _succeeds
+                ? new PaymentRefundResult(RefundStatus.Succeeded, $"fake-r{request.RefundId}")
+                : new PaymentRefundResult(RefundStatus.Failed, null);
+            _refunds[request.RefundId] = result;
+            if (_succeeds)
+            {
+                _payments.AddOrUpdate(
+                    request.ProviderReference,
+                    _ => new FakePaymentState(
+                        request.PaymentAmountTetri,
+                        request.AmountTetri == request.PaymentAmountTetri
+                            ? PaymentStatus.Voided
+                            : request.CurrentPaymentStatus,
+                        request.AmountTetri),
+                    (_, current) =>
+                    {
+                        var reversedAmountTetri = checked(current.ReversedAmountTetri + request.AmountTetri);
+                        if (reversedAmountTetri > request.PaymentAmountTetri)
+                        {
+                            throw new PaymentGatewayException(
+                                "Refund amount cannot exceed the remaining payment amount.");
+                        }
+
+                        return current with
+                        {
+                            Status = reversedAmountTetri == request.PaymentAmountTetri
+                                ? PaymentStatus.Voided
+                                : current.Status,
+                            ReversedAmountTetri = reversedAmountTetri,
+                        };
+                    });
+            }
+
+            return Task.FromResult(result);
+        }
     }
 
     public Task<PaymentRefundResult> GetRefundStatusAsync(
@@ -136,6 +200,26 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
             : new PaymentRefundResult(RefundStatus.Initiated, null));
     }
 
+    public Task<PaymentGatewayStatus> GetStatusAsync(
+        string providerReference,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateReference(providerReference);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_payments.TryGetValue(providerReference, out var payment))
+        {
+            throw new PaymentGatewayOrderNotFoundException(providerReference);
+        }
+
+        return Task.FromResult(new PaymentGatewayStatus(
+            providerReference,
+            payment.Status,
+            payment.AmountTetri,
+            "GEL",
+            payment.ReversedAmountTetri));
+    }
+
     private static string ProviderReference(long paymentId) => $"fake-p{paymentId}";
 
     private static void ValidateReference(string providerReference)
@@ -155,4 +239,9 @@ public sealed class FakePaymentGateway(IOptions<FakePaymentGatewayOptions> optio
     }
 
     private sealed record FakeCallback(long PaymentId, int AmountTetri);
+
+    private sealed record FakePaymentState(
+        int AmountTetri,
+        PaymentStatus Status,
+        int ReversedAmountTetri);
 }

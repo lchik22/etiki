@@ -1,6 +1,7 @@
 using Api.Infrastructure.Outbox;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
+using Api.Modules.Payments;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.PostgreSql;
@@ -82,6 +83,12 @@ public static class RecurringJobsRegistration
             Job.FromExpression<IFxRateImporter>(importer =>
                 importer.ImportLatestAsync(CancellationToken.None)),
             "15 20 * * *",
+            utc);
+        manager.AddOrUpdate(
+            "payment-reconciliation",
+            Job.FromExpression<IPaymentReconciliationService>(service =>
+                service.ReconcileAsync(CancellationToken.None)),
+            "0 21 * * *",
             utc);
         manager.AddOrUpdate(
             "outbox-retention-purge",

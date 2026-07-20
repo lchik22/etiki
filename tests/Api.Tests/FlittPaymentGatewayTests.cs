@@ -143,6 +143,26 @@ public sealed class FlittPaymentGatewayTests
     }
 
     [Fact]
+    public async Task GetStatusAsync_ShouldReadCaptureAndCumulativeReversalState()
+    {
+        var response = StatusResponse("approved");
+        response["additional_info"] =
+            """{"capture_status":"captured","capture_amount":12500}""";
+        response["reversal_amount"] = "6250";
+        var gateway = CreateGateway(new StubHttpMessageHandler((_, _) =>
+            Task.FromResult(ApiResponse(response))));
+
+        var result = await gateway.GetStatusAsync("etiki-p42");
+
+        result.Should().Be(new PaymentGatewayStatus(
+            "etiki-p42",
+            PaymentStatus.Captured,
+            12_500,
+            "GEL",
+            6_250));
+    }
+
+    [Fact]
     public async Task ResolveCallbackAsync_ShouldRejectUnsignedStatusResponse()
     {
         var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(ApiResponse(
@@ -379,6 +399,7 @@ public sealed class FlittPaymentGatewayTests
             ["merchant_id"] = MerchantId,
             ["amount"] = "12500",
             ["currency"] = "GEL",
+            ["reversal_amount"] = "0",
         };
         if (orderStatus == "approved")
         {

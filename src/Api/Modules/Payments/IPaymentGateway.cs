@@ -30,6 +30,10 @@ public interface IPaymentGateway
     Task<PaymentRefundResult> GetRefundStatusAsync(
         PaymentRefundStatusRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<PaymentGatewayStatus> GetStatusAsync(
+        string providerReference,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record CreatePaymentGatewayRequest(
@@ -64,3 +68,10 @@ public sealed record PaymentRefundStatusRequest(
     int PaymentAmountTetri);
 
 public sealed record PaymentRefundResult(RefundStatus Status, string? ProviderReference);
+
+public sealed record PaymentGatewayStatus(
+    string ProviderReference,
+    PaymentStatus Status,
+    int AmountTetri,
+    string Currency,
+    int ReversedAmountTetri);

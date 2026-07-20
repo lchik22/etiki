@@ -123,6 +123,34 @@ public sealed class FakePaymentGatewayTests
         result.Should().Be(new PaymentRefundResult(RefundStatus.Succeeded, "fake-r7"));
     }
 
+    [Fact]
+    public async Task GetStatusAsync_ShouldReflectCaptureAndReversalOperations()
+    {
+        var gateway = CreateGateway(FakePaymentOutcomes.Success);
+        await gateway.CreateAsync(new CreatePaymentGatewayRequest(
+            42,
+            12_500,
+            new Uri("https://example.test/payment/result"),
+            new Uri("https://example.test/api/v1/payments/callback")));
+        await gateway.ResolveCallbackAsync("""{"paymentId":42,"amountTetri":12500}""");
+        await gateway.CaptureAsync(new CapturePaymentGatewayRequest("fake-p42", 12_500));
+        await gateway.RefundAsync(new RefundPaymentGatewayRequest(
+            7,
+            "fake-p42",
+            6_250,
+            12_500,
+            PaymentStatus.Captured));
+
+        var result = await gateway.GetStatusAsync("fake-p42");
+
+        result.Should().Be(new PaymentGatewayStatus(
+            "fake-p42",
+            PaymentStatus.Captured,
+            12_500,
+            "GEL",
+            6_250));
+    }
+
     private static FakePaymentGateway CreateGateway(string outcome) =>
         new(Options.Create(new FakePaymentGatewayOptions { Outcome = outcome }));
 }

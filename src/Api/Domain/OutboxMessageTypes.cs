@@ -67,6 +67,9 @@ public static class OutboxMessageTypes
     /// bookingId, paymentEventId, captureMessageId, or refundId.
     /// </summary>
     public const string PaymentInitiateRefund = "payment.initiate-refund";
+
+    /// <summary>Recheck and report a gateway/local mismatch. Payload: paymentId.</summary>
+    public const string PaymentReconciliationMismatch = "payment.reconciliation-mismatch";
 }
 
 /// <summary>Discriminates ops-channel alerts within the single ops.alert message type.</summary>

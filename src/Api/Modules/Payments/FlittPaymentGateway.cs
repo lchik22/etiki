@@ -237,10 +237,11 @@ public sealed class FlittPaymentGateway(
             : new PaymentRefundResult(RefundStatus.Initiated, null);
     }
 
-    private async Task<PaymentCallbackResolution> ResolveStatusAsync(
+    public async Task<PaymentGatewayStatus> GetStatusAsync(
         string providerReference,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
+        ValidateProviderReference(providerReference);
         var response = await GetStatusResponseAsync(providerReference, cancellationToken);
 
         var amountTetri = RequiredPositiveInt(response, "amount", "status lookup");
@@ -250,16 +251,20 @@ public sealed class FlittPaymentGateway(
             throw new PaymentGatewayException("Flitt status lookup returned an unexpected currency.");
         }
 
+        var captureStatus = CaptureStatus(response);
         var status = Scalar(response, "order_status") switch
         {
             "created" or "processing" => PaymentStatus.Pending,
-            "approved" => PaymentStatus.Authorized,
+            "approved" when captureStatus == "captured" => PaymentStatus.Captured,
+            "approved" when captureStatus is null or "hold" => PaymentStatus.Authorized,
+            "approved" => throw new PaymentGatewayException(
+                "Flitt status lookup returned an unknown capture status."),
             "expired" or "declined" => PaymentStatus.Failed,
             "reversed" => PaymentStatus.Voided,
             _ => throw new PaymentGatewayException("Flitt status lookup returned an unknown order status."),
         };
 
-        if (status == PaymentStatus.Authorized)
+        if (status is PaymentStatus.Authorized or PaymentStatus.Captured)
         {
             var actualAmount = RequiredPositiveInt(response, "actual_amount", "status lookup");
             var actualCurrency = RequiredScalar(response, "actual_currency", "status lookup");
@@ -273,7 +278,34 @@ public sealed class FlittPaymentGateway(
             }
         }
 
-        return new PaymentCallbackResolution(providerReference, status, amountTetri, currency);
+        var reversedAmountTetri = RequiredNonNegativeInt(
+            response,
+            "reversal_amount",
+            "status lookup");
+        if (reversedAmountTetri > amountTetri)
+        {
+            throw new PaymentGatewayException(
+                "Flitt status lookup returned a reversal amount above the order amount.");
+        }
+
+        return new PaymentGatewayStatus(
+            providerReference,
+            status,
+            amountTetri,
+            currency,
+            reversedAmountTetri);
+    }
+
+    private async Task<PaymentCallbackResolution> ResolveStatusAsync(
+        string providerReference,
+        CancellationToken cancellationToken)
+    {
+        var status = await GetStatusAsync(providerReference, cancellationToken);
+        return new PaymentCallbackResolution(
+            status.ProviderReference,
+            status.Status,
+            status.AmountTetri,
+            status.Currency);
     }
 
     private async Task<JsonElement> GetStatusResponseAsync(
@@ -460,6 +492,38 @@ public sealed class FlittPaymentGateway(
         }
 
         return parsed;
+    }
+
+    private static string? CaptureStatus(JsonElement response)
+    {
+        var additionalInfo = Scalar(response, "additional_info");
+        if (additionalInfo is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(additionalInfo);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("capture_status", out var value)
+                || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            return value.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(value.GetString())
+                    ? value.GetString()
+                    : throw new PaymentGatewayException(
+                        "Flitt status lookup returned an invalid capture status.");
+        }
+        catch (JsonException exception)
+        {
+            throw new PaymentGatewayException(
+                "Flitt status lookup returned invalid additional information.",
+                exception);
+        }
     }
 
     private static string ProviderReference(long paymentId) => $"etiki-p{paymentId}";

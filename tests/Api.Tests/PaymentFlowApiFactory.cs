@@ -128,5 +128,10 @@ public sealed class RecordingPaymentGateway : IPaymentGateway
             : new PaymentRefundResult(RefundStatus.Initiated, null));
     }
 
+    public Task<PaymentGatewayStatus> GetStatusAsync(
+        string providerReference,
+        CancellationToken cancellationToken = default) =>
+        throw new PaymentGatewayOrderNotFoundException(providerReference);
+
     private sealed record FakeCallback(long PaymentId, int AmountTetri);
 }
