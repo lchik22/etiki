@@ -483,7 +483,8 @@ PostgreSQL dump plus the `docs` and `media` buckets to independent S3-compatible
 storage. It retains database dumps for 30 days by default and alerts the
 operations Telegram chat directly on success or failure. Provisioning, the
 first-run check, and the credential-failure drill are documented in
-[`ops/BACKUPS.md`](ops/BACKUPS.md).
+[`ops/BACKUPS.md`](ops/BACKUPS.md); database validation and recovery are
+documented in [`ops/RESTORE.md`](ops/RESTORE.md).
 
 ### GitHub configuration
 

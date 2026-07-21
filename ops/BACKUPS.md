@@ -55,7 +55,8 @@ The storage initializer creates `docs` and `media` if needed and enables
 versioning on `docs`. The manual backup must exit successfully, send the
 Telegram success alert, and create all three provider prefixes. In the provider
 console, download the new object from `<prefix>/postgres/` and retain it for the
-restore drill; do not treat listing the object as proof that it restores.
+procedure in [`RESTORE.md`](RESTORE.md); do not treat listing the object as
+proof that it restores.
 
 After the manual success and failure-alert checks pass, set
 `COMPOSE_PROFILES=backup` in `.env` and redeploy. The profile prevents missing
