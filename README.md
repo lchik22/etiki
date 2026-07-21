@@ -8,7 +8,7 @@ Telegram, and online payment in GEL.
 
 | Tool | Version | Pinned via |
 |---|---|---|
-| .NET SDK | 10.0.301 (LTS) | `global.json` |
+| .NET SDK | 10.0.302 (LTS) | `global.json` |
 | Node | 24.18.0 (LTS "Krypton") | `.nvmrc` |
 | Angular | 22.x | `src/Web/package.json` + committed lockfile |
 | PostgreSQL | 16 | `ops/compose.dev.yml` |

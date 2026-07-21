@@ -5,7 +5,7 @@
 #   SixLaborsLicenseKey="$(cat src/Api/sixlabors.lic)" docker build -f src/Api/Dockerfile \
 #     --secret id=sixlabors,env=SixLaborsLicenseKey .
 # The SDK tag matches global.json — bump both together.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.301 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.302 AS build
 WORKDIR /src
 COPY global.json ./
 COPY src/Api/Api.csproj src/Api/
