@@ -114,8 +114,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
       interval: 10s
@@ -186,6 +186,67 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    logging: *default-logging
+
+  storage-init:
+    image: ${IMAGE_PREFIX:?}/etiki-backup:${IMAGE_TAG:-latest}
+    restart: "no"
+    command: ["/usr/local/bin/ensure-storage"]
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    depends_on:
+      minio:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  backup:
+    image: ${IMAGE_PREFIX:?}/etiki-backup:${IMAGE_TAG:-latest}
+    profiles: ["backup"]
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-etiki}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: ${POSTGRES_DB:-etiki}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-staging}
+      BACKUP_S3_PATH_STYLE: ${BACKUP_S3_PATH_STYLE:-auto}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_CRON: ${BACKUP_CRON:-30 1 * * *}
+      BACKUP_RUN_ON_START: ${BACKUP_RUN_ON_START:-false}
+      BACKUP_ENVIRONMENT: ${BACKUP_ENVIRONMENT:-staging}
+      BACKUP_ALERT_TELEGRAM_TOKEN: ${BACKUP_ALERT_TELEGRAM_TOKEN:-}
+      BACKUP_ALERT_TELEGRAM_CHAT_ID: ${BACKUP_ALERT_TELEGRAM_CHAT_ID:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /etc/crontabs:size=1m,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   umami:

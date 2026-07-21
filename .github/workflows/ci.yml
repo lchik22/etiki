@@ -82,11 +82,12 @@ jobs:
         run: npm audit --audit-level=high
 
   env-template:
-    name: Env template completeness
+    name: Ops validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: ops/check-env-example.sh
+      - run: ops/backup/tests/run.sh
 
   deploy-staging:
     name: Deploy to staging
@@ -149,12 +150,15 @@ jobs:
             --build-arg SENTRY_DSN="$CONSOLE_SENTRY_DSN" \
             --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
             -t "$IMAGE_PREFIX/etiki-console:$GITHUB_SHA" src/Web
+          docker build -f ops/backup/Dockerfile \
+            -t "$IMAGE_PREFIX/etiki-backup:$GITHUB_SHA" .
 
       - name: Push images
         run: |
           docker push "$IMAGE_PREFIX/etiki-api:$GITHUB_SHA"
           docker push "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA"
           docker push "$IMAGE_PREFIX/etiki-console:$GITHUB_SHA"
+          docker push "$IMAGE_PREFIX/etiki-backup:$GITHUB_SHA"
 
       - name: Configure SSH
         env:

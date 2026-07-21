@@ -22,7 +22,7 @@ src/Api/          ASP.NET Core backend (modular monolith) + Dockerfile
 src/Web/          Angular workspace: web (SSR public) + console (CSR admin/driver)
 src/Web/docker/   container builds for the two frontend apps
 tests/Api.Tests/  xUnit + FluentAssertions
-ops/              compose files (dev + staging), Caddyfile, firewall, env checks
+ops/              compose, proxy, firewall, backup, and env tooling
 data/seeds/       CSV seed data (catalog) — loaded by the importer
 ```
 
@@ -404,7 +404,7 @@ a check that every env variable referenced by the ops files is documented in
 ## Staging deployment
 
 A merge to `main` deploys automatically once CI is green: the workflow builds
-the three images (`etiki-api`, `etiki-web`, `etiki-console`), pushes them to
+four images (`etiki-api`, `etiki-web`, `etiki-console`, `etiki-backup`), pushes them to
 GHCR tagged with the git SHA (also used as the Sentry release), then over SSH
 refreshes the ops files on the VM, runs `docker compose pull && up -d`, and
 gracefully reloads Caddy so mounted configuration changes take effect without
@@ -432,7 +432,9 @@ The origin firewall accepts web traffic from Cloudflare's ranges only — see
    `.env.example` — the staging
    section (hosts, `IMAGE_PREFIX`, Sentry DSN, `JWT_SIGNING_KEY`, admin seed
    account, Brevo key, Telegram bot token/username/webhook secret/ops chat id)
-   plus real credentials for postgres, MinIO, and umami. Every deploy checks the
+   plus real credentials for postgres, MinIO, umami, and the independent off-VM
+   backup bucket. Backup credentials and direct Telegram-alert settings are
+   documented in `ops/BACKUPS.md`. Every deploy checks the
    file owner and mode before reading it and stops if either is wrong. Create a Turnstile
    widget restricted to both the public and console staging hostnames, set its public site key as
    the `STAGING_TURNSTILE_SITE_KEY` GitHub repository variable, and set its
@@ -476,6 +478,13 @@ docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml <co
 `.deploy.env` is written by each deploy and pins `IMAGE_TAG`/`SENTRY_RELEASE`
 to the last deployed commit.
 
+The backup container runs nightly outside the application and copies a validated
+PostgreSQL dump plus the `docs` and `media` buckets to independent S3-compatible
+storage. It retains database dumps for 30 days by default and alerts the
+operations Telegram chat directly on success or failure. Provisioning, the
+first-run check, and the credential-failure drill are documented in
+[`ops/BACKUPS.md`](ops/BACKUPS.md).
+
 ### GitHub configuration
 
 | Kind | Name | Value |
@@ -499,6 +508,8 @@ to the last deployed commit.
 - Uptime: UptimeRobot monitor `ETIKI staging /health/live` checks
   `https://staging.etiki.ge/health/live` every 5 minutes, alerting by email —
   this exercises the whole chain (Cloudflare → Caddy → API).
+- Backups: the dedicated backup container sends a direct Telegram result for
+  every nightly run; absence of the expected success alert is an incident.
 - Analytics: self-hosted, cookieless Umami at `UMAMI_HOST`. The public site
   loads the tracker in the browser when `STAGING_UMAMI_HOST`/`STAGING_UMAMI_WEBSITE_ID`
   are set, reporting page views plus the funnel events `view_route`,
