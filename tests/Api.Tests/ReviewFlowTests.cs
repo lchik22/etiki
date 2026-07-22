@@ -198,7 +198,7 @@ public sealed class ReviewFlowTests(ReviewApiFactory factory) : IClassFixture<Re
         var email = factory.Emails.Messages.Should().ContainSingle().Which;
         email.To.Should().Contain("review-traveler-");
         email.Template.Should().Be(OutboxMessageTypes.EmailReviewInvitation);
-        email.TextBody.Should().Contain("single-use link expires in 30 days");
+        email.TextBody.Should().Contain("single-use link expires in 7 days");
         var match = Regex.Match(
             email.TextBody!,
             @"/reviews/submit#token=(\S+)",

@@ -19,7 +19,7 @@ public sealed class ReviewLinkServiceTests
         service.TryReadToken(token, out var bookingId).Should().BeTrue();
         bookingId.Should().Be(42);
 
-        time.UtcNow = time.UtcNow.AddDays(30);
+        time.UtcNow = time.UtcNow.AddDays(7);
         service.TryReadToken(token, out _).Should().BeFalse();
     }
 
@@ -63,7 +63,7 @@ public sealed class ReviewLinkServiceTests
         return new ReviewLinkService(
             provider ?? new EphemeralDataProtectionProvider(),
             timeProvider,
-            Options.Create(new ReviewOptions { TokenLifetimeDays = 30 }),
+            Options.Create(new ReviewOptions { TokenLifetimeDays = 7 }),
             configuration);
     }
 

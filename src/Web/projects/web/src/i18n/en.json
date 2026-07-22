@@ -304,7 +304,7 @@
     "usedTitle": "Review already submitted",
     "usedBody": "This booking's single-use review link has already been used.",
     "invalidTitle": "Review link unavailable",
-    "invalidBody": "This review link is invalid or has expired. Links expire 30 days after the invitation email.",
+    "invalidBody": "This review link is invalid or has expired. Links expire 7 days after the invitation email.",
     "home": "Back to the home page"
   },
   "notFound": {

@@ -48,7 +48,7 @@ public static class ReviewEndpoints
             ReviewSubmissionOutcome.Submitted => TypedResults.Accepted((string?)null),
             ReviewSubmissionOutcome.InvalidOrExpiredToken => TypedResults.Problem(
                 title: "Review link is invalid or expired.",
-                detail: "Review links expire 30 days after they are issued.",
+                detail: "Review links expire 7 days after they are issued.",
                 statusCode: StatusCodes.Status400BadRequest),
             ReviewSubmissionOutcome.BookingIneligible => TypedResults.Problem(
                 title: "Review is unavailable.",

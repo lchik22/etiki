@@ -7,7 +7,7 @@ public sealed class ReviewOptions
 
     public int InvitationDelayHours { get; set; } = 24;
 
-    public int TokenLifetimeDays { get; set; } = 30;
+    public int TokenLifetimeDays { get; set; } = 7;
 
     public int SweepBatchSize { get; set; } = 100;
 }
