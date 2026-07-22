@@ -245,6 +245,8 @@ services:
       - /etc/crontabs:size=1m,mode=0700
     cap_drop:
       - ALL
+    cap_add:
+      - SETGID
     security_opt:
       - no-new-privileges:true
     logging: *default-logging

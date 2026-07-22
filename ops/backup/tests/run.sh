@@ -151,7 +151,7 @@ BACKUP_CRONTAB_PATH="$crontab_path" \
 if [ "$(cat "$crontab_path")" != "15 2 * * * /usr/local/bin/run-backup" ]; then
     fail "the scheduler wrote an unexpected crontab"
 fi
-assert_log "crond -f -l 2 -c"
+assert_log "crond -f -d 2 -c"
 
 if PATH="$workspace/bin:$PATH" \
     BACKUP_CRON="15 2 * * *; touch /tmp/no" \

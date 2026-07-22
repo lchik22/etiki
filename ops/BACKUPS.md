@@ -70,6 +70,11 @@ logs:
 docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml logs --since 26h backup
 ```
 
+The scheduler drops every Linux capability except `SETGID`, which BusyBox cron
+requires to initialize the root job's supplementary groups. Cron writes its
+diagnostics to container stderr so a scheduling failure is visible in these
+Compose logs.
+
 Do not enable `BACKUP_RUN_ON_START` for normal deployment. Restarts and deploys
 should not produce unscheduled full copies; use the explicit one-shot command
 for verification and incident response.

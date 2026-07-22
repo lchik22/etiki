@@ -42,4 +42,4 @@ if [ "${BACKUP_RUN_ON_START:-false}" = "true" ]; then
     /usr/local/bin/run-backup
 fi
 
-exec crond -f -l 2 -c "$(dirname "$crontab_path")"
+exec crond -f -d 2 -c "$(dirname "$crontab_path")"
