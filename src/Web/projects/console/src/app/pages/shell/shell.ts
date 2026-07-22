@@ -22,6 +22,7 @@ export class ShellPage {
     'prices',
     'drivers',
     'payouts',
+    'reviews',
     'content',
     'audit',
   ];

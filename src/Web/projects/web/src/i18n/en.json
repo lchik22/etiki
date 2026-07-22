@@ -278,6 +278,35 @@
     "successTitle": "Application received",
     "successBody": "Thanks for applying. We read every application and will get in touch."
   },
+  "reviews": {
+    "title": "Traveler reviews",
+    "summary": "{{rating}}/5 · {{count}} verified reviews",
+    "rating": "{{rating}} out of 5 stars",
+    "routeEmpty": "No traveler reviews yet. Reviews appear here only after a completed trip and moderation.",
+    "driverEmptyTitle": "New driver — verified by us",
+    "driverEmptyBody": "This driver has completed our vetting process. Traveler reviews will appear after their first moderated trip review."
+  },
+  "reviewSubmit": {
+    "metaTitle": "Review your ETIKI trip",
+    "metaDescription": "Share feedback about your completed ETIKI trip.",
+    "title": "How was your trip?",
+    "description": "Your review will be checked before it appears on the driver and route pages.",
+    "rating": "Overall rating",
+    "ratingValue": "{{rating}} stars",
+    "ratingRequired": "Choose a rating from 1 to 5.",
+    "text": "Your review",
+    "textHint": "Describe what future travelers would find useful. Maximum 2,000 characters.",
+    "submit": "Submit review",
+    "submitting": "Submitting…",
+    "failed": "The review could not be submitted. Please try again.",
+    "successTitle": "Thank you",
+    "successBody": "Your review is in the moderation queue. It will appear publicly after approval.",
+    "usedTitle": "Review already submitted",
+    "usedBody": "This booking's single-use review link has already been used.",
+    "invalidTitle": "Review link unavailable",
+    "invalidBody": "This review link is invalid or has expired. Links expire 30 days after the invitation email.",
+    "home": "Back to the home page"
+  },
   "notFound": {
     "code": "404",
     "title": "Page not found",

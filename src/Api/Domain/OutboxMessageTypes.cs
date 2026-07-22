@@ -38,6 +38,9 @@ public static class OutboxMessageTypes
     /// <summary>Traveler email: the confirmed trip starts in about 24 hours. Payload: bookingId.</summary>
     public const string EmailTripReminder = "email.trip-reminder";
 
+    /// <summary>Traveler email: submit one review for a completed booking. Payload: bookingId.</summary>
+    public const string EmailReviewInvitation = "email.review-invitation";
+
     /// <summary>Traveler email: GEL payment receipt after capture. Payload: bookingId.</summary>
     public const string EmailPaymentReceipt = "email.payment-receipt";
 

@@ -40,6 +40,9 @@ public static class AuditPolicy
         // The trail records that the body changed, not a copy of every revision:
         // a full document per edit would make the audit log a second content store.
         [typeof(ContentPage)] = [nameof(ContentPage.BodyMarkdown)],
+        // Traveler-authored prose may contain personal details; moderation
+        // history needs the state change, not a second copy of that prose.
+        [typeof(Review)] = [nameof(Review.Text)],
     };
 
     private static readonly HashSet<Type> AuditedTypes =
@@ -59,6 +62,7 @@ public static class AuditPolicy
         typeof(ContentPage),
         typeof(Refund),
         typeof(Payout),
+        typeof(Review),
     ];
 
     public static bool IsAudited(Type entityType) => AuditedTypes.Contains(entityType);

@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 
-import { CatalogApi, PublicDriver } from './catalog-api';
+import { CatalogApi, PublicDriver, PublicDriverDetail } from './catalog-api';
 
 /**
  * Resolves the active driver list before activation so the directory renders on
@@ -21,7 +21,7 @@ export const driversResolver: ResolveFn<PublicDriver[]> = async () => {
  * who is not active, resolves to null so the profile can render a not-found
  * state instead of failing navigation.
  */
-export const driverResolver: ResolveFn<PublicDriver | null> = async (
+export const driverResolver: ResolveFn<PublicDriverDetail | null> = async (
   snapshot: ActivatedRouteSnapshot,
 ) => {
   const id = Number(snapshot.paramMap.get('id'));

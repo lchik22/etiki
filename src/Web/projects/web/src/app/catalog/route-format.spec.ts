@@ -30,6 +30,8 @@ function route(departure: Place, stopPlaces: Place[]): RouteDetail {
     departurePlace: departure,
     stops: stopPlaces.map((p, i) => ({ order: i + 1, stayMinutes: 0, noteEn: null, place: p })),
     prices: [],
+    reviewSummary: { reviewCount: 0, averageRating: null },
+    reviews: [],
   };
 }
 

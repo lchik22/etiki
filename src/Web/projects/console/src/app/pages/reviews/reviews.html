@@ -1,0 +1,62 @@
+<section class="mx-auto max-w-5xl rounded-lg bg-white p-6 shadow-sm">
+  <div>
+    <h2 class="text-xl font-bold">{{ 'reviews.title' | transloco }}</h2>
+    <p class="mt-1 text-sm text-gray-600">{{ 'reviews.description' | transloco }}</p>
+  </div>
+
+  @if (error()) {
+    <p class="mt-4 rounded bg-red-50 p-3 text-sm text-red-800" role="alert">
+      {{ 'common.error' | transloco }}
+    </p>
+  }
+
+  @if (loading()) {
+    <p class="mt-6 text-sm text-gray-500">{{ 'common.loading' | transloco }}</p>
+  } @else if (reviews().length === 0) {
+    <p
+      class="mt-6 rounded border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500"
+    >
+      {{ 'reviews.empty' | transloco }}
+    </p>
+  } @else {
+    <ul class="mt-6 space-y-4">
+      @for (review of reviews(); track review.id) {
+        <li class="rounded-lg border border-gray-200 p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p class="font-semibold text-gray-900">{{ review.driverName }}</p>
+              <p class="mt-1 text-sm text-gray-500">
+                {{ review.routeTitle }} · {{ review.bookingCode }} ·
+                {{ review.submittedAtUtc | date: 'yyyy-MM-dd HH:mm' : '+0400' }}
+              </p>
+            </div>
+            <span
+              class="tracking-wide text-amber-600"
+              [attr.aria-label]="'reviews.rating' | transloco: { rating: review.rating }"
+              >{{ stars(review.rating) }}</span
+            >
+          </div>
+          <p class="mt-4 whitespace-pre-line text-gray-700">{{ review.text }}</p>
+          <div class="mt-5 flex gap-3 border-t border-gray-100 pt-4">
+            <button
+              type="button"
+              [disabled]="working() !== null"
+              (click)="approve(review)"
+              class="rounded bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {{ 'reviews.approve' | transloco }}
+            </button>
+            <button
+              type="button"
+              [disabled]="working() !== null"
+              (click)="reject(review)"
+              class="rounded border border-red-300 px-4 py-2 text-sm font-semibold text-red-800 disabled:opacity-50"
+            >
+              {{ 'reviews.reject' | transloco }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

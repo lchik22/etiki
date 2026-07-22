@@ -27,6 +27,7 @@ public class RecurringJobsTests(HangfireApiFactory factory) : IClassFixture<Hang
         jobs["booking-payment-abandon"].Cron.Should().Be("* * * * *");
         jobs["booking-trip-reminders"].Cron.Should().Be("*/15 * * * *");
         jobs["booking-auto-complete"].Cron.Should().Be("0 * * * *");
+        jobs["review-invitations"].Cron.Should().Be("*/15 * * * *");
         jobs["nbg-fx-rate-import"].Cron.Should().Be("15 20 * * *");
         jobs["payment-reconciliation"].Cron.Should().Be("0 21 * * *");
         jobs["weekly-payout-generation"].Cron.Should().Be("30 20 * * 0");

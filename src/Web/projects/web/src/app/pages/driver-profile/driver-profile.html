@@ -77,15 +77,46 @@
       </section>
     }
 
-    <!-- Reviews are moderated before publication, so the section renders its
-         empty state until approved reviews exist for this driver. -->
     <section class="mt-8">
-      <h2 class="text-xl font-semibold text-gray-900">{{ 'driverProfile.reviews' | transloco }}</h2>
-      <p
-        class="mt-3 rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500"
-      >
-        {{ 'driverProfile.reviewsEmpty' | transloco }}
-      </p>
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-xl font-semibold text-gray-900">{{ 'reviews.title' | transloco }}</h2>
+        @if (driver.reviewSummary.averageRating !== null) {
+          <p class="text-sm font-medium text-gray-700">
+            {{
+              'reviews.summary'
+                | transloco
+                  : {
+                      rating: driver.reviewSummary.averageRating,
+                      count: driver.reviewSummary.reviewCount,
+                    }
+            }}
+          </p>
+        }
+      </div>
+      @if (driver.reviews.length) {
+        <ul class="mt-4 space-y-4">
+          @for (review of driver.reviews; track $index) {
+            <li class="rounded-lg border border-gray-200 p-5">
+              <div class="flex items-center justify-between gap-4">
+                <span
+                  class="tracking-wide text-amber-600"
+                  [attr.aria-label]="'reviews.rating' | transloco: { rating: review.rating }"
+                  >{{ stars(review.rating) }}</span
+                >
+                <time class="text-xs text-gray-500" [attr.datetime]="review.submittedAtUtc">
+                  {{ review.submittedAtUtc | date: 'mediumDate' : '+0400' }}
+                </time>
+              </div>
+              <p class="mt-3 whitespace-pre-line text-sm text-gray-700">{{ review.text }}</p>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="mt-3 rounded-lg border border-dashed border-gray-300 p-6 text-center">
+          <p class="font-semibold text-gray-800">{{ 'reviews.driverEmptyTitle' | transloco }}</p>
+          <p class="mt-1 text-sm text-gray-500">{{ 'reviews.driverEmptyBody' | transloco }}</p>
+        </div>
+      }
     </section>
 
     <div class="mt-10 border-t border-gray-200 pt-8 text-center">

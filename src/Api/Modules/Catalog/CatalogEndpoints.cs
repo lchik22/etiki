@@ -42,6 +42,10 @@ public record PlaceResponse(
 
 public record RouteStopResponse(int Order, int StayMinutes, string? NoteEn, PlaceResponse Place);
 
+public record PublicReviewResponse(int Rating, string Text, DateTime SubmittedAtUtc);
+
+public record ReviewSummaryResponse(int ReviewCount, decimal? AverageRating);
+
 public record RouteDetailResponse(
     string Slug,
     string TitleEn,
@@ -52,7 +56,9 @@ public record RouteDetailResponse(
     int? ActiveMonthTo,
     PlaceResponse DeparturePlace,
     IReadOnlyList<RouteStopResponse> Stops,
-    IReadOnlyList<RoutePriceResponse> Prices);
+    IReadOnlyList<RoutePriceResponse> Prices,
+    ReviewSummaryResponse ReviewSummary,
+    IReadOnlyList<PublicReviewResponse> Reviews);
 
 public record AddOnResponse(string Code, string NameEn, int PriceTetri, string PriceGel);
 
@@ -76,6 +82,16 @@ public record PublicDriverResponse(
     string[] Languages,
     string? Photo,
     IReadOnlyList<PublicVehicleResponse> Vehicles);
+
+public record PublicDriverDetailResponse(
+    long Id,
+    string DisplayName,
+    string? BioEn,
+    string[] Languages,
+    string? Photo,
+    IReadOnlyList<PublicVehicleResponse> Vehicles,
+    ReviewSummaryResponse ReviewSummary,
+    IReadOnlyList<PublicReviewResponse> Reviews);
 
 public static class CatalogEndpoints
 {
@@ -205,6 +221,19 @@ public static class CatalogEndpoints
             return TypedResults.NotFound();
         }
 
+        var reviews = await db.Reviews
+            .AsNoTracking()
+            .Where(review =>
+                review.RouteProductId == route.Id
+                && review.Status == ReviewStatus.Approved)
+            .OrderByDescending(review => review.SubmittedAtUtc)
+            .ThenByDescending(review => review.Id)
+            .Select(review => new PublicReviewResponse(
+                review.Rating,
+                review.Text,
+                review.SubmittedAtUtc))
+            .ToListAsync(cancellationToken);
+
         var response = new RouteDetailResponse(
             route.Slug,
             route.TitleEn,
@@ -225,7 +254,9 @@ public static class CatalogEndpoints
                     p.VehicleClass.MaxPax,
                     p.PriceTetri,
                     FormatGel(p.PriceTetri)))
-                .ToList());
+                .ToList(),
+            Summarize(reviews),
+            reviews);
 
         return TypedResults.Ok(response);
     }
@@ -280,8 +311,33 @@ public static class CatalogEndpoints
             .Where(d => d.Id == id && d.Status == DriverStatus.Active)
             .Select(ToPublicDriver)
             .SingleOrDefaultAsync(cancellationToken);
+        if (driver is null)
+        {
+            return TypedResults.NotFound();
+        }
 
-        return driver is null ? TypedResults.NotFound() : TypedResults.Ok(driver);
+        var reviews = await db.Reviews
+            .AsNoTracking()
+            .Where(review =>
+                review.DriverId == driver.Id
+                && review.Status == ReviewStatus.Approved)
+            .OrderByDescending(review => review.SubmittedAtUtc)
+            .ThenByDescending(review => review.Id)
+            .Select(review => new PublicReviewResponse(
+                review.Rating,
+                review.Text,
+                review.SubmittedAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return TypedResults.Ok(new PublicDriverDetailResponse(
+            driver.Id,
+            driver.DisplayName,
+            driver.BioEn,
+            driver.Languages,
+            driver.Photo,
+            driver.Vehicles,
+            Summarize(reviews),
+            reviews));
     }
 
     private static PlaceResponse ToPlaceResponse(Place place) => new(
@@ -309,4 +365,11 @@ public static class CatalogEndpoints
     /// <summary>Formats integer tetri as a GEL amount with two decimals (e.g. 12550 → "125.50").</summary>
     private static string FormatGel(int tetri) =>
         (tetri / 100m).ToString("0.00", CultureInfo.InvariantCulture);
+
+    private static ReviewSummaryResponse Summarize(IReadOnlyList<PublicReviewResponse> reviews) =>
+        new(
+            reviews.Count,
+            reviews.Count == 0
+                ? null
+                : decimal.Round(reviews.Average(review => (decimal)review.Rating), 2));
 }

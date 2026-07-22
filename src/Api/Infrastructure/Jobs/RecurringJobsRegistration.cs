@@ -2,6 +2,7 @@ using Api.Infrastructure.Outbox;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
 using Api.Modules.Payments;
+using Api.Modules.Reviews;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.PostgreSql;
@@ -77,6 +78,12 @@ public static class RecurringJobsRegistration
             Job.FromExpression<IBookingSweepService>(sweep =>
                 sweep.CompleteTripsAsync(CancellationToken.None)),
             Cron.Hourly(),
+            utc);
+        manager.AddOrUpdate(
+            "review-invitations",
+            Job.FromExpression<IReviewSweepService>(sweep =>
+                sweep.SendInvitationsAsync(CancellationToken.None)),
+            "*/15 * * * *",
             utc);
         manager.AddOrUpdate(
             "nbg-fx-rate-import",

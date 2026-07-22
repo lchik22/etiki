@@ -374,6 +374,7 @@
     "prices": "Prices",
     "drivers": "Drivers",
     "payouts": "Payouts",
+    "reviews": "Reviews",
     "audit": "Audit",
     "content": "Content"
   },
@@ -572,6 +573,15 @@
     "hide": "Hide",
     "total": "{{count}} entries",
     "system": "system"
+  },
+  "reviews": {
+    "title": "Review moderation",
+    "description": "Approve verified traveler reviews for publication, or reject them with an internal reason.",
+    "empty": "No reviews are waiting for moderation.",
+    "rating": "{{rating}} out of 5 stars",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectPrompt": "Why is this review being rejected?"
   },
   "content": {
     "title": "Content",

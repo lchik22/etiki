@@ -48,6 +48,17 @@ export interface RoutePrice {
   priceGel: string;
 }
 
+export interface PublicReview {
+  rating: number;
+  text: string;
+  submittedAtUtc: string;
+}
+
+export interface ReviewSummary {
+  reviewCount: number;
+  averageRating: number | null;
+}
+
 export interface RouteDetail {
   slug: string;
   titleEn: string;
@@ -59,6 +70,8 @@ export interface RouteDetail {
   departurePlace: Place;
   stops: RouteStop[];
   prices: RoutePrice[];
+  reviewSummary: ReviewSummary;
+  reviews: PublicReview[];
 }
 
 export interface PublicVehicle {
@@ -80,6 +93,11 @@ export interface PublicDriver {
   vehicles: PublicVehicle[];
 }
 
+export interface PublicDriverDetail extends PublicDriver {
+  reviewSummary: ReviewSummary;
+  reviews: PublicReview[];
+}
+
 /** Read access to the published catalog for the public marketing pages. */
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
@@ -99,7 +117,7 @@ export class CatalogApi {
     return firstValueFrom(this.http.get<PublicDriver[]>('/api/v1/drivers'));
   }
 
-  driver(id: number): Promise<PublicDriver> {
-    return firstValueFrom(this.http.get<PublicDriver>(`/api/v1/drivers/${id}`));
+  driver(id: number): Promise<PublicDriverDetail> {
+    return firstValueFrom(this.http.get<PublicDriverDetail>(`/api/v1/drivers/${id}`));
   }
 }

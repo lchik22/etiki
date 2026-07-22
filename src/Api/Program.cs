@@ -14,6 +14,7 @@ using Api.Modules.Identity;
 using Api.Modules.Notifications;
 using Api.Modules.Ops;
 using Api.Modules.Payments;
+using Api.Modules.Reviews;
 using FluentValidation;
 using Hangfire;
 using Microsoft.AspNetCore.DataProtection;
@@ -112,6 +113,7 @@ try
     builder.Services.AddOutbox(builder.Configuration);
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
+    builder.Services.AddReviewsModule(builder.Configuration);
     builder.Services.AddContentModule();
     builder.Services.AddOpsModule();
     builder.Services.AddPaymentsModule(builder.Configuration);
@@ -181,6 +183,7 @@ try
     app.MapLeadEndpoints();
     app.MapMediaEndpoints();
     app.MapAuditEndpoints();
+    app.MapReviewEndpoints();
 
     // Deployment applies the full migration chain at startup when enabled
     // (dev/staging); environments that migrate out of band leave this off and

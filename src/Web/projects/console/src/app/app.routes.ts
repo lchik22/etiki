@@ -15,8 +15,7 @@ export const routes: Routes = [
   },
   {
     path: 'verify-email',
-    loadComponent: () =>
-      import('./pages/verify-email/verify-email').then((m) => m.VerifyEmailPage),
+    loadComponent: () => import('./pages/verify-email/verify-email').then((m) => m.VerifyEmailPage),
   },
   {
     path: 'pending',
@@ -123,6 +122,10 @@ export const routes: Routes = [
       {
         path: 'content',
         loadComponent: () => import('./pages/content/content').then((m) => m.ContentPage),
+      },
+      {
+        path: 'reviews',
+        loadComponent: () => import('./pages/reviews/reviews').then((m) => m.ReviewsPage),
       },
       {
         // 'new' is matched before the :id route, so it cannot be read as an id.

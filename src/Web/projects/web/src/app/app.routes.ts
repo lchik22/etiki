@@ -67,6 +67,11 @@ export const routes: Routes = [
           import('./pages/manage-booking/manage-booking').then((m) => m.ManageBookingPage),
       },
       {
+        path: 'reviews/submit',
+        loadComponent: () =>
+          import('./pages/submit-review/submit-review').then((m) => m.SubmitReviewPage),
+      },
+      {
         path: 'custom-trip',
         loadComponent: () =>
           import('./pages/custom-trip/custom-trip').then((m) => m.CustomTripPage),

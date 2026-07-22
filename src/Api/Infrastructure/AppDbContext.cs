@@ -68,6 +68,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<PayoutItem> PayoutItems => Set<PayoutItem>();
 
+    public DbSet<Review> Reviews => Set<Review>();
+
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -113,6 +115,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureCatalog(modelBuilder);
         ConfigureBooking(modelBuilder);
         ConfigurePayments(modelBuilder);
+        ConfigureReviews(modelBuilder);
 
         modelBuilder.Entity<AuditLogEntry>(entity =>
         {
@@ -128,6 +131,61 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.AdminUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureReviews(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Review>(entity =>
+        {
+            entity.Property(x => x.Text).HasMaxLength(2000);
+            entity.Property(x => x.Status)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .IsConcurrencyToken();
+            entity.Property(x => x.RejectionReason).HasMaxLength(512);
+            entity.HasIndex(x => x.BookingId)
+                .IsUnique()
+                .HasDatabaseName(Review.OnePerBookingIndexName);
+            entity.HasIndex(x => new { x.Status, x.SubmittedAtUtc });
+            entity.HasIndex(x => new { x.DriverId, x.Status, x.SubmittedAtUtc });
+            entity.HasIndex(x => new { x.RouteProductId, x.Status, x.SubmittedAtUtc });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    Review.ValidRatingConstraintName,
+                    "\"Rating\" BETWEEN 1 AND 5");
+                table.HasCheckConstraint(
+                    Review.ValidModerationConstraintName,
+                    "(\"Status\" = 'Pending'"
+                    + " AND \"ModeratedAtUtc\" IS NULL"
+                    + " AND \"ModeratedByUserId\" IS NULL"
+                    + " AND \"RejectionReason\" IS NULL)"
+                    + " OR (\"Status\" = 'Approved'"
+                    + " AND \"ModeratedAtUtc\" IS NOT NULL"
+                    + " AND \"ModeratedByUserId\" IS NOT NULL"
+                    + " AND \"RejectionReason\" IS NULL)"
+                    + " OR (\"Status\" = 'Rejected'"
+                    + " AND \"ModeratedAtUtc\" IS NOT NULL"
+                    + " AND \"ModeratedByUserId\" IS NOT NULL"
+                    + " AND length(btrim(\"RejectionReason\")) > 0)");
+            });
+            entity.HasOne(x => x.Booking)
+                .WithMany()
+                .HasForeignKey(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Driver)
+                .WithMany()
+                .HasForeignKey(x => x.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.RouteProduct)
+                .WithMany()
+                .HasForeignKey(x => x.RouteProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ModeratedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ModeratedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 

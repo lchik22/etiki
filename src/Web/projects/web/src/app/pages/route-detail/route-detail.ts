@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -9,13 +10,14 @@ import { DisplayCurrency } from '../../core/display-currency';
 import { markNotFound } from '../../core/not-found-response';
 import { DEFAULT_LOCALE } from '../../locales';
 import { SeoService } from '../../seo.service';
+import { aggregateRatingJsonLd } from '../../reviews/review-jsonld';
 import { RouteMap } from '../../shared/route-map/route-map';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'app-route-detail',
-  imports: [RouterLink, TranslocoPipe, SiteFooter, SiteHeader, RouteMap],
+  imports: [DatePipe, RouterLink, TranslocoPipe, SiteFooter, SiteHeader, RouteMap],
   templateUrl: './route-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -64,6 +66,7 @@ export class RouteDetailPage {
     const route = this.route!;
     const url = seo.absoluteUrlFor(`routes/${route.slug}`);
     const brand = transloco.translate('brand.name');
+    const aggregateRating = aggregateRatingJsonLd(route.reviewSummary);
 
     const faq: [string, string][] = [
       [
@@ -95,6 +98,7 @@ export class RouteDetailPage {
         url,
         inLanguage: DEFAULT_LOCALE,
         provider: { '@type': 'Organization', name: brand },
+        ...(aggregateRating ? { aggregateRating } : {}),
         ...(route.stops.length
           ? {
               itinerary: {
@@ -150,5 +154,9 @@ export class RouteDetailPage {
 
   protected bookQueryParams(): Record<string, string> {
     return this.route ? { route: this.route.slug } : {};
+  }
+
+  protected stars(rating: number): string {
+    return '★'.repeat(rating);
   }
 }
