@@ -20,6 +20,7 @@ public sealed record BookingSubmitRequest(
     string Locale,
     string DispatchMode,
     long? DirectDriverId,
+    bool AcceptedTermsAndPrivacy,
     string TurnstileToken);
 
 public sealed class BookingSubmitRequestValidator : AbstractValidator<BookingSubmitRequest>
@@ -67,6 +68,9 @@ public sealed class BookingSubmitRequestValidator : AbstractValidator<BookingSub
         RuleFor(request => request.DirectDriverId)
             .Null()
             .When(request => request.DispatchMode == "broadcast");
+        RuleFor(request => request.AcceptedTermsAndPrivacy)
+            .Equal(true)
+            .WithMessage("Terms and privacy consent is required.");
         RuleFor(request => request.TurnstileToken).NotEmpty().MaximumLength(2048);
         RuleFor(request => request).Custom((request, context) =>
         {

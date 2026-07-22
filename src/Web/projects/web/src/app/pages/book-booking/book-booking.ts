@@ -64,6 +64,9 @@ export class BookBookingPage {
     contactPhone: ['', Validators.required],
     dispatchMode: ['broadcast' as 'direct' | 'broadcast'],
     directDriverId: [''],
+    // Consent is requested only after a quote is shown, so it is enforced by
+    // submit rather than making the pre-consent quote form invalid.
+    acceptedTermsAndPrivacy: [false],
   });
 
   constructor() {
@@ -142,7 +145,13 @@ export class BookBookingPage {
   }
 
   protected async submit(): Promise<void> {
-    if (!this.quote() || !this.turnstileToken || this.working()) return;
+    if (
+      !this.quote() ||
+      !this.form.controls.acceptedTermsAndPrivacy.value ||
+      !this.turnstileToken ||
+      this.working()
+    )
+      return;
     const request = this.buildRequest(this.turnstileToken);
     if (!request) return;
     this.working.set(true);
@@ -198,6 +207,7 @@ export class BookBookingPage {
       locale: 'en',
       dispatchMode: value.dispatchMode,
       directDriverId,
+      acceptedTermsAndPrivacy: value.acceptedTermsAndPrivacy,
       turnstileToken,
     };
   }

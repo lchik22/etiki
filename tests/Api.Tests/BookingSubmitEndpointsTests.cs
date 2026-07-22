@@ -52,6 +52,18 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
             booking.TotalTetri.Should().Be(13_300);
             booking.AddOns.Should().ContainSingle().Which.PriceTetri.Should().Be(750);
 
+            var consent = await db.ConsentRecords
+                .Where(record => record.BookingId == booking.Id)
+                .ToListAsync();
+            consent.Select(record => record.Kind)
+                .Should().BeEquivalentTo([ConsentKind.Terms, ConsentKind.Privacy]);
+            consent.Should().OnlyContain(record =>
+                record.Context == ConsentContext.Booking
+                && record.PolicyVersion == "TODO(lasha)"
+                && record.SubjectEmail == request.ContactEmail.ToUpperInvariant()
+                && record.SubjectUserId == null);
+            consent.Select(record => record.AtUtc).Distinct().Should().ContainSingle();
+
             using var snapshot = JsonDocument.Parse(booking.PriceSnapshotJson);
             snapshot.RootElement.GetProperty("totalTetri").GetInt32().Should().Be(13_300);
             snapshot.RootElement.GetProperty("addOns")[0].GetProperty("code").GetString()
@@ -207,6 +219,21 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
         (await BookingExistsAsync(request.ContactEmail)).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Submit_ShouldRejectWithoutConsent_BeforeVerificationOrBookingCreation()
+    {
+        var seed = await SeedBookableSelectionAsync();
+        var request = CreateRequest(seed) with { AcceptedTermsAndPrivacy = false };
+        factory.Turnstile.Reset();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/v1/bookings", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Turnstile.CallCount.Should().Be(0);
+        (await BookingExistsAsync(request.ContactEmail)).Should().BeFalse();
+    }
+
     private async Task<BookableSeed> SeedBookableSelectionAsync()
     {
         var suffix = Guid.NewGuid().ToString("n");
@@ -289,6 +316,7 @@ public class BookingSubmitEndpointsTests(PostgresApiFactory factory)
             "en",
             "direct",
             seed.DriverId,
+            true,
             "test-turnstile-token");
     }
 

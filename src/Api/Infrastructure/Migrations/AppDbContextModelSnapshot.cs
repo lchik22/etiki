@@ -477,6 +477,57 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("BookingStateTransitions");
                 });
 
+            modelBuilder.Entity("Api.Domain.ConsentRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("BookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SubjectEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<long?>("SubjectUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "Kind")
+                        .IsUnique();
+
+                    b.HasIndex("SubjectEmail", "AtUtc");
+
+                    b.HasIndex("SubjectUserId", "AtUtc");
+
+                    b.ToTable("ConsentRecords", t =>
+                        {
+                            t.HasCheckConstraint("CK_ConsentRecords_SubjectByContext", "(\"Context\" = 'Signup' AND \"SubjectUserId\" IS NOT NULL AND \"BookingId\" IS NULL AND \"SubjectEmail\" IS NULL) OR (\"Context\" = 'Booking' AND \"SubjectUserId\" IS NULL AND \"BookingId\" IS NOT NULL AND length(btrim(\"SubjectEmail\")) > 0)");
+                        });
+                });
+
             modelBuilder.Entity("Api.Domain.ContentPage", b =>
                 {
                     b.Property<long>("Id")
@@ -1872,6 +1923,23 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("Api.Domain.ConsentRecord", b =>
+                {
+                    b.HasOne("Api.Domain.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Api.Domain.AppUser", "SubjectUser")
+                        .WithMany()
+                        .HasForeignKey("SubjectUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("SubjectUser");
                 });
 
             modelBuilder.Entity("Api.Domain.Driver", b =>

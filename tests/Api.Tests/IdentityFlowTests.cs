@@ -1,10 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using Api.Domain;
+using Api.Infrastructure;
 using Api.Infrastructure.Turnstile;
 using Api.Modules.Identity;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests;
 
@@ -24,8 +28,32 @@ public class IdentityFlowTests(PostgresApiFactory factory)
 
         // Register.
         var register = await client.PostAsJsonAsync(
-            "/api/v1/auth/register", new { email, password, turnstileToken = "verified-token" });
+            "/api/v1/auth/register",
+            new
+            {
+                email,
+                password,
+                acceptedTermsAndPrivacy = true,
+                turnstileToken = "verified-token",
+            });
         register.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var records = await db.ConsentRecords
+                .Where(record => record.SubjectUserId != null
+                    && record.SubjectUser!.Email == email)
+                .ToListAsync();
+            records.Select(record => record.Kind)
+                .Should().BeEquivalentTo([ConsentKind.Terms, ConsentKind.Privacy]);
+            records.Should().OnlyContain(record =>
+                record.Context == ConsentContext.Signup
+                && record.PolicyVersion == "TODO(lasha)"
+                && record.SubjectEmail == null
+                && record.BookingId == null);
+            records.Select(record => record.AtUtc).Distinct().Should().ContainSingle();
+        }
 
         // Login is refused until the email is verified.
         var earlyLogin = await client.PostAsJsonAsync(
@@ -116,12 +144,24 @@ public class IdentityFlowTests(PostgresApiFactory factory)
         const string email = "duplicate@example.test";
         var first = await client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { email, password = "Traveler#Pass1", turnstileToken = "verified-token" });
+            new
+            {
+                email,
+                password = "Traveler#Pass1",
+                acceptedTermsAndPrivacy = true,
+                turnstileToken = "verified-token",
+            });
         first.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var second = await client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { email, password = "Traveler#Pass1", turnstileToken = "verified-token" });
+            new
+            {
+                email,
+                password = "Traveler#Pass1",
+                acceptedTermsAndPrivacy = true,
+                turnstileToken = "verified-token",
+            });
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -135,9 +175,32 @@ public class IdentityFlowTests(PostgresApiFactory factory)
             {
                 email = "not-an-email",
                 password = "short",
+                acceptedTermsAndPrivacy = true,
                 turnstileToken = "verified-token",
             });
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Register_ShouldRejectWithoutConsent_BeforeCreatingAccount()
+    {
+        using var client = CreateClient();
+        var email = $"no-consent-{Guid.NewGuid():n}@example.test";
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            new
+            {
+                email,
+                password = "Traveler#Pass1",
+                acceptedTermsAndPrivacy = false,
+                turnstileToken = "verified-token",
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Users.AnyAsync(user => user.Email == email)).Should().BeFalse();
     }
 
     [Fact]
@@ -166,6 +229,7 @@ public class IdentityFlowTests(PostgresApiFactory factory)
             {
                 email = $"challenge-{Guid.NewGuid():n}@example.test",
                 password = "Traveler#Pass1",
+                acceptedTermsAndPrivacy = true,
                 turnstileToken = "rejected-token",
             });
 
@@ -199,7 +263,15 @@ public class IdentityFlowTests(PostgresApiFactory factory)
     private async Task<string> RegisterVerifyLogin(HttpClient client, string email)
     {
         const string password = "Traveler#Pass1";
-        (await client.PostAsJsonAsync("/api/v1/auth/register", new { email, password, turnstileToken = "verified-token" }))
+        (await client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            new
+            {
+                email,
+                password,
+                acceptedTermsAndPrivacy = true,
+                turnstileToken = "verified-token",
+            }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var (userId, token) = ExtractVerification(factory.Emails.LastTo(email).HtmlBody);
         (await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { userId, token }))

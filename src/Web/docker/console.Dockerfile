@@ -14,8 +14,9 @@ COPY . .
 ARG SENTRY_DSN=
 ARG SENTRY_RELEASE=
 ARG TURNSTILE_SITE_KEY=
-RUN printf "export const environment = {\n  production: true,\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n};\n" \
-      "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" \
+ARG PUBLIC_BASE_URL=http://localhost:4000
+RUN printf "export const environment = {\n  production: true,\n  publicBaseUrl: '%s',\n  sentryDsn: '%s',\n  sentryRelease: '%s',\n  turnstileSiteKey: '%s',\n};\n" \
+      "$PUBLIC_BASE_URL" "$SENTRY_DSN" "$SENTRY_RELEASE" "$TURNSTILE_SITE_KEY" \
       > projects/console/src/environments/environment.ts
 RUN npx ng build console
 

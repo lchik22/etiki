@@ -146,6 +146,7 @@ jobs:
             --build-arg UMAMI_WEBSITE_ID="$UMAMI_WEBSITE_ID" \
             -t "$IMAGE_PREFIX/etiki-web:$GITHUB_SHA" src/Web
           docker build -f src/Web/docker/console.Dockerfile \
+            --build-arg PUBLIC_BASE_URL="https://$WEB_HOST" \
             --build-arg TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" \
             --build-arg SENTRY_DSN="$CONSOLE_SENTRY_DSN" \
             --build-arg SENTRY_RELEASE="$GITHUB_SHA" \

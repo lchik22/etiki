@@ -70,6 +70,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Review> Reviews => Set<Review>();
 
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -116,6 +118,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureBooking(modelBuilder);
         ConfigurePayments(modelBuilder);
         ConfigureReviews(modelBuilder);
+        ConfigureCompliance(modelBuilder);
 
         modelBuilder.Entity<AuditLogEntry>(entity =>
         {
@@ -131,6 +134,38 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.AdminUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureCompliance(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ConsentRecord>(entity =>
+        {
+            entity.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.Context).HasConversion<string>().HasMaxLength(16);
+            entity.Property(x => x.PolicyVersion).HasMaxLength(64);
+            entity.Property(x => x.SubjectEmail).HasMaxLength(320);
+            entity.HasIndex(x => new { x.SubjectUserId, x.AtUtc });
+            entity.HasIndex(x => new { x.BookingId, x.Kind }).IsUnique();
+            entity.HasIndex(x => new { x.SubjectEmail, x.AtUtc });
+            entity.ToTable(table => table.HasCheckConstraint(
+                ConsentRecord.SubjectConstraintName,
+                "(\"Context\" = 'Signup'"
+                + " AND \"SubjectUserId\" IS NOT NULL"
+                + " AND \"BookingId\" IS NULL"
+                + " AND \"SubjectEmail\" IS NULL)"
+                + " OR (\"Context\" = 'Booking'"
+                + " AND \"SubjectUserId\" IS NULL"
+                + " AND \"BookingId\" IS NOT NULL"
+                + " AND length(btrim(\"SubjectEmail\")) > 0)"));
+            entity.HasOne(x => x.SubjectUser)
+                .WithMany()
+                .HasForeignKey(x => x.SubjectUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Booking)
+                .WithMany()
+                .HasForeignKey(x => x.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 

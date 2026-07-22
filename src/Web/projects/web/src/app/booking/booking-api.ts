@@ -93,6 +93,7 @@ export interface BookingRequest {
   locale: 'en';
   dispatchMode: 'direct' | 'broadcast';
   directDriverId: number | null;
+  acceptedTermsAndPrivacy: boolean;
   turnstileToken: string;
 }
 

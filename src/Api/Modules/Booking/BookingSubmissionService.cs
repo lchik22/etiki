@@ -2,6 +2,7 @@ using Api.Domain;
 using Api.Infrastructure;
 using Api.Infrastructure.Outbox;
 using Api.Infrastructure.Turnstile;
+using Api.Modules.Compliance;
 using Api.Modules.Payments;
 
 namespace Api.Modules.Booking;
@@ -40,6 +41,7 @@ public sealed class BookingSubmissionService(
     IBookingQuoteService quoteService,
     IBookingDispatchService dispatchService,
     IBookingStateMachine stateMachine,
+    IConsentRecorder consentRecorder,
     ITurnstileVerifier turnstileVerifier,
     IOutboxNudge outboxNudge,
     IPaymentGateway paymentGateway,
@@ -223,6 +225,7 @@ public sealed class BookingSubmissionService(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await stateMachine.CreateAsync(booking, BookingActor.Traveler, ct: cancellationToken);
+        consentRecorder.AddBookingConsent(booking, booking.ContactEmail);
 
         var payment = new Payment
         {

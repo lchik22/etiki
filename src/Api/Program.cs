@@ -9,6 +9,7 @@ using Api.Infrastructure.Uploads;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
 using Api.Modules.Catalog.Import;
+using Api.Modules.Compliance;
 using Api.Modules.Content;
 using Api.Modules.Identity;
 using Api.Modules.Notifications;
@@ -114,6 +115,7 @@ try
     builder.Services.AddIdentityModule();
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddReviewsModule(builder.Configuration);
+    builder.Services.AddComplianceModule(builder.Configuration);
     builder.Services.AddContentModule();
     builder.Services.AddOpsModule();
     builder.Services.AddPaymentsModule(builder.Configuration);

@@ -25,6 +25,7 @@ describe('BookingApi', () => {
     locale: 'en',
     dispatchMode: 'broadcast',
     directDriverId: null,
+    acceptedTermsAndPrivacy: true,
     turnstileToken: 'verified-token',
   };
 

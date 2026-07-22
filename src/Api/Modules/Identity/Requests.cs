@@ -2,7 +2,11 @@ using FluentValidation;
 
 namespace Api.Modules.Identity;
 
-public record RegisterRequest(string Email, string Password, string TurnstileToken);
+public record RegisterRequest(
+    string Email,
+    string Password,
+    bool AcceptedTermsAndPrivacy,
+    string TurnstileToken);
 
 public record LoginRequest(string Email, string Password, string TurnstileToken);
 
@@ -17,6 +21,9 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(320);
         // Identity's password policy is authoritative; this catches the obvious early.
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+        RuleFor(x => x.AcceptedTermsAndPrivacy)
+            .Equal(true)
+            .WithMessage("Terms and privacy consent is required.");
         RuleFor(x => x.TurnstileToken).NotEmpty().MaximumLength(2048);
     }
 }

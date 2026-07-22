@@ -8,21 +8,51 @@
       </a>
     </div>
   } @else {
-    <form (submit)="submit($event)"
-          class="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow">
+    <form
+      (submit)="submit($event)"
+      class="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow"
+    >
       <h1 class="text-2xl font-bold">{{ 'register.title' | transloco }}</h1>
       <div class="flex flex-col gap-1">
         <label for="email" class="text-sm font-medium">{{ 'register.email' | transloco }}</label>
-        <input id="email" type="email" autocomplete="username" [formControl]="form.controls.email"
-               class="rounded border border-gray-300 px-3 py-2" />
+        <input
+          id="email"
+          type="email"
+          autocomplete="username"
+          [formControl]="form.controls.email"
+          class="rounded border border-gray-300 px-3 py-2"
+        />
       </div>
       <div class="flex flex-col gap-1">
-        <label for="password" class="text-sm font-medium">{{ 'register.password' | transloco }}</label>
-        <input id="password" type="password" autocomplete="new-password"
-               [formControl]="form.controls.password"
-               class="rounded border border-gray-300 px-3 py-2" />
+        <label for="password" class="text-sm font-medium">{{
+          'register.password' | transloco
+        }}</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="new-password"
+          [formControl]="form.controls.password"
+          class="rounded border border-gray-300 px-3 py-2"
+        />
         <p class="text-xs text-gray-500">{{ 'register.passwordHint' | transloco }}</p>
       </div>
+      <label class="flex items-start gap-2 text-sm text-gray-700">
+        <input
+          type="checkbox"
+          [formControl]="form.controls.acceptedTermsAndPrivacy"
+          class="mt-1 h-4 w-4 shrink-0"
+        />
+        <span>
+          {{ 'register.consentPrefix' | transloco }}
+          <a [href]="termsUrl" target="_blank" rel="noopener noreferrer" class="underline">
+            {{ 'register.terms' | transloco }}
+          </a>
+          {{ 'register.consentAnd' | transloco }}
+          <a [href]="privacyUrl" target="_blank" rel="noopener noreferrer" class="underline">
+            {{ 'register.privacy' | transloco }} </a
+          >.
+        </span>
+      </label>
       <app-turnstile
         [action]="turnstileAction"
         (tokenChange)="turnstileToken = $event"
@@ -31,8 +61,11 @@
       @if (error(); as code) {
         <p class="text-sm text-red-600" role="alert">{{ 'register.error.' + code | transloco }}</p>
       }
-      <button type="submit" [disabled]="!turnstileToken || submitting()"
-              class="rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50">
+      <button
+        type="submit"
+        [disabled]="form.invalid || !turnstileToken || submitting()"
+        class="rounded bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+      >
         {{ (submitting() ? 'register.submitting' : 'register.submit') | transloco }}
       </button>
       <a routerLink="/login" class="text-sm text-gray-600 underline">

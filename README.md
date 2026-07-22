@@ -362,6 +362,17 @@ below it is generated from the tiers the API publishes at
 `/api/v1/bookings/options`, so the page states exactly what the refund
 calculator pays and cannot drift from it.
 
+Registration and public booking submit each require an unchecked terms-and-
+privacy checkbox. A successful submission writes separate, append-only consent
+records for the current terms and privacy versions in the same transaction as
+the account or booking. Set `Compliance__TermsPolicyVersion` and
+`Compliance__PrivacyPolicyVersion` for a directly run API; staging maps the
+operator-facing `COMPLIANCE_TERMS_POLICY_VERSION` and
+`COMPLIANCE_PRIVACY_POLICY_VERSION` values. Publish the matching CMS page before
+changing its version, and never rewrite historical consent rows after a policy
+update. Manual bookings do not claim traveler consent because the public form
+was not used.
+
 A not-found render answers a real HTTP 404 wherever it happens — an unknown
 path, an unknown slug, or a page whose subject could not be resolved — so a
 missing page is never served as 200.

@@ -51,16 +51,24 @@ export class AuthService {
     this.apply(response);
   }
 
-  register(email: string, password: string, turnstileToken: string): Promise<void> {
+  register(
+    email: string,
+    password: string,
+    acceptedTermsAndPrivacy: boolean,
+    turnstileToken: string,
+  ): Promise<void> {
     return firstValueFrom(
-      this.http.post<void>('/api/v1/auth/register', { email, password, turnstileToken }),
+      this.http.post<void>('/api/v1/auth/register', {
+        email,
+        password,
+        acceptedTermsAndPrivacy,
+        turnstileToken,
+      }),
     );
   }
 
   verifyEmail(userId: number, token: string): Promise<void> {
-    return firstValueFrom(
-      this.http.post<void>('/api/v1/auth/verify-email', { userId, token }),
-    );
+    return firstValueFrom(this.http.post<void>('/api/v1/auth/verify-email', { userId, token }));
   }
 
   resendVerification(email: string, turnstileToken: string): Promise<void> {

@@ -85,6 +85,10 @@ services:
       Booking__ConfirmationEscalationMinutes: ${BOOKING_CONFIRMATION_ESCALATION_MINUTES:-40}
       Booking__ConfirmationExpiryMinutes: ${BOOKING_CONFIRMATION_EXPIRY_MINUTES:-60}
       Booking__PaymentAbandonMinutes: ${BOOKING_PAYMENT_ABANDON_MINUTES:-60}
+      # Version identifiers are recorded with every affirmative signup and
+      # public-booking consent. Update them whenever either published policy changes.
+      Compliance__TermsPolicyVersion: ${COMPLIANCE_TERMS_POLICY_VERSION:?publish terms and set its version}
+      Compliance__PrivacyPolicyVersion: ${COMPLIANCE_PRIVACY_POLICY_VERSION:?publish privacy policy and set its version}
       # Staging uses Flitt's shared test merchant; production credentials must
       # never be placed in this environment.
       Payments__Provider: flitt

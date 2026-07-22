@@ -3,6 +3,7 @@ using Api.Domain;
 using Api.Infrastructure;
 using Api.Infrastructure.RateLimiting;
 using Api.Infrastructure.Turnstile;
+using Api.Modules.Compliance;
 using Api.Modules.Notifications;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -39,6 +40,8 @@ public static class IdentityEndpoints
     private static async Task<IResult> Register(
         RegisterRequest request,
         UserManager<AppUser> userManager,
+        AppDbContext db,
+        IConsentRecorder consentRecorder,
         IEmailSender emailSender,
         IConfiguration configuration,
         ITurnstileVerifier turnstileVerifier,
@@ -56,6 +59,8 @@ public static class IdentityEndpoints
             return verification;
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
         var user = new AppUser { UserName = request.Email, Email = request.Email };
         var created = await userManager.CreateAsync(user, request.Password);
         if (!created.Succeeded)
@@ -69,6 +74,10 @@ public static class IdentityEndpoints
             throw new InvalidOperationException(
                 $"Assigning the {RoleNames.Traveler} role failed — are roles seeded?");
         }
+
+        consentRecorder.AddSignupConsent(user);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         await SendVerificationEmailAsync(user, userManager, emailSender, configuration, cancellationToken);
         return TypedResults.NoContent();
