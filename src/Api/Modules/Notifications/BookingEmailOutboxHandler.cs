@@ -46,7 +46,8 @@ public sealed class BookingEmailOutboxHandler(
 
         // A delayed message must not contradict a newer terminal state. The
         // original outbox row remains the event record, but delivery is inert.
-        if (!BookingEmails.IsRelevant(Type, booking))
+        if (booking.PersonalDataErasedAtUtc is not null
+            || !BookingEmails.IsRelevant(Type, booking))
         {
             return;
         }

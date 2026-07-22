@@ -278,6 +278,9 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<DateTime?>("PersonalDataErasedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("PickupAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1646,6 +1649,50 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("TelegramLinkCodes");
                 });
 
+            modelBuilder.Entity("Api.Domain.TravelerErasure", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AccountCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("BookingCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ConsentRecordCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CustomTripRequestCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmailLogCount")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ExecutedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("ReviewCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtUtc");
+
+                    b.HasIndex("ExecutedByUserId");
+
+                    b.ToTable("TravelerErasures", t =>
+                        {
+                            t.HasCheckConstraint("CK_TravelerErasures_NonNegativeCounts", "\"AccountCount\" >= 0 AND \"BookingCount\" >= 0 AND \"ReviewCount\" >= 0 AND \"CustomTripRequestCount\" >= 0 AND \"ConsentRecordCount\" >= 0 AND \"EmailLogCount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Api.Domain.Vehicle", b =>
                 {
                     b.Property<long>("Id")
@@ -2212,6 +2259,17 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Driver");
+                });
+
+            modelBuilder.Entity("Api.Domain.TravelerErasure", b =>
+                {
+                    b.HasOne("Api.Domain.AppUser", "ExecutedByUser")
+                        .WithMany()
+                        .HasForeignKey("ExecutedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExecutedByUser");
                 });
 
             modelBuilder.Entity("Api.Domain.Vehicle", b =>

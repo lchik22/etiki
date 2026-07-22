@@ -179,6 +179,29 @@ public class BookingEmailOutboxHandlerTests(
             .ProcessedAtUtc.Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task ConfirmedEmail_ShouldBecomeInert_WhenTravelerDataWasErased()
+    {
+        var item = await CreateConfirmedBookingAsync();
+        await WithDbAsync(async db =>
+        {
+            var booking = await db.Bookings.SingleAsync(row => row.Id == item.BookingId);
+            booking.PersonalDataErasedAtUtc = DateTime.UtcNow;
+            await db.OutboxMessages
+                .Where(message => message.Id != item.ConfirmedMessageId)
+                .ExecuteDeleteAsync();
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        (await ProcessDueAsync()).Should().Be(1);
+
+        factory.Emails.Messages.Should().BeEmpty();
+        (await WithDbAsync(db => db.OutboxMessages.AsNoTracking()
+            .SingleAsync(row => row.Id == item.ConfirmedMessageId)))
+            .ProcessedAtUtc.Should().NotBeNull();
+    }
+
     private async Task<ConfirmedBooking> CreateConfirmedBookingAsync()
     {
         var suffix = Guid.NewGuid().ToString("n");

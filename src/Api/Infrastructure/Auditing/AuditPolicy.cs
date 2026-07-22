@@ -32,7 +32,13 @@ public static class AuditPolicy
         // Applicant contact details are PII from an unauthenticated public form.
         [typeof(DriverApplication)] = [nameof(DriverApplication.Name), nameof(DriverApplication.Phone), nameof(DriverApplication.Email)],
         // As above: contact details from an unauthenticated public form.
-        [typeof(CustomTripRequest)] = [nameof(CustomTripRequest.Name), nameof(CustomTripRequest.Phone), nameof(CustomTripRequest.Email)],
+        [typeof(CustomTripRequest)] =
+        [
+            nameof(CustomTripRequest.Name),
+            nameof(CustomTripRequest.Phone),
+            nameof(CustomTripRequest.Email),
+            nameof(CustomTripRequest.Description),
+        ],
         // The chat id is the driver's private dispatch channel.
         [typeof(Driver)] = [nameof(Driver.TelegramChatId)],
         // The row id identifies a document; the storage key stays out of the trail.
@@ -42,7 +48,7 @@ public static class AuditPolicy
         [typeof(ContentPage)] = [nameof(ContentPage.BodyMarkdown)],
         // Traveler-authored prose may contain personal details; moderation
         // history needs the state change, not a second copy of that prose.
-        [typeof(Review)] = [nameof(Review.Text)],
+        [typeof(Review)] = [nameof(Review.Text), nameof(Review.RejectionReason)],
     };
 
     private static readonly HashSet<Type> AuditedTypes =
@@ -63,6 +69,7 @@ public static class AuditPolicy
         typeof(Refund),
         typeof(Payout),
         typeof(Review),
+        typeof(TravelerErasure),
     ];
 
     public static bool IsAudited(Type entityType) => AuditedTypes.Contains(entityType);

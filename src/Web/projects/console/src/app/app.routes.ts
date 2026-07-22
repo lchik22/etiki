@@ -142,6 +142,10 @@ export const routes: Routes = [
         path: 'audit',
         loadComponent: () => import('./pages/audit/audit').then((m) => m.AuditPage),
       },
+      {
+        path: 'privacy',
+        loadComponent: () => import('./pages/privacy/privacy').then((m) => m.PrivacyPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

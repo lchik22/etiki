@@ -126,6 +126,13 @@ exact off-VM deletions for the next backup run; ordinary object deletions still
 do not propagate to backups. Staging maps these settings from
 `KYC_DOCUMENT_RETENTION_MONTHS` and `KYC_RETENTION_DRY_RUN`.
 
+Administrators fulfill verified traveler erasure requests from the console's
+**Privacy** page. The action refuses active bookings and protected staff/driver
+accounts, anonymizes traveler PII and durable delivery/audit traces, disables
+guest links and account login, and preserves financial records. Follow
+`ops/ERASURE.md` for preflight, outbox verification, retained provider-event
+handling, and recovery precautions.
+
 Traveler cancellation quotes use the configured booking matrix: full refund at
 least 48 hours before pickup, 50% from 24 to 48 hours, and zero below 24 hours;
 requests cancelled before driver confirmation are always quoted at 100%. The

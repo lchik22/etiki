@@ -190,13 +190,18 @@ docker compose --env-file .env --env-file .deploy.env -f compose.staging.yml \
 6. Validate the restored database and objects without starting the API. A
    rehearsal stops here: starting the API can resume pending outbox work,
    payment operations, messages, and recurring jobs from the restored point.
-7. In a real incident, first ensure that the previous API cannot resume and
+7. Compare the selected dump timestamp with the restricted erasure-case
+   register. Before the restored environment is exposed or side effects are
+   enabled, reapply every traveler erasure completed after that timestamp and
+   run the verification in `ops/ERASURE.md`. A pre-erasure dump temporarily
+   restores the old personal data even though the live database no longer has it.
+8. In a real incident, first ensure that the previous API cannot resume and
    that no second stack can process the same work. Point the recovery
    environment at the new database, configure its operational credentials, and
    explicitly elect it as the system of record. Starting the API is the
    side-effect cutover; migration-on-start may apply migrations newer than the
    selected backup.
-8. After API health checks pass, start the remaining services and verify
+9. After API health checks pass, start the remaining services and verify
    administrative sign-in, representative catalog and booking reads, private
    document access controls, public media, background jobs, and the operations
    alert channel. Record the selected database object, image SHA, validation

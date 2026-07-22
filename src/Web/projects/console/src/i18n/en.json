@@ -380,6 +380,7 @@
     "payouts": "Payouts",
     "reviews": "Reviews",
     "audit": "Audit",
+    "privacy": "Privacy",
     "content": "Content"
   },
   "common": {
@@ -588,6 +589,26 @@
     "approve": "Approve",
     "reject": "Reject",
     "rejectPrompt": "Why is this review being rejected?"
+  },
+  "privacy": {
+    "title": "Traveler data erasure",
+    "description": "Anonymize a verified traveler's personal data while retaining required financial evidence.",
+    "warningTitle": "Irreversible action",
+    "warning": "Verify the requester's identity first. Every matching booking must already be closed. Payment, refund, payout, and provider callback records are retained by policy.",
+    "email": "Traveler email",
+    "emailHint": "The lookup is case-insensitive and must match the stored address exactly.",
+    "confirm": "Permanently anonymize all eligible traveler data for {{email}}?",
+    "submit": "Erase traveler data",
+    "submitting": "Erasing…",
+    "success": "Traveler data was erased.",
+    "summary": "Anonymized {{bookings}} bookings, {{reviews}} reviews, {{requests}} custom requests, and {{logs}} email log entries.",
+    "auditId": "Erasure audit record #{{id}}",
+    "error": {
+      "active": "One or more matching bookings are still active. Resolve them before erasure.",
+      "protected": "Administrator and driver accounts must use their dedicated offboarding process.",
+      "notFound": "No traveler data matches that email address.",
+      "failed": "Erasure failed. No completion was recorded; review the server logs and try again."
+    }
   },
   "content": {
     "title": "Content",

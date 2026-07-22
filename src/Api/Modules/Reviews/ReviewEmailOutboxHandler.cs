@@ -28,7 +28,8 @@ public sealed class ReviewEmailOutboxHandler(
             ?? throw new InvalidOperationException($"Booking {bookingId} does not exist.");
 
         // A submitted review makes a delayed or redelivered invitation inert.
-        if (booking.Status != BookingStatus.Completed
+        if (booking.PersonalDataErasedAtUtc is not null
+            || booking.Status != BookingStatus.Completed
             || booking.Driver is null
             || await db.Reviews.AnyAsync(
                 review => review.BookingId == booking.Id,

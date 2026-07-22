@@ -27,18 +27,21 @@ public sealed class ActiveDriverPhotoMigrationTests : IAsyncLifetime
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration);
 
-        var driver = new Driver
-        {
-            DisplayName = "Migration Photo Driver",
-            Status = DriverStatus.Active,
-        };
-        db.Drivers.Add(driver);
-        await db.SaveChangesAsync();
+        await db.Database.OpenConnectionAsync();
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = """
+            INSERT INTO "Drivers"
+                ("DisplayName", "Languages", "Status", "CreatedAtUtc", "UpdatedAtUtc")
+            VALUES
+                ('Migration Photo Driver', ARRAY[]::text[], 'Active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            RETURNING "Id";
+            """;
+        var driverId = (long)(await command.ExecuteScalarAsync())!;
 
         await migrator.MigrateAsync();
         db.ChangeTracker.Clear();
 
-        var migrated = await db.Drivers.SingleAsync(row => row.Id == driver.Id);
+        var migrated = await db.Drivers.SingleAsync(row => row.Id == driverId);
         migrated.Status.Should().Be(DriverStatus.Suspended);
         migrated.Photo.Should().BeNull();
     }

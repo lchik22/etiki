@@ -74,6 +74,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<StorageDeletionTombstone> StorageDeletionTombstones => Set<StorageDeletionTombstone>();
 
+    public DbSet<TravelerErasure> TravelerErasures => Set<TravelerErasure>();
+
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -182,6 +184,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 "\"Bucket\" = 'docs'"
                 + " AND \"ObjectKey\" ~ '^[A-Za-z0-9][A-Za-z0-9._/-]*$'"
                 + " AND position('..' in \"ObjectKey\") = 0"));
+        });
+
+        modelBuilder.Entity<TravelerErasure>(entity =>
+        {
+            entity.HasIndex(x => x.AtUtc);
+            entity.ToTable(table => table.HasCheckConstraint(
+                TravelerErasure.NonNegativeCountsConstraintName,
+                "\"AccountCount\" >= 0"
+                + " AND \"BookingCount\" >= 0"
+                + " AND \"ReviewCount\" >= 0"
+                + " AND \"CustomTripRequestCount\" >= 0"
+                + " AND \"ConsentRecordCount\" >= 0"
+                + " AND \"EmailLogCount\" >= 0"));
+            entity.HasOne(x => x.ExecutedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.ExecutedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 

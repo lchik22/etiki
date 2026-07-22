@@ -38,8 +38,12 @@ public sealed class ReviewSubmissionService(
         var booking = await db.Bookings
             .AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == bookingId, cancellationToken);
-        if (booking is null
-            || booking.Status != BookingStatus.Completed
+        if (booking is null || booking.PersonalDataErasedAtUtc is not null)
+        {
+            return new(ReviewSubmissionOutcome.InvalidOrExpiredToken);
+        }
+
+        if (booking.Status != BookingStatus.Completed
             || booking.DriverId is null)
         {
             return new(ReviewSubmissionOutcome.BookingIneligible);

@@ -23,6 +23,7 @@ public static class ComplianceModule
             .ValidateOnStart();
         services.AddScoped<IConsentRecorder, ConsentRecorder>();
         services.AddScoped<IKycRetentionSweep, KycRetentionSweep>();
+        services.AddScoped<ITravelerErasureService, TravelerErasureService>();
         return services;
     }
 

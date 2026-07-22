@@ -186,6 +186,7 @@ try
     app.MapMediaEndpoints();
     app.MapAuditEndpoints();
     app.MapReviewEndpoints();
+    app.MapComplianceEndpoints();
 
     // Deployment applies the full migration chain at startup when enabled
     // (dev/staging); environments that migrate out of band leave this off and

@@ -25,6 +25,7 @@ export class ShellPage {
     'reviews',
     'content',
     'audit',
+    'privacy',
   ];
 
   protected switchLanguage(): void {

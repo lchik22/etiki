@@ -182,6 +182,12 @@ public class Booking
     /// <summary>Set when the post-trip review invitation went out, so the sweep fires it once.</summary>
     public DateTime? ReviewEmailSentAtUtc { get; set; }
 
+    /// <summary>
+    /// Marks that traveler contact and free-text fields were irreversibly
+    /// anonymized. Guest credentials and delayed customer messages become inert.
+    /// </summary>
+    public DateTime? PersonalDataErasedAtUtc { get; set; }
+
     public List<BookingAddOn> AddOns { get; set; } = [];
 
     /// <summary>Present only for platform-collected online bookings.</summary>

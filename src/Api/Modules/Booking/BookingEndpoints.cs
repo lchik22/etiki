@@ -74,7 +74,7 @@ public static class BookingEndpoints
             .Include(row => row.Driver).ThenInclude(driver => driver!.User)
             .Include(row => row.Driver).ThenInclude(driver => driver!.Vehicles)
             .SingleOrDefaultAsync(row => row.Id == bookingId, cancellationToken);
-        if (booking is null)
+        if (booking is null || booking.PersonalDataErasedAtUtc is not null)
         {
             return InvalidManageLink();
         }
@@ -135,12 +135,12 @@ public static class BookingEndpoints
             return InvalidManageLink();
         }
 
-        var publicCode = await db.Bookings
+        var booking = await db.Bookings
             .AsNoTracking()
             .Where(row => row.Id == bookingId)
-            .Select(row => row.PublicCode)
+            .Select(row => new { row.PublicCode, row.PersonalDataErasedAtUtc })
             .SingleOrDefaultAsync(cancellationToken);
-        if (publicCode is null)
+        if (booking is null || booking.PersonalDataErasedAtUtc is not null)
         {
             return InvalidManageLink();
         }
@@ -153,7 +153,7 @@ public static class BookingEndpoints
         {
             BookingCancelOutcome.Cancelled or BookingCancelOutcome.AlreadyCancelled =>
                 TypedResults.Ok(new BookingManageCancelResponse(
-                    publicCode,
+                    booking.PublicCode,
                     BookingStatusValue(BookingStatus.CancelledByTraveler),
                     result.RefundTetri ?? throw new InvalidOperationException(
                         "A successful cancellation result must include a refund amount."))),

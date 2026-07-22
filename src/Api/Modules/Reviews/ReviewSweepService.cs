@@ -32,6 +32,7 @@ public sealed class ReviewSweepService(
                 SELECT * FROM "Bookings"
                 WHERE "Status" = 'Completed'
                   AND "DriverId" IS NOT NULL
+                  AND "PersonalDataErasedAtUtc" IS NULL
                   AND "StatusChangedAtUtc" <= {{cutoff}}
                   AND "ReviewEmailSentAtUtc" IS NULL
                 ORDER BY "Id"
