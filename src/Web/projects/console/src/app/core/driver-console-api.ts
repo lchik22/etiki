@@ -71,7 +71,7 @@ export interface DriverProfile {
   bioEn: string | null;
   languages: string[];
   photo: string | null;
-  status: 'applied' | 'vetting' | 'active' | 'suspended';
+  status: 'applied' | 'vetting' | 'active' | 'suspended' | 'offboarded';
   email: string | null;
   phone: string | null;
 }

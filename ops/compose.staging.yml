@@ -89,6 +89,8 @@ services:
       # public-booking consent. Update them whenever either published policy changes.
       Compliance__TermsPolicyVersion: ${COMPLIANCE_TERMS_POLICY_VERSION:?publish terms and set its version}
       Compliance__PrivacyPolicyVersion: ${COMPLIANCE_PRIVACY_POLICY_VERSION:?publish privacy policy and set its version}
+      Compliance__KycDocumentRetentionMonths: ${KYC_DOCUMENT_RETENTION_MONTHS:-0}
+      Compliance__KycRetentionDryRun: ${KYC_RETENTION_DRY_RUN:-true}
       # Staging uses Flitt's shared test merchant; production credentials must
       # never be placed in this environment.
       Payments__Provider: flitt

@@ -24,7 +24,9 @@ export class DriversPage {
   protected readonly saving = signal(false);
   protected statusFilter: '' | DriverStatus = '';
 
-  protected readonly statuses: DriverStatus[] = ['applied', 'vetting', 'active', 'suspended'];
+  protected readonly statuses: DriverStatus[] = [
+    'applied', 'vetting', 'active', 'suspended', 'offboarded',
+  ];
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     displayName: ['', Validators.required],

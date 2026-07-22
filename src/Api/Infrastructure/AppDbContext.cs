@@ -72,6 +72,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
 
+    public DbSet<StorageDeletionTombstone> StorageDeletionTombstones => Set<StorageDeletionTombstone>();
+
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -166,6 +168,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.BookingId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StorageDeletionTombstone>(entity =>
+        {
+            entity.Property(x => x.Bucket).HasMaxLength(64);
+            entity.Property(x => x.ObjectKey).HasMaxLength(256);
+            entity.Property(x => x.Reason).HasMaxLength(64);
+            entity.HasIndex(x => new { x.Bucket, x.ObjectKey }).IsUnique();
+            entity.HasIndex(x => new { x.OffsiteDeletedAtUtc, x.Id });
+            entity.ToTable(table => table.HasCheckConstraint(
+                StorageDeletionTombstone.SafeTargetConstraintName,
+                "\"Bucket\" = 'docs'"
+                + " AND \"ObjectKey\" ~ '^[A-Za-z0-9][A-Za-z0-9._/-]*$'"
+                + " AND position('..' in \"ObjectKey\") = 0"));
         });
     }
 
@@ -564,9 +580,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<Driver>(entity =>
         {
-            entity.ToTable(table => table.HasCheckConstraint(
-                Driver.ActivePhotoConstraintName,
-                "\"Status\" <> 'Active' OR (\"Photo\" IS NOT NULL AND \"Photo\" !~ '^[[:space:]]*$')"));
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    Driver.ActivePhotoConstraintName,
+                    "\"Status\" <> 'Active' OR (\"Photo\" IS NOT NULL AND \"Photo\" !~ '^[[:space:]]*$')");
+                table.HasCheckConstraint(
+                    Driver.OffboardedTimestampConstraintName,
+                    "(\"Status\" = 'Offboarded' AND \"OffboardedAtUtc\" IS NOT NULL)"
+                    + " OR (\"Status\" <> 'Offboarded' AND \"OffboardedAtUtc\" IS NULL)");
+            });
             // One driver record per account; multiple unlinked records may coexist.
             entity.HasIndex(x => x.UserId).IsUnique();
             // One private Telegram chat may authorize only one driver record.

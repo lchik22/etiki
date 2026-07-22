@@ -491,7 +491,8 @@
       "applied": "Applied",
       "vetting": "Vetting",
       "active": "Active",
-      "suspended": "Suspended"
+      "suspended": "Suspended",
+      "offboarded": "Offboarded"
     }
   },
   "driverDetail": {
@@ -501,6 +502,7 @@
     "commission": "Commission override (%)",
     "commissionDefault": "Platform default",
     "moveTo": "Move to {{status}}",
+    "offboardConfirm": "Offboarding is permanent. It removes console access and starts private-document retention. Continue?",
     "account": "Console account",
     "accountEmail": "Account email",
     "accountPhone": "Contact phone",

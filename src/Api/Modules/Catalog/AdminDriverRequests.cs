@@ -62,7 +62,7 @@ public sealed class ChangeDriverStatusRequestValidator : AbstractValidator<Chang
     {
         RuleFor(x => x.Status)
             .Must(status => AdminDriverEndpoints.TryParseDriverStatus(status, out _))
-            .WithMessage("Status must be one of: applied, vetting, active, suspended.");
+            .WithMessage("Status must be one of: applied, vetting, active, suspended, offboarded.");
     }
 }
 

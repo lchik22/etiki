@@ -106,7 +106,7 @@ export interface PriceMatrix {
   rows: PriceMatrixRow[];
 }
 
-export type DriverStatus = 'applied' | 'vetting' | 'active' | 'suspended';
+export type DriverStatus = 'applied' | 'vetting' | 'active' | 'suspended' | 'offboarded';
 
 export interface DriverSummary {
   id: number;

@@ -43,6 +43,70 @@ public sealed class S3ObjectStorage(IAmazonS3 client, IOptions<S3Options> option
         });
     }
 
+    public async Task DeleteAllVersionsAsync(
+        string bucket,
+        string key,
+        CancellationToken cancellationToken = default)
+    {
+        var versioning = await client.GetBucketVersioningAsync(
+            new GetBucketVersioningRequest { BucketName = bucket },
+            cancellationToken);
+        if (versioning.VersioningConfig?.Status != VersionStatus.Enabled)
+        {
+            throw new InvalidOperationException(
+                "Permanent object deletion requires versioning to be enabled on the bucket.");
+        }
+
+        string? keyMarker = null;
+        string? versionIdMarker = null;
+        var versions = new List<KeyVersion>();
+        do
+        {
+            var response = await client.ListVersionsAsync(
+                new ListVersionsRequest
+                {
+                    BucketName = bucket,
+                    Prefix = key,
+                    KeyMarker = keyMarker,
+                    VersionIdMarker = versionIdMarker,
+                },
+                cancellationToken);
+            versions.AddRange(response.Versions?
+                    .Where(version => version.Key == key)
+                    .Select(version => new KeyVersion
+                    {
+                        Key = version.Key,
+                        VersionId = version.VersionId,
+                    })
+                ?? []);
+
+            keyMarker = response.NextKeyMarker;
+            versionIdMarker = response.NextVersionIdMarker;
+            if (response.IsTruncated == true && string.IsNullOrEmpty(keyMarker))
+            {
+                throw new InvalidOperationException("Version listing was truncated without a continuation marker.");
+            }
+        }
+        while (!string.IsNullOrEmpty(keyMarker));
+
+        foreach (var batch in versions.Chunk(1000))
+        {
+            var deletion = await client.DeleteObjectsAsync(
+                new DeleteObjectsRequest
+                {
+                    BucketName = bucket,
+                    Objects = [.. batch],
+                    Quiet = true,
+                },
+                cancellationToken);
+            if (deletion.DeleteErrors is { Count: > 0 })
+            {
+                throw new InvalidOperationException(
+                    $"Object storage rejected {deletion.DeleteErrors.Count} version deletions.");
+            }
+        }
+    }
+
     public async Task EnsureBucketsAsync(CancellationToken cancellationToken = default)
     {
         await CreateBucketIfMissingAsync(_options.MediaBucket, cancellationToken);

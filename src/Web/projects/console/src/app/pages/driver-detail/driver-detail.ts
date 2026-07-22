@@ -14,10 +14,11 @@ import { parseList, problemMessage } from '../../core/format';
 import { MediaApi } from '../../core/media-api';
 
 const NEXT_STATUSES: Record<DriverStatus, DriverStatus[]> = {
-  applied: ['vetting'],
-  vetting: ['active'],
+  applied: ['vetting', 'offboarded'],
+  vetting: ['active', 'offboarded'],
   active: ['suspended'],
-  suspended: ['active'],
+  suspended: ['active', 'offboarded'],
+  offboarded: [],
 };
 
 const DOCUMENT_TYPES: DriverDocumentType[] = [
@@ -152,6 +153,10 @@ export class DriverDetailPage {
   }
 
   protected async changeStatus(status: DriverStatus): Promise<void> {
+    if (status === 'offboarded'
+        && !globalThis.confirm(this.transloco.translate('driverDetail.offboardConfirm'))) {
+      return;
+    }
     await this.run(() => this.api.changeStatus(this.driverId, status));
   }
 

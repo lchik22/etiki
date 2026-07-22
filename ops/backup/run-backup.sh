@@ -173,6 +173,40 @@ mc --quiet stat "$destination/postgres/$dump_name"
 current_step="mirroring docs bucket"
 mc --quiet mirror --overwrite --retry local/docs "$destination/docs"
 
+current_step="loading explicit document deletions"
+deletion_file="$work_dir/storage-deletions.txt"
+psql --set=ON_ERROR_STOP=1 --tuples-only --no-align --field-separator='|' \
+    --command='SELECT "Id", "Bucket", "ObjectKey" FROM "StorageDeletionTombstones" WHERE "OffsiteDeletedAtUtc" IS NULL ORDER BY "Id";' \
+    > "$deletion_file"
+
+while IFS='|' read -r tombstone_id bucket object_key; do
+    if [ -z "$tombstone_id" ]; then
+        continue
+    fi
+    case "$tombstone_id" in
+        *[!0-9]*)
+            echo "Storage deletion id is not numeric" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$bucket" != "docs" ]; then
+        echo "Storage deletion targets an unsupported bucket" >&2
+        exit 1
+    fi
+    case "$object_key" in
+        ''|/*|*/|*..*|*[!A-Za-z0-9._/-]*)
+            echo "Storage deletion object key is unsafe" >&2
+            exit 1
+            ;;
+    esac
+
+    current_step="deleting an explicitly retired document copy"
+    mc --quiet rm --versions --force "$destination/docs/$object_key"
+    psql --set=ON_ERROR_STOP=1 \
+        --command="UPDATE \"StorageDeletionTombstones\" SET \"OffsiteDeletedAtUtc\" = CURRENT_TIMESTAMP WHERE \"Id\" = $tombstone_id AND \"OffsiteDeletedAtUtc\" IS NULL;" \
+        >/dev/null
+done < "$deletion_file"
+
 current_step="mirroring media bucket"
 mc --quiet mirror --overwrite --retry local/media "$destination/media"
 

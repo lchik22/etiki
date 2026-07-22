@@ -11,10 +11,12 @@ Every successful run:
 2. uploads the dump to `<prefix>/postgres/` in the off-VM bucket;
 3. mirrors current objects from MinIO's private `docs` bucket to
    `<prefix>/docs/` without propagating source deletions;
-4. mirrors current objects from the public `media` bucket to
+4. permanently removes exact `docs` keys named by pending compliance-deletion
+   tombstones and marks those tombstones applied;
+5. mirrors current objects from the public `media` bucket to
    `<prefix>/media/` with the same deletion protection;
-5. removes PostgreSQL dumps older than `BACKUP_RETENTION_DAYS`; and
-6. posts a success message directly to the configured Telegram operations chat.
+6. removes PostgreSQL dumps older than `BACKUP_RETENTION_DAYS`; and
+7. posts a success message directly to the configured Telegram operations chat.
 
 Any failed step makes the process exit nonzero and send a direct failure alert.
 The dump workspace and S3 client configuration live only in container tmpfs.
@@ -27,8 +29,9 @@ instance. If one provider bucket holds both environments, give each a distinct
 prefix such as `staging` and `production`.
 
 Create credentials scoped to the chosen bucket. The runner needs to list, read,
-write, and delete objects. Delete access is used only below the environment's
-`postgres/` prefix to enforce dump retention. Bucket creation and account-wide
+write, list versions, and delete object versions. Delete access is used below
+the environment's `postgres/` prefix for dump retention and below `docs/` only
+for explicit document-retention tombstones. Bucket creation and account-wide
 administration are not needed.
 
 Fill the `BACKUP_*` values documented in `.env.example`, leaving
@@ -102,6 +105,15 @@ removed from MinIO therefore remains recoverable off-VM. If an existing key is
 overwritten, the off-VM current value is updated; local `docs` bucket versioning
 retains earlier document versions while MinIO remains available.
 
+The exception is a durable `StorageDeletionTombstone` written by a
+policy-mandated document deletion. After the normal docs mirror, the runner
+validates each pending target, permanently removes every off-VM version of that
+exact `docs` key, and then marks the row applied. An absent key is harmless; an
+unsafe path, unsupported bucket, provider object lock, or failed version purge
+fails the run and leaves the tombstone pending for retry. Ordinary source
+deletions never create these rows and therefore remain recoverable.
+
 Provider-side lifecycle, object-lock, or versioning policies may add protection,
-but must not shorten the required database retention window or block the runner
-from refreshing the environment prefixes.
+but must not shorten the required database retention window, block the runner
+from refreshing the environment prefixes, or prevent explicit version purges
+below `docs/`.

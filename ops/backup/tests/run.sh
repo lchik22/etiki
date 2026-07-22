@@ -45,6 +45,17 @@ printf 'pg_restore %s\n' "$*" >> "$TEST_COMMAND_LOG"
 exit 0
 EOF
 
+    cat > "$fake_bin/psql" <<'EOF'
+#!/bin/sh
+printf 'psql %s\n' "$*" >> "$TEST_COMMAND_LOG"
+case "$*" in
+    *'SELECT "Id", "Bucket", "ObjectKey"'*)
+        printf '%b' "${TEST_TOMBSTONE_ROWS:-}"
+        ;;
+esac
+exit 0
+EOF
+
     cat > "$fake_bin/mc" <<'EOF'
 #!/bin/sh
 printf 'mc %s\n' "$*" >> "$TEST_COMMAND_LOG"
@@ -96,6 +107,7 @@ run_backup() {
 
 export TEST_COMMAND_LOG="$workspace/commands.log"
 export TEST_MC_FAIL_MATCH="never-match"
+export TEST_TOMBSTONE_ROWS='17|docs|driver-docs/retired.pdf\n'
 make_fake_commands
 
 : > "$TEST_COMMAND_LOG"
@@ -105,6 +117,8 @@ assert_log "pg_restore --list"
 assert_log "mc --quiet cp"
 assert_log "/staging/postgres/etiki-"
 assert_log "mc --quiet mirror --overwrite --retry local/docs offsite/etiki-backups/staging/docs"
+assert_log "mc --quiet rm --versions --force offsite/etiki-backups/staging/docs/driver-docs/retired.pdf"
+assert_log "UPDATE \"StorageDeletionTombstones\" SET \"OffsiteDeletedAtUtc\" = CURRENT_TIMESTAMP WHERE \"Id\" = 17"
 assert_log "mc --quiet mirror --overwrite --retry local/media offsite/etiki-backups/staging/media"
 assert_log "mc --quiet rm --recursive --force --older-than 30d offsite/etiki-backups/staging/postgres"
 assert_log "ETIKI backup SUCCEEDED"
@@ -117,6 +131,16 @@ fi
 assert_log "ETIKI backup FAILED"
 if grep -Fq "mirror --overwrite --retry local/media" "$TEST_COMMAND_LOG"; then
     fail "media mirroring must not continue after docs mirroring fails"
+fi
+
+: > "$TEST_COMMAND_LOG"
+export TEST_MC_FAIL_MATCH="rm --versions --force"
+if run_backup >/dev/null 2>&1; then
+    fail "a failed explicit document deletion must fail the backup"
+fi
+assert_log "ETIKI backup FAILED"
+if grep -Fq 'UPDATE "StorageDeletionTombstones" SET "OffsiteDeletedAtUtc"' "$TEST_COMMAND_LOG"; then
+    fail "a failed offsite deletion must remain pending"
 fi
 
 : > "$TEST_COMMAND_LOG"

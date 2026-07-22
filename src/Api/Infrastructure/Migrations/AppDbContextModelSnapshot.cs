@@ -17,7 +17,7 @@ namespace Api.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.10")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -681,6 +681,9 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<DateTime?>("OffboardedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Photo")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -714,6 +717,8 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("Drivers", t =>
                         {
                             t.HasCheckConstraint("CK_Drivers_ActiveRequiresPhoto", "\"Status\" <> 'Active' OR (\"Photo\" IS NOT NULL AND \"Photo\" !~ '^[[:space:]]*$')");
+
+                            t.HasCheckConstraint("CK_Drivers_OffboardedTimestamp", "(\"Status\" = 'Offboarded' AND \"OffboardedAtUtc\" IS NOT NULL) OR (\"Status\" <> 'Offboarded' AND \"OffboardedAtUtc\" IS NULL)");
                         });
                 });
 
@@ -1535,6 +1540,48 @@ namespace Api.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("RouteStops");
+                });
+
+            modelBuilder.Entity("Api.Domain.StorageDeletionTombstone", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime?>("OffsiteDeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Bucket", "ObjectKey")
+                        .IsUnique();
+
+                    b.HasIndex("OffsiteDeletedAtUtc", "Id");
+
+                    b.ToTable("StorageDeletionTombstones", t =>
+                        {
+                            t.HasCheckConstraint("CK_StorageDeletionTombstones_SafeTarget", "\"Bucket\" = 'docs' AND \"ObjectKey\" ~ '^[A-Za-z0-9][A-Za-z0-9._/-]*$' AND position('..' in \"ObjectKey\") = 0");
+                        });
                 });
 
             modelBuilder.Entity("Api.Domain.SystemInfo", b =>

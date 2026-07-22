@@ -6,6 +6,9 @@ public enum DriverStatus
     Vetting = 2,
     Active = 3,
     Suspended = 4,
+
+    /// <summary>Terminal departure from the platform; private-document retention starts here.</summary>
+    Offboarded = 5,
 }
 
 /// <summary>
@@ -15,6 +18,7 @@ public enum DriverStatus
 public class Driver
 {
     public const string ActivePhotoConstraintName = "CK_Drivers_ActiveRequiresPhoto";
+    public const string OffboardedTimestampConstraintName = "CK_Drivers_OffboardedTimestamp";
 
     public long Id { get; set; }
 
@@ -54,6 +58,9 @@ public class Driver
     /// price matrix. Required before activation.
     /// </summary>
     public DateTime? PriceMatrixSignedOffAtUtc { get; set; }
+
+    /// <summary>Anchor for the configured private-document retention window.</summary>
+    public DateTime? OffboardedAtUtc { get; set; }
 
     public List<Vehicle> Vehicles { get; set; } = [];
 

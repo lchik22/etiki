@@ -32,6 +32,7 @@ public class RecurringJobsTests(HangfireApiFactory factory) : IClassFixture<Hang
         jobs["payment-reconciliation"].Cron.Should().Be("0 21 * * *");
         jobs["weekly-payout-generation"].Cron.Should().Be("30 20 * * 0");
         jobs["outbox-retention-purge"].Cron.Should().Be("0 0 * * *");
+        jobs["kyc-document-retention"].Cron.Should().Be("15 2 * * *");
         jobs.Values.Should().OnlyContain(job => job.TimeZoneId == TimeZoneInfo.Utc.Id);
     }
 

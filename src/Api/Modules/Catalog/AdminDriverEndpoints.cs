@@ -112,6 +112,7 @@ public static class AdminDriverEndpoints
             "vetting" => DriverStatus.Vetting,
             "active" => DriverStatus.Active,
             "suspended" => DriverStatus.Suspended,
+            "offboarded" => DriverStatus.Offboarded,
             _ => 0,
         };
         return status != 0;
@@ -138,6 +139,7 @@ public static class AdminDriverEndpoints
         DriverStatus.Vetting => "vetting",
         DriverStatus.Active => "active",
         DriverStatus.Suspended => "suspended",
+        DriverStatus.Offboarded => "offboarded",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
@@ -163,10 +165,11 @@ public static class AdminDriverEndpoints
     /// <summary>Admin-reachable status moves; activation is additionally gated on the checklist.</summary>
     private static readonly Dictionary<DriverStatus, DriverStatus[]> AllowedTransitions = new()
     {
-        [DriverStatus.Applied] = [DriverStatus.Vetting],
-        [DriverStatus.Vetting] = [DriverStatus.Active],
+        [DriverStatus.Applied] = [DriverStatus.Vetting, DriverStatus.Offboarded],
+        [DriverStatus.Vetting] = [DriverStatus.Active, DriverStatus.Offboarded],
         [DriverStatus.Active] = [DriverStatus.Suspended],
-        [DriverStatus.Suspended] = [DriverStatus.Active],
+        [DriverStatus.Suspended] = [DriverStatus.Active, DriverStatus.Offboarded],
+        [DriverStatus.Offboarded] = [],
     };
 
     // -- Drivers -------------------------------------------------------------
@@ -181,7 +184,7 @@ public static class AdminDriverEndpoints
             {
                 return TypedResults.Problem(
                     title: "Unknown driver status.",
-                    detail: "Use one of: applied, vetting, active, suspended.",
+                    detail: "Use one of: applied, vetting, active, suspended, offboarded.",
                     statusCode: StatusCodes.Status400BadRequest);
             }
 
@@ -276,9 +279,15 @@ public static class AdminDriverEndpoints
     }
 
     private static async Task<IResult> ChangeStatus(
-        long id, ChangeDriverStatusRequest request, AppDbContext db, CancellationToken cancellationToken)
+        long id,
+        ChangeDriverStatusRequest request,
+        AppDbContext db,
+        UserManager<AppUser> userManager,
+        CancellationToken cancellationToken)
     {
-        var driver = await db.Drivers.SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var driver = await db.Drivers
+            .Include(d => d.User)
+            .SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (driver is null)
         {
             return TypedResults.NotFound();
@@ -311,8 +320,27 @@ public static class AdminDriverEndpoints
             }
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        if (target == DriverStatus.Offboarded)
+        {
+            if (driver.User is { } user && await userManager.IsInRoleAsync(user, RoleNames.Driver))
+            {
+                var revoked = await userManager.RemoveFromRoleAsync(user, RoleNames.Driver);
+                if (!revoked.Succeeded)
+                {
+                    return IdentityProblem(revoked);
+                }
+            }
+
+            driver.UserId = null;
+            driver.TelegramChatId = null;
+            driver.OffboardedAtUtc = now;
+        }
+
         driver.Status = target;
-        driver.UpdatedAtUtc = DateTime.UtcNow;
+        driver.UpdatedAtUtc = now;
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -322,6 +350,7 @@ public static class AdminDriverEndpoints
         {
             return ActivePhotoRequired();
         }
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(await LoadDetailAsync(db, id, cancellationToken));
     }
 

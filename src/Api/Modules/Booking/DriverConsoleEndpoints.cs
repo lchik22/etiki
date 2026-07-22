@@ -632,6 +632,7 @@ public static class DriverConsoleEndpoints
         DriverStatus.Vetting => "vetting",
         DriverStatus.Active => "active",
         DriverStatus.Suspended => "suspended",
+        DriverStatus.Offboarded => "offboarded",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 

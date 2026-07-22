@@ -114,6 +114,18 @@ windows are 20/40/60 minutes and processed outbox rows are retained for 30 days.
 The Hangfire dashboard is available at `/hangfire` to authenticated admins;
 anonymous callers receive 401 and authenticated non-admins receive 403.
 
+Driver offboarding is an explicit terminal status. An active driver must first
+be suspended; offboarding then unlinks their account, revokes the Driver role,
+disconnects Telegram, and starts the private-document retention clock. The
+daily `kyc-document-retention` Hangfire job is disabled while
+`Compliance__KycDocumentRetentionMonths` is `0`. After the legally approved
+month count is configured, leave `Compliance__KycRetentionDryRun=true` and
+verify the candidate count in structured logs before switching it to `false`.
+Real runs permanently purge all MinIO versions, remove document rows, and queue
+exact off-VM deletions for the next backup run; ordinary object deletions still
+do not propagate to backups. Staging maps these settings from
+`KYC_DOCUMENT_RETENTION_MONTHS` and `KYC_RETENTION_DRY_RUN`.
+
 Traveler cancellation quotes use the configured booking matrix: full refund at
 least 48 hours before pickup, 50% from 24 to 48 hours, and zero below 24 hours;
 requests cancelled before driver confirmation are always quoted at 100%. The

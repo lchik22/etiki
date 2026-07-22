@@ -529,4 +529,48 @@ public class AdminDriverEndpointsTests(PostgresApiFactory factory)
         var trips = await driverClient.GetAsync("/api/v1/driver/trips");
         trips.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task Offboard_ShouldBeTerminal_AndRevokeDriverAccess()
+    {
+        using var client = await CreateAdminClientAsync();
+        var driver = await CreateDriverAsync(client, "Departing Driver");
+        var email = await RegisterAccountAsync();
+        (await LinkAccountAsync(client, driver.Id, email)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Drivers.SingleAsync(item => item.Id == driver.Id);
+            row.TelegramChatId = Random.Shared.NextInt64(1_000_000, long.MaxValue);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status",
+            new { status = "offboarded" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = (await response.Content.ReadFromJsonAsync<DriverDetailDto>())!;
+        detail.Status.Should().Be("offboarded");
+        detail.UserId.Should().BeNull();
+        detail.TelegramLinked.Should().BeFalse();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Drivers.AsNoTracking().SingleAsync(item => item.Id == driver.Id);
+            row.OffboardedAtUtc.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        }
+
+        var reverse = await client.PostAsJsonAsync(
+            $"/api/v1/admin/drivers/{driver.Id}/status",
+            new { status = "vetting" });
+        reverse.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        using var formerDriverClient = await SignInAsync(email);
+        var me = await formerDriverClient.GetFromJsonAsync<AuthUser>("/api/v1/auth/me");
+        me!.Roles.Should().NotContain(RoleNames.Driver);
+        (await formerDriverClient.GetAsync("/api/v1/driver/trips"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
 }

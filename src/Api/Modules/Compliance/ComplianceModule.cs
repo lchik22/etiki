@@ -14,8 +14,15 @@ public static class ComplianceModule
             .Validate(
                 options => IsVersion(options.PrivacyPolicyVersion),
                 "Compliance:PrivacyPolicyVersion must be 1 to 64 characters.")
+            .Validate(
+                options => options.KycDocumentRetentionMonths is >= 0 and <= 120,
+                "Compliance:KycDocumentRetentionMonths must be between zero and 120.")
+            .Validate(
+                options => options.KycRetentionBatchSize > 0,
+                "Compliance:KycRetentionBatchSize must be greater than zero.")
             .ValidateOnStart();
         services.AddScoped<IConsentRecorder, ConsentRecorder>();
+        services.AddScoped<IKycRetentionSweep, KycRetentionSweep>();
         return services;
     }
 

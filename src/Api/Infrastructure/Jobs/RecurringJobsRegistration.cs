@@ -1,6 +1,7 @@
 using Api.Infrastructure.Outbox;
 using Api.Modules.Booking;
 using Api.Modules.Catalog;
+using Api.Modules.Compliance;
 using Api.Modules.Payments;
 using Api.Modules.Reviews;
 using Hangfire;
@@ -108,6 +109,12 @@ public static class RecurringJobsRegistration
             Job.FromExpression<IOutboxRetentionSweep>(sweep =>
                 sweep.PurgeProcessedAsync(CancellationToken.None)),
             Cron.Daily(),
+            utc);
+        manager.AddOrUpdate(
+            "kyc-document-retention",
+            Job.FromExpression<IKycRetentionSweep>(sweep =>
+                sweep.DeleteExpiredDocumentsAsync(CancellationToken.None)),
+            "15 2 * * *",
             utc);
     }
 }
