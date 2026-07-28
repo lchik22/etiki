@@ -381,6 +381,12 @@ below it is generated from the tiers the API publishes at
 `/api/v1/bookings/options`, so the page states exactly what the refund
 calculator pays and cannot drift from it.
 
+Dated, conspicuously non-production drafts for exercising these pages on
+staging live under `ops/legal-templates/`. Follow
+`ops/STAGING-COMPLIANCE.md` to publish them with matching consent versions,
+synthetic receipt identity, and retention deletion disabled. They are test
+fixtures, not production-approved legal text.
+
 Registration and public booking submit each require an unchecked terms-and-
 privacy checkbox. A successful submission writes separate, append-only consent
 records for the current terms and privacy versions in the same transaction as

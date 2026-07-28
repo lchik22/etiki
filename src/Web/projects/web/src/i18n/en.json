@@ -47,8 +47,8 @@
     "how": {
       "step1Title": "Pick a route",
       "step1Body": "Choose a curated day trip or transfer with a fixed, per-vehicle price.",
-      "step2Title": "Request a trip",
-      "step2Body": "Tell us your date, pickup, and passengers — it takes a minute.",
+      "step2Title": "Request and pay securely",
+      "step2Body": "Tell us your date, pickup, and passengers, then continue to secure card payment in GEL.",
       "step3Title": "Confirmed within the hour",
       "step3Body": "A vetted local driver confirms, and we email you their details."
     },
@@ -118,7 +118,7 @@
       "seasonA": "This route runs {{range}}.",
       "seasonYearRound": "This route runs year-round.",
       "bookingQ": "How does booking work?",
-      "bookingA": "Send a request with your date and pickup — no payment needed to hold it. A vetted local driver confirms within one hour and we email you their details."
+      "bookingA": "Send a request with your date and pickup, then continue to secure card payment in GEL. After payment is verified, a vetted local driver confirms within one hour and we email you their details."
     },
     "notFoundTitle": "Route not found",
     "notFoundBody": "This route is not available. Browse the routes we currently offer.",
@@ -341,7 +341,7 @@
     "driversBody": "Every driver is vetted before their first trip: we check their licence, the vehicle's registration and insurance, and meet them in person.",
     "meetDrivers": "Meet the drivers",
     "bookingTitle": "How booking works",
-    "bookingBody": "Send a request with your date and pickup — no payment is needed to hold it. A driver confirms within the hour and we email you their details.",
+    "bookingBody": "Send a request with your date and pickup, then continue to secure card payment in GEL. After payment is verified, a driver confirms within the hour and we email you their details.",
     "browseRoutes": "Browse routes",
     "contactTitle": "Get in touch",
     "contactBody": "Questions about a trip, or planning something specific? Message us and we will help.",
